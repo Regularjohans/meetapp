@@ -1,0 +1,64 @@
+name: Publish Store Legal Pages (No Custom Domain Needed)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'public/legal/**'
+      - '.github/workflows/legal-pages.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy-legal:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Stage legal-only static bundle
+        run: |
+          mkdir -p _site/legal _site/icons
+          cp public/styles.css _site/styles.css
+          cp public/icons/icon.svg _site/icons/icon.svg
+          cp public/legal/privacy.html _site/legal/privacy.html
+          cp public/legal/terms.html _site/legal/terms.html
+          cat > _site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8" />
+            <meta http-equiv="refresh" content="0; url=./legal/privacy.html" />
+            <title>MeetApp Legal Policies</title>
+          </head>
+          <body>
+            <p><a href="./legal/privacy.html">MeetApp Privacy Policy</a> · <a href="./legal/terms.html">Terms &amp; Community Guidelines</a></p>
+          </body>
+          </html>
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+

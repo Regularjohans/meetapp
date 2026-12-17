@@ -1,0 +1,13 @@
+node_modules/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+android/app/build/
+android/.gradle/
+android/build/
+ios/App/Pods/
+ios/App/build/
+.DS_Store
+store-assets/*.tmp
+

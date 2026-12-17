@@ -1,0 +1,180 @@
+import { store } from './store.js';
+import { renderExplore } from './ui/explore.js';
+import { renderPost } from './ui/post.js';
+import { renderActive, cleanupActiveResources } from './ui/active.js';
+import { renderFeed } from './ui/feed.js';
+import { renderMe } from './ui/me.js';
+
+const viewEl = document.getElementById('app-view');
+const modeBadgeEl = document.getElementById('mode-badge');
+const modalRoot = document.getElementById('modal-root');
+const toastRoot = document.getElementById('toast-root');
+const activeTabDot = document.getElementById('active-tab-dot');
+const navButtons = Array.from(document.querySelectorAll('.nav-tab'));
+
+let currentTab = 'explore';
+let pendingAuthRedirectTab = null;
+
+const ROUTES = {
+  explore: renderExplore,
+  post: renderPost,
+  active: renderActive,
+  feed: renderFeed,
+  me: renderMe,
+};
+
+function showToast(message, isDanger = false) {
+  const toast = document.createElement('div');
+  toast.className = `toast ${isDanger ? 'toast-danger' : ''}`;
+  toast.textContent = message;
+  toastRoot.appendChild(toast);
+  setTimeout(() => {
+    toast.remove();
+  }, 3400);
+}
+
+function showModal(html) {
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="modal-backdrop">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        ${html}
+      </div>
+    </div>
+  `;
+  const backdrop = document.getElementById('modal-backdrop');
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeModal();
+  });
+}
+
+function closeModal() {
+  modalRoot.innerHTML = '';
+}
+
+async function updateActiveBadge() {
+  try {
+    const activities = await store.listActivities();
+    const hasPendingOrActive = activities.some(
+      (a) => a.my_participation && (a.status === 'active' || a.status === 'open')
+    );
+    activeTabDot.classList.toggle('hidden', !hasPendingOrActive);
+  } catch {
+    activeTabDot.classList.add('hidden');
+  }
+}
+
+async function navigate(tab) {
+  if (!ROUTES[tab]) tab = 'explore';
+  if (currentTab === 'active' && tab !== 'active') {
+    cleanupActiveResources();
+  }
+  currentTab = tab;
+
+  for (const btn of navButtons) {
+    const active = btn.getAttribute('data-tab') === tab;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-current', active ? 'page' : 'false');
+  }
+
+  const ctx = {
+    navigate,
+    requireAuth: (returnTab) => {
+      pendingAuthRedirectTab = returnTab || currentTab;
+      navigate('me');
+    },
+    showToast,
+    showModal,
+    closeModal,
+  };
+
+  try {
+    await ROUTES[tab](viewEl, ctx);
+    await updateActiveBadge();
+  } catch (err) {
+    viewEl.innerHTML = `
+      <div class="card-danger stack-sm">
+        <strong>Something went wrong</strong>
+        <span class="hint" style="color:var(--text);">${err?.message || 'Unable to load view.'}</span>
+      </div>
+    `;
+  }
+}
+
+function registerServiceWorker() {
+  if (window.Capacitor?.isNativePlatform?.()) {
+    return;
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Non-fatal in private browsing or restricted environments
+    });
+  }
+}
+
+function initNativeShell() {
+  if (!window.Capacitor?.isNativePlatform?.()) {
+    return;
+  }
+
+  const plugins = window.Capacitor.Plugins || {};
+  if (plugins.StatusBar) {
+    plugins.StatusBar.setStyle({ style: 'LIGHT' }).catch(() => {});
+    plugins.StatusBar.setBackgroundColor({ color: '#FAF8F5' }).catch(() => {});
+  }
+
+  if (plugins.App) {
+    plugins.App.addListener('appUrlOpen', async ({ url }) => {
+      if (url && url.includes('auth-callback')) {
+        await store.handleAuthCallbackUrl(url);
+      }
+    }).catch(() => {});
+
+    plugins.App.addListener('backButton', () => {
+      if (document.getElementById('modal-backdrop')) {
+        closeModal();
+        return;
+      }
+      if (currentTab !== 'explore') {
+        navigate('explore');
+        return;
+      }
+      plugins.App.exitApp().catch(() => {});
+    }).catch(() => {});
+  }
+}
+
+async function bootstrap() {
+  const isDemo = store.isDemoMode();
+  modeBadgeEl.textContent = isDemo ? 'Demo Mode' : 'Live';
+  modeBadgeEl.classList.toggle('mode-demo', isDemo);
+  modeBadgeEl.classList.toggle('mode-live', !isDemo);
+
+  navButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      navigate(btn.getAttribute('data-tab'));
+    });
+  });
+
+  store.subscribe(() => {
+    updateActiveBadge();
+  });
+
+  store.onAuthChange((event, user) => {
+    if (event === 'SIGNED_IN' && user) {
+      const target = pendingAuthRedirectTab || currentTab;
+      pendingAuthRedirectTab = null;
+      showToast('Signed in! Welcome to MeetApp.');
+      navigate(target);
+    } else if (event === 'SIGNED_OUT') {
+      navigate(currentTab);
+    }
+  });
+
+  await store.init();
+  registerServiceWorker();
+  initNativeShell();
+  await navigate('explore');
+}
+
+bootstrap();
+

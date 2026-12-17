@@ -1,0 +1,25 @@
+{
+  "appId": "app.meetapp.mobile",
+  "appName": "MeetApp",
+  "webDir": "public",
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#FAF8F5"
+  },
+  "android": {
+    "backgroundColor": "#FAF8F5",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "launchAutoHide": true,
+      "backgroundColor": "#FAF8F5"
+    },
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#FAF8F5"
+    }
+  }
+}
+
