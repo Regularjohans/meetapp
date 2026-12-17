@@ -10,4 +10,8 @@ ios/App/Pods/
 ios/App/build/
 .DS_Store
 store-assets/*.tmp
+store-assets/release-aab/
+*.aab
+*.ipa
+ANDROID_SIGNING_BACKUP.txt
 
