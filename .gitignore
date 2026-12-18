@@ -2,7 +2,12 @@ node_modules/
 *.keystore
 *.jks
 *.p12
+*.p8
+*.cer
+*.csr
+*.key
 *.mobileprovision
+IOS_SIGNING_BACKUP.txt
 android/app/build/
 android/.gradle/
 android/build/
