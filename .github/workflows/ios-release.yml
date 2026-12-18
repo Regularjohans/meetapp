@@ -72,7 +72,7 @@ jobs:
             <string>manual</string>
             <key>provisioningProfiles</key>
             <dict>
-              <key>app.meetapp.mobile</key>
+              <key>app.wannajoin.mobile</key>
               <string>${APPLE_PROVISIONING_PROFILE_NAME}</string>
             </dict>
           </dict>
@@ -86,5 +86,5 @@ jobs:
       - name: Upload .ipa Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: meetapp-ios-release
+          name: wannajoin-ios-release
           path: ios/App/build/export/*.ipa

@@ -42,6 +42,16 @@ export function escapeHtml(str) {
 }
 
 /**
+ * Only permit https:// URLs or JPEG/PNG/WebP data URIs in <img> src attributes.
+ */
+export function safeImageUrl(url) {
+  const s = String(url ?? '').trim();
+  if (/^https:\/\//i.test(s)) return s;
+  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+  return null;
+}
+
+/**
  * Returns local calendar date formatted as YYYY-MM-DD, offset by offsetDays.
  */
 export function localDateISO(offsetDays = 0) {

@@ -5,10 +5,24 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
  * Deletes safety-vault check-in photos older than 48 hours UNLESS
  * a matching safety_flags row has retain_vault_evidence = true.
  */
-Deno.serve(async () => {
+Deno.serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const cronSecret = Deno.env.get('CRON_SECRET') || '';
+
+    const authHeader = req.headers.get('Authorization') || '';
+    const cronHeader = req.headers.get('x-cron-secret') || '';
+    const isServiceRole = Boolean(serviceRoleKey) && authHeader === `Bearer ${serviceRoleKey}`;
+    const isCronAuthorized = Boolean(cronSecret) && cronHeader === cronSecret;
+
+    if (!isServiceRole && !isCronAuthorized) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const admin = createClient(supabaseUrl, serviceRoleKey);
 
     const cutoffIso = new Date(Date.now() - 48 * 3600 * 1000).toISOString();

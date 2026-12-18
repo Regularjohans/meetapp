@@ -18,7 +18,7 @@ export async function renderMe(container, ctx) {
     <div class="card-soft stack-sm">
       <strong>Anti-vanity & zero-judgment</strong>
       <p class="hint" style="margin:0;color:var(--text);">
-        MeetApp has no profile photos and no gender field. Real-world connection starts with shared curiosity, not curated appearances.
+        Wanna Join? has no profile photos and no gender field. Real-world connection starts with shared curiosity, not curated appearances.
       </p>
     </div>
 
@@ -123,7 +123,7 @@ export async function renderMe(container, ctx) {
     <div class="card stack-sm">
       <strong>Legal &amp; Safety Policies</strong>
       <p class="hint" style="margin:0;">
-        Read how MeetApp handles your minimal profile, 48-hour Safety Vault auto-deletion, and zero-tolerance community guidelines.
+        Read how Wanna Join? handles your minimal profile, 48-hour Safety Vault auto-deletion, and zero-tolerance community guidelines.
       </p>
       <div class="row-wrap">
         <a href="./legal/privacy.html" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">
@@ -141,7 +141,7 @@ export async function renderMe(container, ctx) {
       <div class="card stack-sm">
         <strong>Delete Account &amp; Data</strong>
         <p class="hint" style="margin:0;">
-          Permanently remove your MeetApp profile, posted activities, and unflagged data.
+          Permanently remove your Wanna Join? profile, posted activities, and unflagged data.
         </p>
         <button type="button" id="btn-delete-account" class="btn btn-danger-outline btn-sm">
           Delete My Account
@@ -285,7 +285,7 @@ function renderLiveSignInCard() {
       <div>
         <h2 class="activity-title">Sign in with Email</h2>
         <p class="hint" style="margin:4px 0 0;">
-          Tap the email link to jump straight back into MeetApp, or type the 6-digit code below.
+          Tap the email link to jump straight back into Wanna Join?, or type the 6-digit code below.
         </p>
       </div>
       <div class="field">

@@ -2,7 +2,7 @@
   "name": "meetapp",
   "version": "1.0.0",
   "private": true,
-  "description": "MeetApp — calm, anti-vanity, activity-first PWA & native mobile app for real-world human meetups",
+  "description": "Wanna Join? — calm, anti-vanity, activity-first PWA & native mobile app for real-world human meetups",
   "scripts": {
     "dev": "python3 -m http.server 8081 --directory public",
     "serve": "npx serve public -l 8081",

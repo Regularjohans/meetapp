@@ -1,4 +1,4 @@
-import { escapeHtml, formatFriendlyDate } from '../constants.js';
+import { escapeHtml, formatFriendlyDate, safeImageUrl } from '../constants.js';
 import { store } from '../store.js';
 import { openModerationModal } from './moderation-modal.js';
 
@@ -97,7 +97,7 @@ function renderPendingMoment(m, userId) {
       </div>
       <h3 class="activity-title">${escapeHtml(m.activity_title)}</h3>
       ${m.reflection ? `<p class="moment-quote">“${escapeHtml(m.reflection)}”</p>` : ''}
-      ${m.photo_url ? `<img class="moment-photo" src="${m.photo_url}" alt="Optional shared moment snapshot" />` : ''}
+      ${safeImageUrl(m.photo_url) ? `<img class="moment-photo" src="${escapeHtml(safeImageUrl(m.photo_url))}" alt="Optional shared moment snapshot" />` : ''}
       <div class="row-wrap">
         ${
           !iApproved
@@ -128,7 +128,7 @@ function renderPublishedMoment(m, currentUserId) {
 
       ${m.reflection ? `<p class="moment-quote">“${escapeHtml(m.reflection)}”</p>` : ''}
 
-      ${m.photo_url ? `<img class="moment-photo" src="${m.photo_url}" alt="Shared activity moment" />` : ''}
+      ${safeImageUrl(m.photo_url) ? `<img class="moment-photo" src="${escapeHtml(safeImageUrl(m.photo_url))}" alt="Shared activity moment" />` : ''}
 
       <div class="host-line">
         <span>${names.length ? `Humans: <strong class="host-name">${escapeHtml(names.join(' & '))}</strong>` : 'Mutual-consent reflection'}</span>

@@ -3,6 +3,7 @@ import {
   escapeHtml,
   formatDuration,
   formatFriendlyDate,
+  safeImageUrl,
 } from '../constants.js';
 import {
   captureVideoFrame,
@@ -341,7 +342,7 @@ function renderHandshakeWizard(a) {
           photoOk
             ? `
           <div class="camera-box">
-            <img src="${handshakeState.photoPreviewUrl}" alt="Private safety vault capture preview" />
+            ${safeImageUrl(handshakeState.photoPreviewUrl) ? `<img src="${escapeHtml(safeImageUrl(handshakeState.photoPreviewUrl))}" alt="Private safety vault capture preview" />` : ''}
           </div>
           <div class="row-between">
             <span class="hint">Stored locally until submitted to private safety-vault.</span>

@@ -163,7 +163,7 @@ async function bootstrap() {
     if (event === 'SIGNED_IN' && user) {
       const target = pendingAuthRedirectTab || currentTab;
       pendingAuthRedirectTab = null;
-      showToast('Signed in! Welcome to MeetApp.');
+      showToast('Signed in! Welcome to Wanna Join?');
       navigate(target);
     } else if (event === 'SIGNED_OUT') {
       navigate(currentTab);

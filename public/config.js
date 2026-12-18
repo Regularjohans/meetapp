@@ -1,5 +1,5 @@
 /**
- * MeetApp Supabase configuration.
+ * Wanna Join? Supabase configuration.
  *
  * Leave SUPABASE_URL and SUPABASE_ANON_KEY empty (or as placeholders)
  * to automatically run in local Demo Mode backed by localStorage.

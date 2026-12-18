@@ -43,10 +43,10 @@ jobs:
           <head>
             <meta charset="UTF-8" />
             <meta http-equiv="refresh" content="0; url=./legal/privacy.html" />
-            <title>MeetApp Legal Policies</title>
+            <title>Wanna Join? Legal Policies</title>
           </head>
           <body>
-            <p><a href="./legal/privacy.html">MeetApp Privacy Policy</a> · <a href="./legal/terms.html">Terms &amp; Community Guidelines</a></p>
+            <p><a href="./legal/privacy.html">Wanna Join? Privacy Policy</a> · <a href="./legal/terms.html">Terms &amp; Community Guidelines</a> · <a href="./legal/child-safety.html">Child Safety Standards</a></p>
           </body>
           </html>
           EOF

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>MeetApp</string>
+        <string>Wanna Join?</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -44,21 +44,21 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>MeetApp uses your camera during the Safety Handshake to take a live check-in photo of the person you are meeting (stored privately in safety-vault for 48 hours unless flagged).</string>
+	<string>Wanna Join? uses your camera during the Safety Handshake to take a live check-in photo of the person you are meeting (stored privately in safety-vault for 48 hours unless flagged).</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>MeetApp lets you optionally attach a snapshot to the mutual-consent Humans Out There feed after an activity completes.</string>
+	<string>Wanna Join? lets you optionally attach a snapshot to the mutual-consent Humans Out There feed after an activity completes.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>MeetApp uses your location during in-person Safety Handshake check-ins to verify meetup check-in coordinates.</string>
+	<string>Wanna Join? uses your location during in-person Safety Handshake check-ins to verify meetup check-in coordinates.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>app.meetapp.mobile</string>
+			<string>app.wannajoin.mobile</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>app.meetapp.mobile</string>
+				<string>app.wannajoin.mobile</string>
 			</array>
 		</dict>
 	</array>

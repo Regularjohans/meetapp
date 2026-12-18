@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meetapp-shell-v6';
+const CACHE_NAME = 'wannajoin-shell-v1';
 
 const APP_SHELL_ASSETS = [
   './',

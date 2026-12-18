@@ -1,4 +1,4 @@
-# MeetApp
+# Wanna Join?
 
 A calm, minimalist, mobile-first Progressive Web App (PWA) for real-world human meetups.
 
@@ -29,7 +29,7 @@ Then open [http://localhost:8081](http://localhost:8081).
 
 ### Automatic Demo Mode
 
-Out of the box, `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `public/config.js` are empty, so MeetApp automatically runs in **Demo Mode** (persisted in `localStorage`) with:
+Out of the box, `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `public/config.js` are empty, so Wanna Join? automatically runs in **Demo Mode** (persisted in `localStorage`) with:
 - 6 seeded activities across Oslo, Stockholm, Bergen, and cross-city Phone Call
 - A working **Test Safety Check-In** flow (supports live browser GPS/camera plus Demo Mode simulated fallbacks and simulated partner check-in/consent)
 - A subtle **Demo Mode** badge in the top bar
@@ -59,7 +59,7 @@ Reload the app — the header badge will switch to **Live**.
 
 ## Mobile App Store & Play Store Builds (Capacitor)
 
-MeetApp is wrapped for iOS (`ios/`) and Android (`android/`) with **Capacitor** (`appId: app.meetapp.mobile`).
+Wanna Join? is wrapped for iOS (`ios/`) and Android (`android/`) with **Capacitor** (`appId: app.wannajoin.mobile`).
 
 ```bash
 npm run cap:sync      # Sync public/ web assets and native plugins into ios/ and android/

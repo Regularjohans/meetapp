@@ -1,4 +1,4 @@
--- MeetApp Supabase Schema, Row Level Security (RLS), and Storage Policies
+-- Wanna Join? Supabase Schema, Row Level Security (RLS), and Storage Policies
 -- Anti-vanity & zero-judgment: profiles contain ONLY display_name, home_city, and completed_count.
 -- Never add avatar_url, profile photos, or gender fields.
 
@@ -174,7 +174,7 @@ create trigger trg_sync_activity_participant_count
 after insert or update or delete on public.participants
 for each row execute function private.sync_activity_participant_count();
 
--- Enforce mutual consent before a public_moments row becomes published.
+-- Enforce mutual consent & prevent consent spoofing on public_moments.
 create or replace function private.sync_public_moment_publication()
 returns trigger
 language plpgsql
@@ -183,7 +183,33 @@ set search_path = public
 as $$
 declare
   required_ids uuid[];
+  v_uid uuid := auth.uid();
 begin
+  if v_uid is not null then
+    if tg_op = 'INSERT' then
+      -- Authors can only record their own consent on insert
+      new.approved_by := array[v_uid];
+    elsif tg_op = 'UPDATE' then
+      if new.activity_id <> old.activity_id or new.author_id <> old.author_id then
+        raise exception 'Cannot reassign moment activity or author';
+      end if;
+
+      if (new.reflection is distinct from old.reflection or new.photo_url is distinct from old.photo_url)
+         and (v_uid <> old.author_id or old.is_published = true) then
+        raise exception 'Only the author can edit an unpublished reflection';
+      end if;
+
+      if exists (
+        select 1
+        from unnest(new.approved_by) as u
+        where not (u = any(old.approved_by))
+          and u <> v_uid
+      ) then
+        raise exception 'You can only record your own consent';
+      end if;
+    end if;
+  end if;
+
   select array_agg(user_id)
   into required_ids
   from public.participants
@@ -210,6 +236,139 @@ drop trigger if exists trg_sync_public_moment_publication on public.public_momen
 create trigger trg_sync_public_moment_publication
 before insert or update on public.public_moments
 for each row execute function private.sync_public_moment_publication();
+
+-- Security Fix 2: Protect profiles.completed_count from direct client tampering.
+create or replace function private.protect_profile_completed_count()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null
+     and current_setting('app.allow_completed_increment', true) is distinct from '1' then
+    new.completed_count := old.completed_count;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.protect_profile_completed_count() from public;
+
+drop trigger if exists trg_protect_profile_completed_count on public.profiles;
+create trigger trg_protect_profile_completed_count
+before update on public.profiles
+for each row execute function private.protect_profile_completed_count();
+
+-- Security Fix 2: Enforce participant role, max_people capacity, and in-person check-in requirements.
+create or replace function private.guard_participant_write()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_creator_id uuid;
+  v_max_people integer;
+  v_is_phone_call boolean;
+  v_active_count integer;
+begin
+  select creator_id, max_people, is_phone_call
+  into v_creator_id, v_max_people, v_is_phone_call
+  from public.activities
+  where id = new.activity_id;
+
+  if v_creator_id is null then
+    raise exception 'Activity not found';
+  end if;
+
+  new.role := case when new.user_id = v_creator_id then 'host' else 'guest' end;
+
+  if (tg_op = 'INSERT' and new.status <> 'left')
+     or (tg_op = 'UPDATE' and old.status = 'left' and new.status <> 'left') then
+    select count(*)::integer into v_active_count
+    from public.participants
+    where activity_id = new.activity_id
+      and status <> 'left';
+
+    if v_active_count >= v_max_people then
+      raise exception 'This activity is already full';
+    end if;
+  end if;
+
+  if new.status = 'checked_in' and not v_is_phone_call then
+    if new.checkin_lat is null
+       or new.checkin_lng is null
+       or new.checkin_photo_path is distinct from (new.activity_id::text || '/' || new.user_id::text || '.jpg') then
+      raise exception 'In-person check-in requires GPS coordinates and a private safety-vault photo';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function private.guard_participant_write() from public;
+
+drop trigger if exists trg_guard_participant_write on public.participants;
+create trigger trg_guard_participant_write
+before insert or update on public.participants
+for each row execute function private.guard_participant_write();
+
+-- Security Fix 3: Guard activities updates by non-creators & require complete_activity() RPC.
+create or replace function private.guard_activity_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_checked_in integer;
+begin
+  if auth.uid() is not null then
+    if new.status = 'completed'
+       and old.status is distinct from 'completed'
+       and current_setting('app.allow_activity_complete', true) is distinct from '1' then
+      raise exception 'Use complete_activity() RPC to complete an activity';
+    end if;
+
+    if auth.uid() <> old.creator_id then
+      if new.creator_id is distinct from old.creator_id
+         or new.title is distinct from old.title
+         or new.category is distinct from old.category
+         or new.city is distinct from old.city
+         or new.meeting_spot is distinct from old.meeting_spot
+         or new.is_phone_call is distinct from old.is_phone_call
+         or new.activity_date is distinct from old.activity_date
+         or new.start_time is distinct from old.start_time
+         or new.end_time is distinct from old.end_time
+         or new.max_people is distinct from old.max_people then
+        raise exception 'Only the activity creator can edit activity details';
+      end if;
+    end if;
+
+    if old.status = 'open' and new.status = 'active' and not old.is_phone_call then
+      select count(*)::integer into v_checked_in
+      from public.participants
+      where activity_id = new.id
+        and status = 'checked_in';
+
+      if v_checked_in < 2 then
+        raise exception 'In-person activity requires at least 2 checked-in participants';
+      end if;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function private.guard_activity_update() from public;
+
+drop trigger if exists trg_guard_activity_update on public.activities;
+create trigger trg_guard_activity_update
+before update on public.activities
+for each row execute function private.guard_activity_update();
 
 -- Complete an activity and increment completed_count for active participants.
 create or replace function public.complete_activity(p_activity_id uuid)
@@ -239,6 +398,9 @@ begin
   end if;
 
   if v_status <> 'completed' then
+    perform set_config('app.allow_activity_complete', '1', true);
+    perform set_config('app.allow_completed_increment', '1', true);
+
     update public.activities
     set status = 'completed',
         completed_at = now()
@@ -344,7 +506,11 @@ create policy "activities_update_participants"
     or private.is_activity_participant(id, (select auth.uid()))
   );
 
--- PARTICIPANTS (GPS & vault paths visible only to participants of the same activity)
+-- PARTICIPANTS (check-in status visible to co-participants; GPS & vault paths NEVER readable by clients)
+revoke select on public.participants from anon, authenticated;
+grant select (id, activity_id, user_id, role, status, checked_in_at, created_at)
+  on public.participants to authenticated;
+
 drop policy if exists "participants_select_same_activity" on public.participants;
 create policy "participants_select_same_activity"
   on public.participants for select
@@ -489,5 +655,6 @@ create policy "public_moments_storage_insert"
   with check (
     bucket_id = 'public-moments'
     and (storage.foldername(name))[1] is not null
+    and (storage.filename(name)) like ((select auth.uid())::text || '-%')
     and private.is_activity_participant(((storage.foldername(name))[1])::uuid, (select auth.uid()))
   );

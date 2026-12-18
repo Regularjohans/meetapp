@@ -17,7 +17,7 @@ export async function requestLiveGPS() {
           code: 'PERMISSION_DENIED',
           title: 'Location permission was denied',
           recovery:
-            'Open your device Settings → Apps → MeetApp → Permissions, allow Location, then tap Retry GPS Lock.',
+            'Open your device Settings → Apps → Wanna Join? → Permissions, allow Location, then tap Retry GPS Lock.',
         };
       }
       const pos = await capGeo.getCurrentPosition({
@@ -36,7 +36,7 @@ export async function requestLiveGPS() {
         code: 'POSITION_UNAVAILABLE',
         title: 'Could not determine your GPS position',
         recovery:
-          'Make sure device Location Services / GPS are turned on for MeetApp and tap Retry GPS Lock.',
+          'Make sure device Location Services / GPS are turned on for Wanna Join? and tap Retry GPS Lock.',
       };
     }
   }
@@ -46,7 +46,7 @@ export async function requestLiveGPS() {
       reject({
         code: 'UNSUPPORTED',
         title: 'Location unavailable in this browser',
-        recovery: 'Open MeetApp in a modern mobile browser with GPS/Location Services enabled.',
+        recovery: 'Open Wanna Join? in a modern mobile browser with GPS/Location Services enabled.',
       });
       return;
     }
@@ -168,7 +168,7 @@ function mapCameraError(err) {
     return {
       code: 'INSECURE_CONTEXT',
       title: 'Camera blocked on insecure origin',
-      recovery: 'Serve MeetApp over HTTPS or http://localhost to enable live camera capture.',
+      recovery: 'Serve Wanna Join? over HTTPS or http://localhost to enable live camera capture.',
     };
   }
   return {

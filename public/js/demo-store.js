@@ -1,6 +1,6 @@
 import { localDateISO, uuid } from './constants.js';
 
-const STORAGE_KEY = 'meetapp_demo_state_v1';
+const STORAGE_KEY = 'wannajoin_demo_state_v1';
 
 function buildSeedState() {
   const userId = 'demo-user';
@@ -319,7 +319,7 @@ class DemoStore {
   }
 
   async getSessionUser() {
-    return { id: this.state.profile.id, email: 'demo@meetapp.local' };
+    return { id: this.state.profile.id, email: 'demo@wannajoin.local' };
   }
 
   async getProfile() {

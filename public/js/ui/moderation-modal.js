@@ -11,7 +11,7 @@ export function openModerationModal(ctx, { targetType, targetId, targetLabel, au
   ctx.showModal(`
     <h3 class="modal-title">Report or Block</h3>
     <p class="section-sub">
-      MeetApp has zero tolerance for harassment or unsafe content. Reports are reviewed within 24 hours.
+      Wanna Join? has zero tolerance for harassment or unsafe content. Reports are reviewed within 24 hours.
     </p>
 
     <form id="moderation-report-form" class="stack-md" style="margin-top:12px;">
@@ -69,7 +69,7 @@ export function openModerationModal(ctx, { targetType, targetId, targetLabel, au
         details: form.details.value,
       });
       ctx.closeModal();
-      ctx.showToast('Report submitted. Thank you for keeping MeetApp safe.');
+      ctx.showToast('Report submitted. Thank you for keeping Wanna Join? safe.');
       if (onDone) onDone();
     } catch (err) {
       ctx.showToast(err.message || 'Could not submit report.', true);

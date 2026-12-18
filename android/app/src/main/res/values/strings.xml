@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MeetApp</string>
-    <string name="title_activity_main">MeetApp</string>
-    <string name="package_name">app.meetapp.mobile</string>
-    <string name="custom_url_scheme">app.meetapp.mobile</string>
+    <string name="app_name">Wanna Join?</string>
+    <string name="title_activity_main">Wanna Join?</string>
+    <string name="package_name">app.wannajoin.mobile</string>
+    <string name="custom_url_scheme">app.wannajoin.mobile</string>
 </resources>

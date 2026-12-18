@@ -1,14 +1,14 @@
-# MeetApp — App Store & Google Play Store Launch Guide (Mobile-Only)
+# Wanna Join? — App Store & Google Play Store Launch Guide (Mobile-Only)
 
-MeetApp is built as a lightweight native mobile app (`appId: app.meetapp.mobile`, `appName: MeetApp`) for **iOS** and **Android** using **Capacitor** + **Supabase** (`https://looquulhfwjwferfefbp.supabase.co`).
+Wanna Join? is built as a lightweight native mobile app (`appId: app.wannajoin.mobile`, `appName: Wanna Join?`) for **iOS** and **Android** using **Capacitor** + **Supabase** (`https://looquulhfwjwferfefbp.supabase.co`).
 
-**No custom domain or website is needed.** Whenever you want to update MeetApp in the future, edit files in `public/`, run `npx cap sync`, bump the version number, and upload a new `.aab` / `.ipa`.
+**No custom domain or website is needed.** Whenever you want to update Wanna Join? in the future, edit files in `public/`, run `npx cap sync`, bump the version number, and upload a new `.aab` / `.ipa`.
 
 ---
 
 ## 1. Finish Supabase (2 Minutes, One-Time)
 
-1. **Auth Redirect URL**: In Supabase → **Authentication → URL Configuration → Redirect URLs**, ensure `app.meetapp.mobile://auth-callback` is saved.
+1. **Auth Redirect URL**: In Supabase → **Authentication → URL Configuration → Redirect URLs**, ensure `app.wannajoin.mobile://auth-callback` is saved.
 2. **Deploy 2 Edge Functions** (Supabase → **Edge Functions → Deploy a new function → Via Editor**):
    - `delete-account` → paste `supabase/functions/delete-account/index.ts`
    - `cleanup-safety-vault` → paste `supabase/functions/cleanup-safety-vault/index.ts` (set a schedule to run hourly or daily so unflagged check-in photos auto-delete after 48h).
@@ -45,7 +45,7 @@ Build via **GitHub Actions** (`.github/workflows/android-release.yml` with secre
 
 ## 4. Apple App Store Connect Submission (`.ipa`)
 
-1. Register Bundle ID `app.meetapp.mobile` in [developer.apple.com](https://developer.apple.com) and create **MeetApp** in App Store Connect.
+1. Register Bundle ID `app.wannajoin.mobile` in [developer.apple.com](https://developer.apple.com) and create **Wanna Join?** in App Store Connect.
 2. Build & archive via **GitHub Actions** (`.github/workflows/ios-release.yml`) or **Xcode** on a Mac (`npm run cap:ios` → **Product → Archive → Distribute App**).
 3. **App Store Icon**: `store-assets/app-icon-1024.png` (already embedded in `ios/App/`).
 4. **App Privacy**: Tracking = **No** (`PrivacyInfo.xcprivacy` is included); Data Linked to User (App Functionality only) = Precise Location, Photos or Videos, Name, Email Address, User Content.
@@ -54,11 +54,11 @@ Build via **GitHub Actions** (`.github/workflows/android-release.yml` with secre
 
 ## 5. Ready-to-Paste Store Listing Copy Sheet
 
-- **App Name**: `MeetApp`
+- **App Name**: `Wanna Join?`
 - **Subtitle (iOS, max 30 chars)**: `Real activities. Zero vanity.`
 - **Short Description (Play Store, max 80 chars)**: `Join real-world walks, coffee & calls nearby. No profile photos, zero vanity.`
 - **Full Description**:
-  > MeetApp helps you step away from endless feeds and actually meet humans in the real world—built around concrete, time-boxed activities instead of appearances.
+  > Wanna Join? helps you step away from endless feeds and actually meet humans in the real world—built around concrete, time-boxed activities instead of appearances.
   >
   > • Anti-vanity & zero-judgment: No profile photos and no gender fields. Just your first name or nickname, your home city, and the activities you've completed.
   > • Activity-first & time-boxed: Browse or post concrete plans across Walk, Phone Call, Sport, Music, Humane Help, Drink / Coffee, and Other. Phone Calls work across any city with no GPS required.
@@ -67,4 +67,4 @@ Build via **GitHub Actions** (`.github/workflows/android-release.yml` with secre
   > • Humans Out There: Optional post-meetup reflections publish only once mutual consent is recorded.
 - **iOS Keywords (max 100 chars)**: `meetup,walk,friends,local,coffee,community,activities,real world,safety,minimal`
 - **App Review Notes**:
-  > MeetApp uses email sign-in (Magic Link or 6-digit email OTP code on the Me tab). In-person activities use a mutual Safety Handshake (live GPS + live camera photo uploaded to a private safety-vault bucket, auto-deleted after 48h unless flagged). Every activity and reflection includes Report / Block controls, and accounts can be permanently deleted in-app under Me → Delete My Account.
+  > Wanna Join? uses email sign-in (Magic Link or 6-digit email OTP code on the Me tab). In-person activities use a mutual Safety Handshake (live GPS + live camera photo uploaded to a private safety-vault bucket, auto-deleted after 48h unless flagged). Every activity and reflection includes Report / Block controls, and accounts can be permanently deleted in-app under Me → Delete My Account.

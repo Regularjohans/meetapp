@@ -1,6 +1,6 @@
 {
-  "appId": "app.meetapp.mobile",
-  "appName": "MeetApp",
+  "appId": "app.wannajoin.mobile",
+  "appName": "Wanna Join?",
   "webDir": "public",
   "ios": {
     "contentInset": "automatic",
