@@ -8,8 +8,16 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
+      - name: Select Xcode 26+
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE_26=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$XCODE_26" ]; then
+            sudo xcode-select -s "$XCODE_26/Contents/Developer"
+          fi
+          xcodebuild -version
       - name: Checkout repository
         uses: actions/checkout@v4
 
