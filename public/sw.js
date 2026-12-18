@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v3';
+const CACHE_NAME = 'wannajoin-shell-v4';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -6,6 +6,8 @@ const APP_SHELL_ASSETS = [
   './styles.css',
   './config.js',
   './manifest.json',
+  './favicon.ico',
+  './apple-touch-icon.png',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

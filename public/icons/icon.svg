@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Wanna Join? icon">
-  <rect width="512" height="512" rx="112" fill="#2D5A3D"/>
-  <!-- Soft warm paths meeting in the center -->
-  <path d="M132 346 C188 346, 212 256, 256 256 C300 256, 324 166, 380 166" fill="none" stroke="#F4C7AB" stroke-width="34" stroke-linecap="round"/>
-  <path d="M132 166 C188 166, 212 256, 256 256 C300 256, 324 346, 380 346" fill="none" stroke="#FAF8F5" stroke-width="34" stroke-linecap="round" opacity="0.92"/>
-  <circle cx="256" cy="256" r="32" fill="#F4C7AB"/>
-  <circle cx="256" cy="256" r="14" fill="#2D5A3D"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0E2416" />
+  <g transform="translate(256, 256)" text-anchor="middle" font-family="'Fredoka', 'Arial Rounded MT Bold', 'Nunito', sans-serif" font-weight="800">
+    <text x="0" y="-22" font-size="112" fill="#FFFFFF" transform="rotate(-2)" letter-spacing="-2">WANNA</text>
+    <text x="-8" y="96" font-size="122" fill="#FFFFFF" transform="rotate(1.5)" letter-spacing="-2">JOIN<tspan fill="#F4C7AB">?</tspan></text>
+  </g>
 </svg>
-
