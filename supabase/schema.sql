@@ -36,6 +36,7 @@ create table if not exists public.activities (
       'Other'
     )
   ),
+  categories text[] not null default '{}',
   city text not null default 'Oslo',
   meeting_spot text,
   is_phone_call boolean not null default false,
@@ -49,6 +50,14 @@ create table if not exists public.activities (
   created_at timestamptz not null default now(),
   constraint activities_end_after_start check (end_time > start_time)
 );
+
+-- Idempotent multi-category migration & backfill for existing databases
+alter table public.activities
+  add column if not exists categories text[] not null default '{}';
+
+update public.activities
+set categories = array[category]
+where coalesce(array_length(categories, 1), 0) = 0;
 
 create table if not exists public.participants (
   id uuid primary key default gen_random_uuid(),
@@ -316,6 +325,42 @@ before insert or update on public.participants
 for each row execute function private.guard_participant_write();
 
 -- Security Fix 3: Guard activities updates by non-creators & require complete_activity() RPC.
+create or replace function private.sync_activity_categories()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  allowed text[] := array['Walk', 'Phone Call', 'Sport', 'Music', 'Humane Help', 'Drink / Coffee', 'Other'];
+  cat text;
+begin
+  if coalesce(array_length(new.categories, 1), 0) = 0 then
+    new.categories := array[coalesce(new.category, 'Other')];
+  end if;
+
+  foreach cat in array new.categories loop
+    if not (cat = any(allowed)) then
+      raise exception 'Invalid category: %', cat;
+    end if;
+  end loop;
+
+  new.category := coalesce(new.categories[1], 'Other');
+  if 'Phone Call' = any(new.categories) and array_length(new.categories, 1) = 1 then
+    new.is_phone_call := true;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function private.sync_activity_categories() from public;
+
+drop trigger if exists trg_sync_activity_categories on public.activities;
+create trigger trg_sync_activity_categories
+before insert or update on public.activities
+for each row execute function private.sync_activity_categories();
+
 create or replace function private.guard_activity_update()
 returns trigger
 language plpgsql
@@ -336,6 +381,7 @@ begin
       if new.creator_id is distinct from old.creator_id
          or new.title is distinct from old.title
          or new.category is distinct from old.category
+         or new.categories is distinct from old.categories
          or new.city is distinct from old.city
          or new.meeting_spot is distinct from old.meeting_spot
          or new.is_phone_call is distinct from old.is_phone_call

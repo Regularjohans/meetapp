@@ -30,16 +30,19 @@ export async function renderPost(container, ctx) {
   const profile = await store.getProfile();
   const defaultCity = profile?.home_city || 'Oslo';
   const today = localDateISO(0);
+  const tomorrow = localDateISO(1);
+  const prefillTitle = ctx.params?.prefillTitle || '';
+  const selectedCategories = new Set(['Walk']);
 
   container.innerHTML = `
     <div>
       <h1 class="section-heading">Post an Activity</h1>
-      <p class="section-sub">Keep it concrete, calm, and time-boxed.</p>
+      <p class="section-sub">Pick a time, add tags, and see who says yes.</p>
     </div>
 
     <form id="post-activity-form" class="card stack-md">
       <div class="field">
-        <label class="label" for="post-title">What are you doing?</label>
+        <label class="label" for="post-title">Activity</label>
         <input
           id="post-title"
           class="input"
@@ -47,15 +50,19 @@ export async function renderPost(container, ctx) {
           type="text"
           maxlength="90"
           required
-          placeholder="e.g. 45-min walk along the river"
+          value="${escapeHtml(prefillTitle)}"
+          placeholder="e.g. Take a walk around Sagene"
         />
       </div>
 
       <div class="field">
-        <label class="label" for="post-category">Category</label>
-        <select id="post-category" class="select" name="category" required>
-          ${CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
-        </select>
+        <span class="label">Categories (pick 1 or more)</span>
+        <div class="cat-pill-grid" id="post-cat-grid" role="group" aria-label="Activity categories">
+          ${CATEGORIES.map(
+            (c) =>
+              `<button type="button" class="cat-toggle-pill ${selectedCategories.has(c) ? 'is-selected' : ''}" data-cat-pill="${escapeHtml(c)}">${escapeHtml(c)}</button>`
+          ).join('')}
+        </div>
       </div>
 
       <div class="toggle-row">
@@ -69,19 +76,34 @@ export async function renderPost(container, ctx) {
         </span>
       </div>
 
-      <div id="in-person-fields" class="stack-md">
-        <div class="field">
-          <label class="label" for="post-city">City</label>
-          <input
-            id="post-city"
-            class="input"
-            name="city"
-            type="text"
-            maxlength="50"
-            value="${escapeHtml(defaultCity)}"
-            required
-            placeholder="e.g. Oslo"
-          />
+      <div id="in-person-fields" class="stack-sm">
+        <div class="field-grid">
+          <div class="field">
+            <label class="label" for="post-city">City</label>
+            <input
+              id="post-city"
+              class="input"
+              name="city"
+              type="text"
+              maxlength="50"
+              value="${escapeHtml(defaultCity)}"
+              required
+              placeholder="Oslo"
+            />
+          </div>
+          <div class="field">
+            <label class="label" for="post-max">Max (2–12)</label>
+            <input
+              id="post-max"
+              class="input"
+              name="max_people"
+              type="number"
+              min="2"
+              max="12"
+              value="2"
+              required
+            />
+          </div>
         </div>
 
         <div class="field">
@@ -93,14 +115,17 @@ export async function renderPost(container, ctx) {
             type="text"
             maxlength="120"
             required
-            placeholder="e.g. Main library steps, Central Station clock"
+            placeholder="e.g. Library steps, park entrance"
           />
-          <span class="hint">Choose a bright, public landmark.</span>
         </div>
       </div>
 
       <div class="field">
-        <label class="label" for="post-date">Date</label>
+        <label class="label" for="post-date">Day</label>
+        <div class="row-wrap" style="gap:6px;">
+          <button type="button" class="chip is-active" data-quick-date="${today}">Today</button>
+          <button type="button" class="chip" data-quick-date="${tomorrow}">Tomorrow</button>
+        </div>
         <input
           id="post-date"
           class="input"
@@ -123,53 +148,94 @@ export async function renderPost(container, ctx) {
         </div>
       </div>
 
-      <div class="field">
-        <label class="label" for="post-max">Max people (2–12)</label>
+      <div id="phone-max-wrap" class="field hidden">
+        <label class="label" for="post-phone-max">Max people (2–12)</label>
         <input
-          id="post-max"
+          id="post-phone-max"
           class="input"
-          name="max_people"
           type="number"
           min="2"
           max="12"
           value="2"
-          required
         />
       </div>
 
       <button id="post-submit-btn" type="submit" class="btn btn-primary btn-full">
-        Publish Activity
+        Post to Booking Strip
       </button>
     </form>
   `;
 
   const form = container.querySelector('#post-activity-form');
-  const categorySelect = container.querySelector('#post-category');
   const phoneToggle = container.querySelector('#post-phone-toggle');
   const inPersonFields = container.querySelector('#in-person-fields');
+  const phoneMaxWrap = container.querySelector('#phone-max-wrap');
   const cityInput = container.querySelector('#post-city');
   const spotInput = container.querySelector('#post-spot');
+  const maxInput = container.querySelector('#post-max');
+  const phoneMaxInput = container.querySelector('#post-phone-max');
+  const dateInput = container.querySelector('#post-date');
   const submitBtn = container.querySelector('#post-submit-btn');
+
+  function syncCatPills() {
+    container.querySelectorAll('[data-cat-pill]').forEach((btn) => {
+      const cat = btn.getAttribute('data-cat-pill');
+      btn.classList.toggle('is-selected', selectedCategories.has(cat));
+    });
+  }
 
   function syncPhoneState(isPhone) {
     phoneToggle.checked = isPhone;
     inPersonFields.classList.toggle('hidden', isPhone);
+    phoneMaxWrap.classList.toggle('hidden', !isPhone);
     cityInput.required = !isPhone;
     spotInput.required = !isPhone;
+    if (isPhone) {
+      selectedCategories.add('Phone Call');
+    } else if (selectedCategories.size === 1 && selectedCategories.has('Phone Call')) {
+      selectedCategories.delete('Phone Call');
+      selectedCategories.add('Walk');
+    }
+    syncCatPills();
   }
 
-  phoneToggle.addEventListener('change', () => {
-    const isPhone = phoneToggle.checked;
-    if (isPhone) {
-      categorySelect.value = 'Phone Call';
-    } else if (categorySelect.value === 'Phone Call') {
-      categorySelect.value = 'Walk';
-    }
-    syncPhoneState(isPhone);
+  function syncQuickDateChips() {
+    container.querySelectorAll('[data-quick-date]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-quick-date') === dateInput.value);
+    });
+  }
+
+  container.querySelectorAll('[data-cat-pill]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cat = btn.getAttribute('data-cat-pill');
+      if (selectedCategories.has(cat)) {
+        if (selectedCategories.size > 1) {
+          selectedCategories.delete(cat);
+        }
+      } else {
+        selectedCategories.add(cat);
+      }
+      if (selectedCategories.size === 1 && selectedCategories.has('Phone Call')) {
+        syncPhoneState(true);
+      } else if (!selectedCategories.has('Phone Call') && phoneToggle.checked) {
+        syncPhoneState(false);
+      } else {
+        syncCatPills();
+      }
+    });
   });
 
-  categorySelect.addEventListener('change', () => {
-    syncPhoneState(categorySelect.value === 'Phone Call');
+  container.querySelectorAll('[data-quick-date]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dateInput.value = btn.getAttribute('data-quick-date');
+      syncQuickDateChips();
+    });
+  });
+
+  dateInput.addEventListener('input', syncQuickDateChips);
+
+  phoneToggle.addEventListener('change', () => {
+    syncPhoneState(phoneToggle.checked);
   });
 
   form.addEventListener('submit', async (e) => {
@@ -181,31 +247,38 @@ export async function renderPost(container, ctx) {
       return;
     }
 
-    const maxPeople = Number(form.max_people.value);
+    const categories = Array.from(selectedCategories);
+    if (categories.length === 0) {
+      ctx.showToast('Pick at least one category.', true);
+      return;
+    }
+
+    const maxPeople = Number(phoneToggle.checked ? phoneMaxInput.value : maxInput.value);
     if (Number.isNaN(maxPeople) || maxPeople < 2 || maxPeople > 12) {
       ctx.showToast('Max people must be between 2 and 12.', true);
       return;
     }
 
+    const chosenDate = form.activity_date.value;
     submitBtn.disabled = true;
     try {
       await store.createActivity({
         title: form.title.value,
-        category: categorySelect.value,
+        category: categories[0],
+        categories,
         is_phone_call: phoneToggle.checked,
         city: cityInput.value,
         meeting_spot: spotInput.value,
-        activity_date: form.activity_date.value,
+        activity_date: chosenDate,
         start_time: start,
         end_time: end,
         max_people: maxPeople,
       });
-      ctx.showToast('Activity posted! Manage it in Active / Check-In.');
-      ctx.navigate('active');
+      ctx.showToast('Posted! Live on the booking strip.');
+      ctx.navigate('explore', { selectedDate: chosenDate });
     } catch (err) {
       ctx.showToast(err.message || 'Could not post activity.', true);
       submitBtn.disabled = false;
     }
   });
 }
-

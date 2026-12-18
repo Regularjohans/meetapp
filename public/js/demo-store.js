@@ -32,6 +32,7 @@ function buildSeedState() {
         host_completed_count: 14,
         title: 'Akerselva riverside slow walk',
         category: 'Walk',
+        categories: ['Walk'],
         city: 'Oslo',
         meeting_spot: 'Blå bridge, Brenneriveien',
         is_phone_call: false,
@@ -51,6 +52,7 @@ function buildSeedState() {
         host_completed_count: 9,
         title: 'Quiet filter coffee & reading break',
         category: 'Drink / Coffee',
+        categories: ['Drink / Coffee'],
         city: 'Stockholm',
         meeting_spot: 'Drop Coffee, Wollmar Yxkullsgatan',
         is_phone_call: false,
@@ -70,6 +72,7 @@ function buildSeedState() {
         host_completed_count: 11,
         title: '20-minute decompressing walk-and-talk call',
         category: 'Phone Call',
+        categories: ['Phone Call', 'Walk'],
         city: 'Any city',
         meeting_spot: null,
         is_phone_call: true,
@@ -89,6 +92,7 @@ function buildSeedState() {
         host_completed_count: 6,
         title: 'Acoustic guitar & chord swap in the park',
         category: 'Music',
+        categories: ['Music'],
         city: 'Oslo',
         meeting_spot: 'Sofienbergparken south bench',
         is_phone_call: false,
@@ -108,6 +112,7 @@ function buildSeedState() {
         host_completed_count: 18,
         title: 'Easy 5km social jog around Djurgården',
         category: 'Sport',
+        categories: ['Sport', 'Walk'],
         city: 'Stockholm',
         meeting_spot: 'Djurgårdsbron north side',
         is_phone_call: false,
@@ -127,6 +132,7 @@ function buildSeedState() {
         host_completed_count: 7,
         title: 'Help carry moving boxes & share tea',
         category: 'Humane Help',
+        categories: ['Humane Help', 'Drink / Coffee'],
         city: 'Bergen',
         meeting_spot: 'Nordnes Park entrance',
         is_phone_call: false,
@@ -358,6 +364,7 @@ class DemoStore {
         const myParticipation = activeParticipants.find((p) => p.user_id === uid) || null;
         return {
           ...a,
+          categories: Array.isArray(a.categories) && a.categories.length ? a.categories : [a.category || 'Other'],
           participant_count: activeParticipants.length,
           participants: activeParticipants.map((p) => ({ ...p })),
           my_participation: myParticipation ? { ...myParticipation } : null,
@@ -368,14 +375,20 @@ class DemoStore {
   async createActivity(input) {
     const profile = this.state.profile;
     const id = uuid();
-    const isPhone = Boolean(input.is_phone_call || input.category === 'Phone Call');
+    const rawCats = Array.isArray(input.categories) && input.categories.length
+      ? input.categories
+      : [input.category || 'Other'];
+    const isPhone = Boolean(input.is_phone_call || (rawCats.length === 1 && rawCats[0] === 'Phone Call'));
+    const categories = isPhone && !rawCats.includes('Phone Call') ? ['Phone Call', ...rawCats] : rawCats;
+    const primaryCat = categories[0] || 'Other';
     const activity = {
       id,
       creator_id: profile.id,
       host_name: profile.display_name,
       host_completed_count: profile.completed_count,
       title: String(input.title || '').trim(),
-      category: isPhone ? 'Phone Call' : input.category,
+      category: primaryCat,
+      categories,
       city: isPhone ? 'Any city' : String(input.city || '').trim(),
       meeting_spot: isPhone ? null : String(input.meeting_spot || '').trim(),
       is_phone_call: isPhone,

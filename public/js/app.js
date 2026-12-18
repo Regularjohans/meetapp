@@ -63,7 +63,7 @@ async function updateActiveBadge() {
   }
 }
 
-async function navigate(tab) {
+async function navigate(tab, params = {}) {
   if (!ROUTES[tab]) tab = 'explore';
   if (currentTab === 'active' && tab !== 'active') {
     cleanupActiveResources();
@@ -78,6 +78,7 @@ async function navigate(tab) {
 
   const ctx = {
     navigate,
+    params,
     requireAuth: (returnTab) => {
       pendingAuthRedirectTab = returnTab || currentTab;
       navigate('me');

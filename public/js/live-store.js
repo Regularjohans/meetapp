@@ -205,13 +205,26 @@ class LiveStore {
   }
 
   async listActivities() {
-    const { data: activities, error } = await this.supabase
+    let { data: activities, error } = await this.supabase
       .from('activities')
       .select(
-        'id, creator_id, title, category, city, meeting_spot, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, created_at, host:profiles!creator_id(display_name, completed_count)'
+        'id, creator_id, title, category, categories, city, meeting_spot, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, created_at, host:profiles!creator_id(display_name, completed_count)'
       )
       .order('activity_date', { ascending: true })
       .order('start_time', { ascending: true });
+
+    // Graceful fallback if live DB hasn't applied `categories` migration yet
+    if (error && /categories|42703|PGRST204/i.test(`${error.code || ''} ${error.message || ''}`)) {
+      const retry = await this.supabase
+        .from('activities')
+        .select(
+          'id, creator_id, title, category, city, meeting_spot, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, created_at, host:profiles!creator_id(display_name, completed_count)'
+        )
+        .order('activity_date', { ascending: true })
+        .order('start_time', { ascending: true });
+      activities = retry.data;
+      error = retry.error;
+    }
 
     if (error) throw error;
 
@@ -247,6 +260,7 @@ class LiveStore {
         const myPart = this.user ? parts.find((p) => p.user_id === this.user.id) || null : null;
         return {
           ...a,
+          categories: Array.isArray(a.categories) && a.categories.length ? a.categories : [a.category || 'Other'],
           host_name: a.host?.display_name || 'Human',
           host_completed_count: a.host?.completed_count ?? 0,
           participant_count: countMap.get(a.id) ?? parts.length,
@@ -258,24 +272,43 @@ class LiveStore {
 
   async createActivity(input) {
     if (!this.user) throw new Error('Please sign in under the Me tab to post an activity.');
-    const isPhone = Boolean(input.is_phone_call || input.category === 'Phone Call');
+    const rawCats = Array.isArray(input.categories) && input.categories.length
+      ? input.categories
+      : [input.category || 'Other'];
+    const isPhone = Boolean(input.is_phone_call || (rawCats.length === 1 && rawCats[0] === 'Phone Call'));
+    const categories = isPhone && !rawCats.includes('Phone Call') ? ['Phone Call', ...rawCats] : rawCats;
+    const primaryCat = categories[0] || 'Other';
 
-    const { data: activity, error } = await this.supabase
+    const payload = {
+      creator_id: this.user.id,
+      title: String(input.title || '').trim(),
+      category: primaryCat,
+      categories,
+      city: isPhone ? 'Any city' : String(input.city || '').trim(),
+      meeting_spot: isPhone ? null : String(input.meeting_spot || '').trim(),
+      is_phone_call: isPhone,
+      activity_date: input.activity_date,
+      start_time: input.start_time,
+      end_time: input.end_time,
+      max_people: Number(input.max_people) || 2,
+    };
+
+    let { data: activity, error } = await this.supabase
       .from('activities')
-      .insert({
-        creator_id: this.user.id,
-        title: String(input.title || '').trim(),
-        category: isPhone ? 'Phone Call' : input.category,
-        city: isPhone ? 'Any city' : String(input.city || '').trim(),
-        meeting_spot: isPhone ? null : String(input.meeting_spot || '').trim(),
-        is_phone_call: isPhone,
-        activity_date: input.activity_date,
-        start_time: input.start_time,
-        end_time: input.end_time,
-        max_people: Number(input.max_people) || 2,
-      })
+      .insert(payload)
       .select('*')
       .single();
+
+    if (error && /categories|42703|PGRST204/i.test(`${error.code || ''} ${error.message || ''}`)) {
+      const { categories: _drop, ...fallbackPayload } = payload;
+      const retry = await this.supabase
+        .from('activities')
+        .insert(fallbackPayload)
+        .select('*')
+        .single();
+      activity = retry.data;
+      error = retry.error;
+    }
 
     if (error) throw error;
 

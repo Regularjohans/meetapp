@@ -1,4 +1,4 @@
-name: Publish Store Legal Pages (No Custom Domain Needed)
+name: Publish Wanna Join? PWA & Legal Pages
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
       - main
       - master
     paths:
-      - 'public/legal/**'
+      - 'public/**'
       - '.github/workflows/legal-pages.yml'
 
 permissions:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy-legal:
+  deploy-pages:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -29,27 +29,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Stage legal-only static bundle
+      - name: Stage full public/ PWA & legal pages
         run: |
-          mkdir -p _site/legal _site/icons
-          cp public/styles.css _site/styles.css
-          cp public/icons/icon.svg _site/icons/icon.svg
-          cp public/legal/privacy.html _site/legal/privacy.html
-          cp public/legal/terms.html _site/legal/terms.html
-          cp public/legal/child-safety.html _site/legal/child-safety.html
-          cat > _site/index.html <<'EOF'
-          <!DOCTYPE html>
-          <html lang="en">
-          <head>
-            <meta charset="UTF-8" />
-            <meta http-equiv="refresh" content="0; url=./legal/privacy.html" />
-            <title>Wanna Join? Legal Policies</title>
-          </head>
-          <body>
-            <p><a href="./legal/privacy.html">Wanna Join? Privacy Policy</a> · <a href="./legal/terms.html">Terms &amp; Community Guidelines</a> · <a href="./legal/child-safety.html">Child Safety Standards</a></p>
-          </body>
-          </html>
-          EOF
+          rm -rf _site
+          mkdir -p _site
+          cp -r public/. _site/
+          touch _site/.nojekyll
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -62,4 +47,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
