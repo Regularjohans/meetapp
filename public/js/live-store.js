@@ -77,8 +77,11 @@ class LiveStore {
 
   async sendMagicLink(email) {
     const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
+    const platform = window.Capacitor?.getPlatform?.();
     const redirectTo = isNative
-      ? 'app.wannajoin.mobile://auth-callback'
+      ? (platform === 'android'
+          ? 'app.meetapp.mobile://auth-callback'
+          : 'app.wannajoin.mobile://auth-callback')
       : window.location.origin + window.location.pathname;
 
     const { error } = await this.supabase.auth.signInWithOtp({

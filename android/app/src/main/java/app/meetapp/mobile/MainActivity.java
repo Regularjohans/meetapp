@@ -1,4 +1,4 @@
-package app.wannajoin.mobile;
+package app.meetapp.mobile;
 
 import com.getcapacitor.BridgeActivity;
 
