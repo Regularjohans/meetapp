@@ -36,6 +36,7 @@ jobs:
           cp public/icons/icon.svg _site/icons/icon.svg
           cp public/legal/privacy.html _site/legal/privacy.html
           cp public/legal/terms.html _site/legal/terms.html
+          cp public/legal/child-safety.html _site/legal/child-safety.html
           cat > _site/index.html <<'EOF'
           <!DOCTYPE html>
           <html lang="en">

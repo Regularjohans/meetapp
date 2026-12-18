@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meetapp-shell-v5';
+const CACHE_NAME = 'meetapp-shell-v6';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -23,6 +23,7 @@ const APP_SHELL_ASSETS = [
   './js/ui/moderation-modal.js',
   './legal/privacy.html',
   './legal/terms.html',
+  './legal/child-safety.html',
 ];
 
 self.addEventListener('install', (event) => {
