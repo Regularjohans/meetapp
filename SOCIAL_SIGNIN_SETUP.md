@@ -4,7 +4,7 @@ The app now offers only **Continue with Google** and **Continue with Apple**. Th
 
 ## Release status
 
-Implementation and local tests are in progress. Do not distribute build 7 or record the Apple review video until both live providers and both native callbacks have been verified. Build 6 remains the currently distributed email/password release.
+Implementation passes 53 automated tests. Initial signed Android and iOS compilation checks passed; final builds remain undistributed while provider activation is pending. Do not distribute build 7 or record the Apple review video until both live providers and both native callbacks have been verified. Build 6 remains the currently distributed email/password release.
 
 ## Provider configuration
 
@@ -15,14 +15,14 @@ Implementation and local tests are in progress. Do not distribute build 7 or rec
 - Apple Services ID: `app.wannajoin.signin`, associated with the primary App ID. Domain: `looquulhfwjwferfefbp.supabase.co`; return URL is the Supabase callback above.
 - A dedicated Sign in with Apple key is prepared for registration. Store the downloaded `.p8` securely outside version control. Generate an Apple client secret with an established JWT library, never ship it in the client. Set the Services ID and generated secret in Supabase's Apple provider. The web OAuth secret must be renewed before its expiration (Apple allows at most six months).
 - Edge Function secrets: `APPLE_CLIENT_ID=app.wannajoin.signin` and `APPLE_CLIENT_SECRET` matching the provider's current secret. Update both on rotation.
-- Redirect allowlist: `app.meetapp.mobile://auth-callback`, `app.wannajoin.mobile://auth-callback`, and the canonical web URL `https://regularjohans.github.io/wannajoin/`.
+- The Site URL is now `https://regularjohans.github.io/wannajoin/`. Verified redirect allowlist includes: `app.meetapp.mobile://auth-callback`, `app.wannajoin.mobile://auth-callback`, and the canonical web URL `https://regularjohans.github.io/wannajoin/`.
 - Disable the Supabase Email provider only after the replacement builds and store review access are ready. Do not disable the global user-signups switch; social users must still be able to create accounts.
 
 ## Account deletion
 
 The authenticated `save-apple-signin` Edge Function validates an Apple refresh token with Apple, verifies the returned identity token using Apple's public keys and matches the subject to the authenticated user's Apple identity. It stores the token in `apple_signin_tokens`, which has RLS enabled and no anonymous/authenticated privileges. Only the server service role can access it. Account deletion revokes this token, signs out all Supabase sessions, then deletes the account and cascaded records. Missing legacy tokens do not prevent deletion; the app provides Apple's documented manual disconnection instructions after successful deletion. Never place tokens or provider secrets in logs, public metadata or source control.
 
-Deploy `save-apple-signin` and `delete-account` together with `_shared/apple-auth.js`; keep JWT verification enabled. The database migration is `20261219200857_apple_signin_revocation.sql`.
+Deploy `save-apple-signin` and `delete-account` together with `_shared/apple-auth.js`; keep JWT verification enabled. The database migration is `20261219200857_apple_signin_revocation.sql`; it is applied to the live project. Both functions are deployed. Anonymous calls return 401, and the token table denies reads and writes by both anonymous and signed-in app users.
 
 ## Verification before distribution
 

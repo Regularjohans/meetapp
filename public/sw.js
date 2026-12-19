@@ -6,6 +6,7 @@ const APP_SHELL_ASSETS = [
   './styles.css',
   './assets/auth/google-logo.png',
   './assets/auth/apple-logo.svg',
+  './assets/auth/google-sans-medium.ttf',
   './config.js',
   './manifest.json',
   './favicon.ico',
