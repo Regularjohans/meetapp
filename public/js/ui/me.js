@@ -295,7 +295,7 @@ export async function renderMe(container, ctx) {
       ctx.showModal(`
         <h3 class="modal-title">Delete Account &amp; Data?</h3>
         <p class="section-sub">
-          This permanently deletes your profile, activities, and unflagged data${
+          This permanently deletes your account, profile, posted activities, and authored stories${
             isDemo ? ' (and resets local Demo Mode storage)' : ''
           }.
         </p>

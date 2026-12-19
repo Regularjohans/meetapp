@@ -5,6 +5,7 @@ import { renderActive, cleanupActiveResources } from './ui/active.js';
 import { renderFeed } from './ui/feed.js';
 import { renderMe } from './ui/me.js';
 import { registerNativeAuth } from './auth.js';
+import { escapeHtml } from './constants.js';
 
 const viewEl = document.getElementById('app-view');
 const modeBadgeEl = document.getElementById('mode-badge');
@@ -96,7 +97,7 @@ async function navigate(tab, params = {}) {
     viewEl.innerHTML = `
       <div class="card-danger stack-sm">
         <strong>Something went wrong</strong>
-        <span class="hint" style="color:var(--text);">${err?.message || 'Unable to load view.'}</span>
+        <span class="hint" style="color:var(--text);">${escapeHtml(err?.message || 'Unable to load view.')}</span>
       </div>
     `;
   }
@@ -107,6 +108,14 @@ function registerServiceWorker() {
     return;
   }
   if ('serviceWorker' in navigator) {
+    let reloading = false;
+    const alreadyControlled = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (alreadyControlled && !reloading) {
+        reloading = true;
+        window.location.reload();
+      }
+    });
     navigator.serviceWorker.register('./sw.js').catch(() => {
       // Non-fatal in private browsing or restricted environments
     });
@@ -149,6 +158,7 @@ async function bootstrap() {
   modeBadgeEl.classList.toggle('mode-live', !isDemo);
 
   navButtons.forEach((btn) => {
+    btn.disabled = true;
     btn.addEventListener('click', () => {
       navigate(btn.getAttribute('data-tab'));
     });
@@ -170,10 +180,14 @@ async function bootstrap() {
   });
 
   await store.init();
+  navButtons.forEach(btn => { btn.disabled = false; });
   registerServiceWorker();
   initNativeShell();
   await navigate('explore');
 }
 
-bootstrap();
+bootstrap().catch(() => {
+  viewEl.innerHTML = '<div class="card stack-md"><p>Could not open Wanna Join? Check your connection and try again.</p><button class="btn btn-primary" id="retry-start">Try Again</button></div>';
+  document.getElementById('retry-start').onclick = () => window.location.reload();
+});
 
