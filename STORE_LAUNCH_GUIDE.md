@@ -15,31 +15,28 @@ Build from the tested `codex/launch-readiness` branch in `Regularjohans/meetapp`
 
 **Name:** Wanna Join?
 
-**iOS subtitle:** Real activities. Real humans.
+**iOS subtitle:** Make plans. Meet people.
 
 **Play short description:** Find people for walks, coffee, sport and calls. Make a plan. Wanna join?
 
 **Description:**
 
-Wanna Join? makes it easy to plan something simple with other people: a walk, coffee, a gym session, music, helping out, or a phone call.
+Make a plan. Meet new people. Wanna join?
 
-Browse nearby plans or post your own. Choose a time and meeting place, then join in. Profiles use a name and city. There are no photos to upload.
+Find someone for a walk, coffee, a gym session, music, helping out or a phone call. Browse activities near you or post your own with a time and meeting place.
 
-When you meet, both people tap “We've met.” A one-time, private location check confirms that your check-ins were nearby. Phone calls use mutual confirmation without location. Check-in is not identity verification or a guarantee of safety.
+Confirm when you've met, then share an optional story that everyone involved approves. Report, block or end a meetup whenever you need to.
 
-Report a problem, block someone, or end a meetup whenever you need to. Meet in public places and use your own judgment.
-
-Afterwards, share an optional text story in Humans Out There. Everyone included must approve before it becomes public. Your precise check-in coordinates never appear in the story.
-
-For adults 18 and over. Support: regularjohans@gmail.com.
+For adults 18 and over.
+Support: regularjohans@gmail.com
 
 **iOS keywords:** meetup,walk,friends,local,coffee,community,activities,gym,music
 
-**What's new:** Photo-free meetups: confirm together with a private location check, share text stories by mutual agreement, and keep report, block and end-meetup controls close at hand.
+**What's new:** Simpler meetup confirmation and shared stories, with improvements to sign-in and reliability.
 
 ## Privacy and app-content declarations
 
-The app privacy manifest is updated, but store-console answers must also be updated independently. Do not claim “no data collected.”
+The app privacy manifest and both store-console privacy declarations are updated. Do not claim “no data collected.”
 
 | Data | Purpose / visibility |
 | --- | --- |
@@ -72,7 +69,7 @@ Use the working review account in the store's private review-credentials fields.
 6. Complete the meetup. Enter a text story and tap **Share for Approval**. It remains private until all included participants approve in **Humans Out There**.
 7. **Me → Delete My Account** shows an explicit confirmation. Test permanent deletion with a disposable account, not the shared reviewer login. Web deletion requests are also available at the privacy-policy URL without installing the app.
 
-Record the requested physical-iPhone review video with build 6: launch, login, Explore, Post, report/block controls, and the account-deletion confirmation. Add the two-person confirmation/story flow if possible. A browser demo or simulator recording does not replace a request for a physical device. Review history previously indicated this video was requested; confirm the current message in App Store Connect before resubmission.
+Record the requested physical-iPhone review video with build 6: launch, login, Explore, Post, report/block controls, and the account-deletion confirmation. Add the two-person confirmation/story flow if possible. A browser demo or simulator recording does not replace a request for a physical device. The current Guideline 2.1 message was verified in App Store Connect: Apple explicitly requires this recording and physical-device testing before resubmission.
 
 ## Before public launch
 
@@ -94,7 +91,7 @@ This handoff prepares the app and submission material; it does not establish app
 ## Verified delivery status (December 19, 2026)
 
 - Signed Android build 6: GitHub Actions run 50499715583 succeeded. File: `store-assets/wannajoin-play-v1.0.5-build6-signed.aab`.
-- Signed iOS build 6: run 50501493264 rebuilt the tested commit `44b5a90` and uploaded successfully to App Store Connect with no errors. File: `store-assets/wannajoin-ios-v1.0-build6.ipa` matches that uploaded artifact. This is an upload for Apple processing, not confirmation of TestFlight availability or App Store review submission.
+- Signed iOS build 6: run 50501493264 rebuilt the tested commit `44b5a90` and uploaded successfully to App Store Connect with no errors. File: `store-assets/wannajoin-ios-v1.0-build6.ipa` matches that uploaded artifact. Apple processing has completed and build 1.0 (6) is Testing for the existing Internal Testers group. It has not been resubmitted for public App Store review.
 - Apple's upload returned two future-requirement warnings: from April 2027 it requires a minimum deployment target of iOS 15 and the iOS 27 SDK/Xcode 27. Build 6 uses minimum iOS 14 and iOS 26.5 SDK; Apple accepted this December 2026 upload. Update the build toolchain before that deadline.
 - Packaged assets checked: correct iOS bundle/build, new meetup flow, local Supabase library, public support email, and no camera/photo usage keys. Android manifest has no camera or background-location permission. Android target SDK is 36.
 - 37 unit tests pass, and transactional database integration tests pass. Reviewer email/password login verified in the browser.
@@ -106,4 +103,22 @@ This handoff prepares the app and submission material; it does not establish app
 - Google Play review access now contains two working email/password accounts and two-person meetup instructions, replacing the outdated magic-link instructions. Credentials are stored only in private review fields, not this repository.
 - Android build 6 was uploaded to the existing Alpha closed-test track. Build, listing text/screenshots and Data Safety changes were submitted together; the console now shows changes under review, with automated checks preceding review. This is a closed-test release, not production. Validation found no blocking errors; its only warning concerns a deobfuscation file, which is not generated because `minifyEnabled` is false. Google reports a 3.41 MB new-install download.
 - The Play public support email and child-safety contact are both verified as `regularjohans@gmail.com`.
-- Apple browser console currently requires sign-in. Its privacy answers, review messages, screenshots and final submission still need verification there.
+- Apple listing description, subtitle, keywords, review credentials/notes and private review contact have been saved. Build 6 is selected. Public release is manual so physical-device testing can happen first.
+- Apple App Privacy now declares name, email, user ID, coarse/precise location, other user content and product interaction for app functionality, linked to the account and not used for tracking. Photo/video collection was removed. Age rating remains 18+ (regional equivalents); UGC/social capabilities and shared location are declared.
+- Apple screenshots showing retired features were replaced with two current iPhone-layout captures; one current iPad-layout capture was added. Files are in `store-assets/screenshots/build6-apple/`. These are direct browser renders of the app in Demo Mode, with illustrative content, not photographs or physical-device recordings. Replace with real-device captures if testing reveals platform differences.
+- TestFlight beta description, feedback email, privacy URL, review contact/credentials and build-specific outdoor test instructions are saved. The existing internal group has access to build 6; invited testers still need to accept their invitation and install it.
+- The old App Review reply draft was corrected for build 6 and saved as a draft. Apple’s actual Guideline 2.1 request requires a physical-iPhone recording and device QA. No new reply or public App Store resubmission was sent without that recording.
+- Android build 6 is now published and shown as available to internal testers on track `4700027638385299020`. The existing Wanna Join? tester list is enabled. The internal invitation page was verified for the account used in Play Console. Installation may take time to propagate.
+- Public descriptions and release notes were shortened on both platforms at the owner's request. The Play release name is now simply `6 (1.0.5)`. The revised Play listing was submitted for review; the closed-test review remains separate from the available internal build.
+- Both signed release artifacts were checked and point to the same live backend. No app-code changes or rebuild were needed for these store updates.
+
+## Live outdoor test
+
+Android internal invitation: https://play.google.com/apps/internaltest/4700027638385299020
+
+1. On Android, open the invitation with an email already on the Wanna Join? tester list, accept it, and install/update to 1.0.5 (6). Internal testing does not count toward Google's separate 12-person/14-day closed-test requirement.
+2. On iPhone, accept the existing TestFlight invitation and install Wanna Join? 1.0 (6).
+3. Create or sign into separate app accounts under Me. Both releases use the live backend; do not use Demo Mode or the shared store-review accounts for personal testing.
+4. One person posts a walk with your city, time and public meeting place. The other joins. With internet and precise foreground location enabled, both tap We've met while together outdoors, within ten minutes.
+5. Complete the meetup, add an optional story, and approve it from both accounts. Test report/block/end on a separate disposable meetup.
+6. Record the physical-iPhone flow for Apple, including launch, registration/login, posting, report/block and deletion with a disposable account. Attach it before resubmitting the public App Store version.
