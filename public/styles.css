@@ -994,3 +994,12 @@ button:focus-visible {
 }
 
 
+
+/* Provider marks retain the artwork and colours supplied by Google and Apple. */
+.oauth-button { position: relative; min-height: 44px; padding: 0 44px; font-size: 16px; font-weight: 500; }
+.oauth-google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.oauth-google img { position: absolute; left: 16px; width: 20px; height: 20px; }
+.oauth-apple { background: #000; color: #fff; border: 1px solid #000; }
+.oauth-apple img { position: absolute; left: 0; height: 44px; width: auto; }
+#live-signin-card .row-wrap { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
+#live-signin-card input[type="checkbox"] { flex: 0 0 auto; margin-top: 3px; }

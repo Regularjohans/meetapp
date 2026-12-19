@@ -1,9 +1,11 @@
-const CACHE_NAME = 'wannajoin-shell-v11';
+const CACHE_NAME = 'wannajoin-shell-v12';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './assets/auth/google-logo.png',
+  './assets/auth/apple-logo.svg',
   './config.js',
   './manifest.json',
   './favicon.ico',

@@ -287,8 +287,8 @@ export function renderLiveSignInCard() {
         </span>
       </label>
       <div class="stack-sm">
-        <button type="button" class="btn btn-outline btn-full" data-oauth-provider="google">Continue with Google</button>
-        <button type="button" class="btn btn-primary btn-full" data-oauth-provider="apple">Continue with Apple</button>
+        <button type="button" class="btn btn-full oauth-button oauth-google" data-oauth-provider="google"><img src="./assets/auth/google-logo.png" alt="" width="20" height="20" />Continue with Google</button>
+        <button type="button" class="btn btn-full oauth-button oauth-apple" data-oauth-provider="apple"><img src="./assets/auth/apple-logo.svg" alt="" />Continue with Apple</button>
       </div>
     </div>
   `;
