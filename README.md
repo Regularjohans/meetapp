@@ -4,7 +4,7 @@ A calm, minimalist, mobile-first Progressive Web App (PWA) for real-world human 
 
 ## Core Philosophy
 
-- **Anti-vanity & zero-judgment**: No profile photos and no gender fields. Profiles hold only `display_name`, `home_city`, and `completed_count`.
+- **Simple & zero-judgment**: No profile photos and no gender fields. Profiles hold only `display_name`, `home_city`, and `completed_count`.
 - **Activity-first & time-boxed**: Browse and join concrete plans across 7 categories (`Walk`, `Phone Call`, `Sport`, `Music`, `Humane Help`, `Drink / Coffee`, `Other`). `"Phone Call"` works across cities and skips GPS/camera check-in.
 - **Mutual Safety Handshake**: In-person activities require both participants to lock live GPS and take a live photo of the person they are meeting. Check-in photos go **only** to the private `safety-vault` bucket (auto-deleted after 48h unless flagged) and are never shown publicly.
 - **Humans Out There**: Public reflections and optional snapshots live separately from the safety vault and only publish once mutual consent is recorded.

@@ -16,7 +16,7 @@ export async function renderMe(container, ctx) {
     </div>
 
     <div class="card-soft stack-sm">
-      <strong>Anti-vanity & zero-judgment</strong>
+      <strong>Simple &amp; zero-judgment</strong>
       <p class="hint" style="margin:0;color:var(--text);">
         Wanna Join? has no profile photos and no gender field. Real-world connection starts with shared curiosity, not curated appearances.
       </p>

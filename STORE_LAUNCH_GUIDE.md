@@ -55,12 +55,12 @@ Build via **GitHub Actions** (`.github/workflows/android-release.yml` with secre
 ## 5. Ready-to-Paste Store Listing Copy Sheet
 
 - **App Name**: `Wanna Join?`
-- **Subtitle (iOS, max 30 chars)**: `Real activities. Zero vanity.`
-- **Short Description (Play Store, max 80 chars)**: `Join real-world walks, coffee & calls nearby. No profile photos, zero vanity.`
+- **Subtitle (iOS, max 30 chars)**: `Real activities. Real humans.`
+- **Short Description (Play Store, max 80 chars)**: `Join real-world walks, coffee & calls nearby. No profile photos, just activities.`
 - **Full Description**:
   > Wanna Join? helps you step away from endless feeds and actually meet humans in the real world—built around concrete, time-boxed activities instead of appearances.
   >
-  > • Anti-vanity & zero-judgment: No profile photos and no gender fields. Just your first name or nickname, your home city, and the activities you've completed.
+  > • Simple & zero-judgment: No profile photos and no gender fields. Just your first name or nickname, your home city, and the activities you've completed.
   > • Activity-first & time-boxed: Browse or post concrete plans across Walk, Phone Call, Sport, Music, Humane Help, Drink / Coffee, and Other. Phone Calls work across any city with no GPS required.
   > • Mutual Safety Handshake: In-person meetups start only after both participants lock live GPS and capture a live check-in photo stored strictly in a private Safety Vault (auto-deleted after 48 hours unless flagged).
   > • Walk Away Anytime: Every active session includes one-tap Walk Away / End Early and Flag Safety Issue controls.
