@@ -80,8 +80,8 @@ Record the requested physical-iPhone review video with build 6: launch, login, E
 - Upload build 6, replace screenshots/copy showing camera, vault, or photo capture, and update App Privacy/Data Safety/app-access answers. Existing brand icons can stay. Store console completion and review acceptance must be verified there.
 - Keep review credentials working and supply the requested video privately in App Store Connect.
 - Monitor both `content_reports` and `safety_flags` in the Supabase dashboard plus the public email. Investigate reports, remove prohibited posts and ban abusive accounts. A basic server-side phrase filter rejects some explicit abuse in public names, cities, activities and stories. It is deliberately limited and does not replace human moderation; expand the private blocked-term list based on real reports. No automatic email alert or fixed response-time promise is configured.
-- The `wannajoin-expire-meetup-locations` cron job must stay enabled every five minutes. The legacy photo cleanup job remains disabled. Verify cron successes after deployment.
-- Supabase currently warns that leaked-password protection is disabled. Enable it in Auth settings if available for this project. This is separate from the photo-free release.
+- The `wannajoin-expire-meetup-locations` cron job must stay enabled every five minutes. A successful scheduled execution was verified on December 19, 2026. The legacy photo cleanup job remains disabled. Verify cron successes after deployment.
+- Supabase currently warns that leaked-password protection is disabled. The dashboard says this feature requires the Pro plan; no paid upgrade was made. This is separate from the photo-free release.
 
 This handoff prepares the app and submission material; it does not establish approval or guarantee a flawless review.
 
@@ -90,3 +90,20 @@ This handoff prepares the app and submission material; it does not establish app
 - Apple review guidelines: https://developer.apple.com/app-store/review/guidelines/
 - Google user data policy: https://support.google.com/googleplay/android-developer/answer/10144311
 - Google's in-app and web account deletion requirements: https://support.google.com/googleplay/android-developer/answer/13327111
+
+## Verified delivery status (December 19, 2026)
+
+- Signed Android build 6: GitHub Actions run 50499715583 succeeded. File: `store-assets/wannajoin-play-v1.0.5-build6-signed.aab`.
+- Signed iOS build 6: run 50501493264 rebuilt the tested commit `44b5a90` and uploaded successfully to App Store Connect with no errors. File: `store-assets/wannajoin-ios-v1.0-build6.ipa` matches that uploaded artifact. This is an upload for Apple processing, not confirmation of TestFlight availability or App Store review submission.
+- Apple's upload returned two future-requirement warnings: from April 2027 it requires a minimum deployment target of iOS 15 and the iOS 27 SDK/Xcode 27. Build 6 uses minimum iOS 14 and iOS 26.5 SDK; Apple accepted this December 2026 upload. Update the build toolchain before that deadline.
+- Packaged assets checked: correct iOS bundle/build, new meetup flow, local Supabase library, public support email, and no camera/photo usage keys. Android manifest has no camera or background-location permission. Android target SDK is 36.
+- 37 unit tests pass, and transactional database integration tests pass. Reviewer email/password login verified in the browser.
+- The public PWA and legal pages are deployed on both repository Pages sites. The canonical URL above serves the new privacy policy.
+- Google Play production access is blocked: console shows 1 tester; it requires at least 12 continuously opted-in testers for 14 days before applying for production. No public launch is possible yet.
+- Google Play listing copy and three current screenshots have been saved for review. New screenshots in `store-assets/screenshots/build6-play/` are direct captures of the app in local Demo Mode; they contain illustrative content. The older screenshot folders are historical and show retired features; do not reuse them.
+- A foreground precise-location declaration was saved for review, accurately describing one-time access and API 36. Before targeting Android 17/API 37, implement the native Android location button; do not simply raise the target SDK.
+- Google Play Data Safety now declares account data, city, temporary precise location, app interactions and text content; photos were removed. The canonical privacy URL is supplied for account/data-deletion requests.
+- Google Play review access now contains two working email/password accounts and two-person meetup instructions, replacing the outdated magic-link instructions. Credentials are stored only in private review fields, not this repository.
+- Android build 6 was uploaded to the existing Alpha closed-test track. Build, listing text/screenshots and Data Safety changes were submitted together; the console now shows changes under review, with automated checks preceding review. This is a closed-test release, not production. Validation found no blocking errors; its only warning concerns a deobfuscation file, which is not generated because `minifyEnabled` is false. Google reports a 3.41 MB new-install download.
+- The Play public support email and child-safety contact are both verified as `regularjohans@gmail.com`.
+- Apple browser console currently requires sign-in. Its privacy answers, review messages, screenshots and final submission still need verification there.
