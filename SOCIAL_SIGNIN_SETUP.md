@@ -4,17 +4,17 @@ The app now offers only **Continue with Google** and **Continue with Apple**. Th
 
 ## Release status
 
-Implementation passes 53 automated tests. Final signed Android and iOS builds passed; they remain undistributed while provider activation is pending. Source commit: `644d6fa`. Android run: `50534919230` (1.0.6 / 7); iOS run: `50534922020` (1.0 / 7, upload disabled). Packaged assets were inspected: both contain only Google/Apple sign-in UI and the correct live backend. Do not distribute build 7 or record the Apple review video until both live providers and both native callbacks have been verified. Build 6 remains the currently distributed email/password release.
+Implementation passes 53 automated tests. Both live providers are configured. Android build run `50534919230` produced 1.0.6 / 7; iOS upload run `50540464422` produced 1.0 / 7. Both contain only Google/Apple sign-in UI and the correct live backend. Build 7 is available to both internal test groups: iOS 1.0 (7), Android 1.0.6 (7). TestFlight reports Julie's iPhone 13 mini on iOS 26.5 has installed 1.0 (7). Physical-device sign-in, native callback return and account-deletion checks remain required before the review recording or public submission.
 
 ## Provider configuration
 
 - Supabase project: `looquulhfwjwferfefbp`.
-- Google Cloud project: **Wanna Join**, `upheld-booking-518220-h3`. A dedicated project has been created; Google Auth branding is prepared and awaiting acceptance of Google's User Data Policy. Request only basic identity, email and name scopes.
-- Google OAuth client: create a Web application client for the browser-based OAuth flow. Authorized redirect URI: `https://looquulhfwjwferfefbp.supabase.co/auth/v1/callback`. Store its client ID and client secret in the Supabase Google provider. Keep nonce validation enabled. Google audience must allow the intended testers and, before general release, all app users.
+- Google Cloud project: **Wanna Join**, `upheld-booking-518220-h3`. Google API Services User Data Policy accepted with the owner's explicit approval. Branding and policy links saved. Audience is External / In production, so ordinary Google accounts can sign in. Only basic identity, email and name are requested.
+- Google OAuth client: **Wanna Join Supabase**, Web application client `1043045235060-ufa9iu91vjel8e5or1722jfvjecbnq92.apps.googleusercontent.com`, created for the browser-based OAuth flow. Authorized redirect URI: `https://looquulhfwjwferfefbp.supabase.co/auth/v1/callback`. Its client ID and client secret are saved in the enabled Supabase Google provider. Nonce validation remains enabled; email-less users are not allowed.
 - Apple team: `25WN6K2H3T`; primary App ID: `app.wannajoin.mobile`. Sign in with Apple capability is enabled.
 - Apple Services ID: `app.wannajoin.signin`, associated with the primary App ID. Domain: `looquulhfwjwferfefbp.supabase.co`; return URL is the Supabase callback above.
-- A dedicated Sign in with Apple key is prepared for registration. Store the downloaded `.p8` securely outside version control. Generate an Apple client secret with an established JWT library, never ship it in the client. Set the Services ID and generated secret in Supabase's Apple provider. The web OAuth secret must be renewed before its expiration (Apple allows at most six months).
-- Edge Function secrets: `APPLE_CLIENT_ID=app.wannajoin.signin` and `APPLE_CLIENT_SECRET` matching the provider's current secret. Update both on rotation.
+- Dedicated Sign in with Apple key `JXSRZHF5Z7` is registered and downloaded privately, outside version control (mode 0600). The Services ID and ES256 client secret are saved in the enabled Supabase Apple provider. **Rotate the client secret before 17 June 2027, 21:07 UTC**, updating the provider and Edge secret together. The private key and provider secrets are never shipped in the app.
+- Edge Function secrets `APPLE_CLIENT_ID=app.wannajoin.signin` and `APPLE_CLIENT_SECRET` are saved in the live project; the secret matches the provider. Update both on rotation.
 - The Site URL is now `https://regularjohans.github.io/wannajoin/`. Verified redirect allowlist includes: `app.meetapp.mobile://auth-callback`, `app.wannajoin.mobile://auth-callback`, and the canonical web URL `https://regularjohans.github.io/wannajoin/`.
 - Disable the Supabase Email provider only after the replacement builds and store review access are ready. Do not disable the global user-signups switch; social users must still be able to create accounts.
 
@@ -35,3 +35,16 @@ Deploy `save-apple-signin` and `delete-account` together with `_shared/apple-aut
 7. Update Apple/Google private review instructions: the former email/password review credentials no longer apply to build 7. Resolve any store-specific review access requirements before resubmitting. Record the actual new iPhone build, not build 6.
 
 The app uses the existing Capacitor system-browser plugin and PKCE callbacks, with no extra mobile authentication SDK. Google/Apple passwords are entered only with the provider. The in-app WebView never navigates to provider login pages.
+
+## Live activation checks — 19 December 2026
+
+- Public auth settings report both Google and Apple enabled.
+- Both authorization routes return 302 to their correct providers. Actual Google account chooser and Apple sign-in screen load without redirect/client errors.
+- Both provider token endpoints return `invalid_grant` (not `invalid_client`) for a deliberately invalid refresh token, checking credential recognition without using or changing a user session. This does not replace a full real-account login.
+- Private Apple token table and JWT-protected Edge Functions retain their previous access checks.
+- Both repository main branches now include `b8f7293`; canonical GitHub Pages deployment succeeded (run `50540442628`).
+- iOS build 7 upload succeeded in run `50540464422`; build `6e2d693b-78f9-4821-9321-cd02b9f3444d` is Testing in Internal Testers (2 testers), with updated What to Test saved. Android 7 (1.0.6) is Active / Available for internal testers, release 2 in track `4700027638385299020`. Google Play reports a 3.45 MB install; the only validation warning is the optional missing deobfuscation map (R8 is not enabled).
+- Full Google/Apple login and native app return on the two physical phones remain required.
+- Public store submission remains on hold for the physical iPhone recording and a dedicated Google reviewer account. Old app email/password reviewer credentials do not work in build 7. Apple and Google require usable social-login account details for review; do not expose the owner's personal account.
+
+Review-access requirements: [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) and [Google Play](https://support.google.com/googleplay/android-developer/answer/15748846). A dedicated Google reviewer account must be supplied and tested before the public submission; the existing build-6 email provider remains temporarily available for its already-pending review, while build 7 has no email-login interface. Disable Email when that older review is superseded.
