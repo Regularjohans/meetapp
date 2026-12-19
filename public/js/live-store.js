@@ -152,6 +152,35 @@ class LiveStore {
     return this.user;
   }
 
+  async signUpWithPassword(email, password) {
+    const { data, error } = await this.supabase.auth.signUp({
+      email: String(email || '').trim(),
+      password: String(password || ''),
+    });
+    if (error) throw error;
+    this.user = data?.session?.user || data?.user || null;
+    if (data?.session && this.user) {
+      await this.#ensureProfile();
+    }
+    return { user: this.user, hasSession: Boolean(data?.session) };
+  }
+
+  async signInWithOAuth(provider) {
+    const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
+    const platform = window.Capacitor?.getPlatform?.();
+    const redirectTo = isNative
+      ? (platform === 'android'
+          ? 'app.meetapp.mobile://auth-callback'
+          : 'app.wannajoin.mobile://auth-callback')
+      : window.location.origin + window.location.pathname;
+
+    const { error } = await this.supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo },
+    });
+    if (error) throw error;
+  }
+
   async signOut() {
     await this.supabase.auth.signOut();
     this.user = null;

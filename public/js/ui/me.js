@@ -182,67 +182,56 @@ export async function renderMe(container, ctx) {
 
   const signInForm = container.querySelector('#live-signin-form');
   if (signInForm) {
-    const otpWrap = container.querySelector('#live-otp-wrap');
-    const otpInput = container.querySelector('#live-otp-code');
-    const verifyOtpBtn = container.querySelector('#btn-verify-otp');
-    let lastEmail = '';
+    const emailInput = container.querySelector('#live-email');
+    const passwordInput = container.querySelector('#live-password');
+    const termsCheckbox = container.querySelector('#live-terms-agree');
+    const signUpBtn = container.querySelector('#btn-password-signup');
 
     signInForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = signInForm.querySelector('button[type="submit"]');
+      const email = (emailInput.value || '').trim();
+      const password = passwordInput.value || '';
+      if (!email || !password) {
+        ctx.showToast('Enter both email and password.', true);
+        return;
+      }
       btn.disabled = true;
-      lastEmail = signInForm.email.value.trim();
       try {
-        await store.sendMagicLink(lastEmail);
-        ctx.showToast('Magic link / code sent! Check your email inbox.');
-        otpWrap.classList.remove('hidden');
+        await store.signInWithPassword(email, password);
+        ctx.showToast('Signed in!');
+        renderMe(container, ctx);
       } catch (err) {
-        ctx.showToast(err.message || 'Could not send magic link.', true);
-      } finally {
+        ctx.showToast(err.message || 'Invalid email or password.', true);
         btn.disabled = false;
       }
     });
 
-    verifyOtpBtn.addEventListener('click', async () => {
-      const code = (otpInput.value || '').trim();
-      if (!code) {
-        ctx.showToast('Enter the 6-digit code from your email.', true);
-        return;
-      }
-      verifyOtpBtn.disabled = true;
-      try {
-        await store.verifyEmailOtp(lastEmail || signInForm.email.value, code);
-        ctx.showToast('Signed in!');
-        renderMe(container, ctx);
-      } catch (err) {
-        ctx.showToast(err.message || 'Invalid or expired code.', true);
-        verifyOtpBtn.disabled = false;
-      }
-    });
-
-    const passwordInput = container.querySelector('#live-password');
-    const passwordBtn = container.querySelector('#btn-password-signin');
-    const termsCheckbox = container.querySelector('#live-terms-agree');
-    if (passwordBtn) {
-      passwordBtn.addEventListener('click', async () => {
-        const email = (signInForm.email.value || '').trim();
-        const password = passwordInput?.value || '';
-        if (!email || !password) {
-          ctx.showToast('Enter both email and password.', true);
+    if (signUpBtn) {
+      signUpBtn.addEventListener('click', async () => {
+        const email = (emailInput.value || '').trim();
+        const password = passwordInput.value || '';
+        if (!email || password.length < 6) {
+          ctx.showToast('Enter an email and a password (min 6 characters).', true);
           return;
         }
         if (termsCheckbox && !termsCheckbox.checked) {
           ctx.showToast('Please agree to the Terms & Privacy Policy first.', true);
           return;
         }
-        passwordBtn.disabled = true;
+        signUpBtn.disabled = true;
         try {
-          await store.signInWithPassword(email, password);
-          ctx.showToast('Signed in!');
-          renderMe(container, ctx);
+          const { hasSession } = await store.signUpWithPassword(email, password);
+          if (hasSession) {
+            ctx.showToast('Account created & signed in!');
+            renderMe(container, ctx);
+          } else {
+            ctx.showToast('Account created! Check your email once to confirm, then tap Sign In.');
+            signUpBtn.disabled = false;
+          }
         } catch (err) {
-          ctx.showToast(err.message || 'Invalid email or password.', true);
-          passwordBtn.disabled = false;
+          ctx.showToast(err.message || 'Could not create account.', true);
+          signUpBtn.disabled = false;
         }
       });
     }
@@ -310,9 +299,9 @@ function renderLiveSignInCard() {
   return `
     <form id="live-signin-form" class="card stack-md">
       <div>
-        <h2 class="activity-title">Sign in with Email</h2>
+        <h2 class="activity-title">Sign In or Create Account</h2>
         <p class="hint" style="margin:4px 0 0;">
-          Tap the email link to jump straight back into Wanna Join?, or type the 6-digit code below.
+          Your activities and history stay saved to your account.
         </p>
       </div>
       <div class="field">
@@ -327,44 +316,29 @@ function renderLiveSignInCard() {
           placeholder="you@example.com"
         />
       </div>
+      <div class="field">
+        <label class="label" for="live-password">Password</label>
+        <input
+          id="live-password"
+          class="input"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          minlength="6"
+          required
+          placeholder="Min 6 characters"
+        />
+      </div>
       <label class="row-wrap" style="font-size:0.84rem;">
         <input type="checkbox" id="live-terms-agree" required />
         <span>
           I agree to the <a href="./legal/terms.html" target="_blank" rel="noopener">Terms &amp; Zero-Tolerance Guidelines</a> and <a href="./legal/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.
         </span>
       </label>
-      <button type="submit" class="btn btn-primary btn-full">Send Sign-In Link or Code</button>
-
-      <div id="live-otp-wrap" class="hidden stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-        <label class="label" for="live-otp-code">Or enter 6-digit email code</label>
-        <div class="row-between">
-          <input
-            id="live-otp-code"
-            class="input"
-            type="text"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            maxlength="8"
-            placeholder="123456"
-          />
-          <button type="button" id="btn-verify-otp" class="btn btn-secondary btn-sm">Verify</button>
-        </div>
+      <div class="stack-sm">
+        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+        <button type="button" id="btn-password-signup" class="btn btn-outline btn-full">Create Account</button>
       </div>
-
-      <details class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-        <summary class="hint" style="cursor:pointer;font-weight:600;">Sign in with password instead</summary>
-        <div class="field" style="margin-top:8px;">
-          <label class="label" for="live-password">Password</label>
-          <input
-            id="live-password"
-            class="input"
-            type="password"
-            autocomplete="current-password"
-            placeholder="Enter password"
-          />
-        </div>
-        <button type="button" id="btn-password-signin" class="btn btn-secondary btn-full">Sign In with Password</button>
-      </details>
     </form>
   `;
 }

@@ -154,6 +154,18 @@ class StoreFacade {
     return user;
   }
 
+  async signUpWithPassword(email, password) {
+    if (this.isDemoMode()) return { user: null, hasSession: false };
+    const res = await this.impl.signUpWithPassword(email, password);
+    this.notify();
+    return res;
+  }
+
+  async signInWithOAuth(provider) {
+    if (this.isDemoMode()) return;
+    return this.impl.signInWithOAuth(provider);
+  }
+
   async handleAuthCallbackUrl(url) {
     if (this.isDemoMode()) return null;
     const user = await this.impl.handleAuthCallbackUrl(url);
