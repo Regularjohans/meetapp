@@ -29,7 +29,7 @@ Then open [http://localhost:8081](http://localhost:8081).
 
 ### Automatic Demo Mode
 
-Out of the box, `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `public/config.js` are empty, so Wanna Join? automatically runs in **Demo Mode** (persisted in `localStorage`) with:
+This checkout is configured for the live Supabase backend. When `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `public/config.js` are empty, Wanna Join? runs in **Demo Mode** (persisted in `localStorage`) with:
 - 6 seeded activities across Oslo, Stockholm, Bergen, and cross-city Phone Call
 - A working **Test Safety Check-In** flow (supports live browser GPS/camera plus Demo Mode simulated fallbacks and simulated partner check-in/consent)
 - A subtle **Demo Mode** badge in the top bar
@@ -59,7 +59,7 @@ Reload the app — the header badge will switch to **Live**.
 
 ## Mobile App Store & Play Store Builds (Capacitor)
 
-Wanna Join? is wrapped for iOS (`ios/`) and Android (`android/`) with **Capacitor** (`appId: app.wannajoin.mobile`).
+Wanna Join? is wrapped with **Capacitor** for iOS (`app.wannajoin.mobile`) and Android (`app.meetapp.mobile`, the existing Play Store application ID).
 
 ```bash
 npm run cap:sync      # Sync public/ web assets and native plugins into ios/ and android/

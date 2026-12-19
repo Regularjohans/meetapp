@@ -7,8 +7,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
  */
 Deno.serve(async (req) => {
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!supabaseUrl || !serviceRoleKey) throw new Error('Missing server configuration');
     const cronSecret = Deno.env.get('CRON_SECRET') || '';
 
     const authHeader = req.headers.get('Authorization') || '';
@@ -42,11 +43,14 @@ Deno.serve(async (req) => {
     }
 
     const activityIds = Array.from(new Set(expiredRows.map((r) => r.activity_id)));
-    const { data: flaggedRows } = await admin
+    const { data: flaggedRows, error: flagError } = await admin
       .from('safety_flags')
       .select('activity_id')
       .in('activity_id', activityIds)
       .eq('retain_vault_evidence', true);
+
+    // Never delete evidence if its retention status could not be verified.
+    if (flagError) throw flagError;
 
     const retainedActivities = new Set((flaggedRows || []).map((f) => f.activity_id));
     const toRemove = expiredRows.filter((r) => !retainedActivities.has(r.activity_id));
@@ -57,10 +61,11 @@ Deno.serve(async (req) => {
       if (rmErr) throw rmErr;
 
       const ids = toRemove.map((r) => r.id);
-      await admin
+      const { error: updateError } = await admin
         .from('participants')
         .update({ checkin_photo_path: null })
         .in('id', ids);
+      if (updateError) throw updateError;
     }
 
     return new Response(JSON.stringify({ removed: toRemove.length }), {

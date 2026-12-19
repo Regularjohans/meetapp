@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v7';
+const CACHE_NAME = 'wannajoin-shell-v8';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -12,6 +12,7 @@ const APP_SHELL_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './js/app.js',
+  './js/auth.js',
   './js/constants.js',
   './js/safety.js',
   './js/store.js',

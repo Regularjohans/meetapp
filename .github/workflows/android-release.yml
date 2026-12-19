@@ -28,6 +28,7 @@ jobs:
       - name: Install dependencies & sync Capacitor
         run: |
           npm ci
+          npm test
           npx cap sync android
 
       - name: Decode Android upload keystore (if configured)

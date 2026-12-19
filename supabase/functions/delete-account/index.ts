@@ -9,13 +9,18 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
+  if (req.method !== 'POST') {
+    return new Response('Method not allowed', { status: 405, headers: { ...corsHeaders, Allow: 'POST, OPTIONS' } });
+  }
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+    if (!supabaseUrl || !serviceRoleKey || !anonKey) throw new Error('Missing server configuration');
     const authHeader = req.headers.get('Authorization') || '';
 
-    const userClient = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
 
@@ -31,19 +36,21 @@ Deno.serve(async (req) => {
     const admin = createClient(supabaseUrl, serviceRoleKey);
 
     // Delete unflagged safety-vault objects belonging to this user
-    const { data: parts } = await admin
+    const { data: parts, error: partsError } = await admin
       .from('participants')
       .select('activity_id, checkin_photo_path')
       .eq('user_id', uid)
       .not('checkin_photo_path', 'is', null);
+    if (partsError) throw partsError;
 
     if (parts?.length) {
       const activityIds = parts.map((p) => p.activity_id);
-      const { data: flags } = await admin
+      const { data: flags, error: flagsError } = await admin
         .from('safety_flags')
         .select('activity_id')
         .in('activity_id', activityIds)
         .eq('retain_vault_evidence', true);
+      if (flagsError) throw flagsError;
 
       const flaggedIds = new Set((flags || []).map((f) => f.activity_id));
       const deletablePaths = parts
@@ -51,7 +58,8 @@ Deno.serve(async (req) => {
         .map((p) => p.checkin_photo_path);
 
       if (deletablePaths.length > 0) {
-        await admin.storage.from('safety-vault').remove(deletablePaths);
+        const { error: storageError } = await admin.storage.from('safety-vault').remove(deletablePaths);
+        if (storageError) throw storageError;
       }
     }
 

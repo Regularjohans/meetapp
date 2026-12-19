@@ -1,9 +1,11 @@
 {
   "name": "meetapp",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "private": true,
-  "description": "Wanna Join? — calm, anti-vanity, activity-first PWA & native mobile app for real-world human meetups",
+  "type": "module",
+  "description": "Wanna Join? — calm, activity-first PWA & native mobile app for real-world human meetups",
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "dev": "python3 -m http.server 8081 --directory public",
     "serve": "npx serve public -l 8081",
     "cap:sync": "npx cap sync",
@@ -13,6 +15,7 @@
   "dependencies": {
     "@capacitor/android": "^7.0.0",
     "@capacitor/app": "^7.1.2",
+    "@capacitor/browser": "^7.0.5",
     "@capacitor/core": "^7.0.0",
     "@capacitor/geolocation": "^7.0.0",
     "@capacitor/ios": "^7.0.0",

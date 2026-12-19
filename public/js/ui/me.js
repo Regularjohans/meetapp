@@ -3,9 +3,13 @@ import { store } from '../store.js';
 
 export async function renderMe(container, ctx) {
   const user = await store.getSessionUser();
-  const [profile, blockedUsers] = await Promise.all([
+  const [profile, blockedUsers, providers, appInfo] = await Promise.all([
     user ? store.getProfile() : Promise.resolve(null),
     user ? store.listBlockedUsers() : Promise.resolve([]),
+    !user ? store.getOAuthProviders() : Promise.resolve([]),
+    window.Capacitor?.isNativePlatform?.()
+      ? window.Capacitor.Plugins.App.getInfo().catch(() => null)
+      : Promise.resolve(null),
   ]);
   const isDemo = store.isDemoMode();
 
@@ -24,7 +28,7 @@ export async function renderMe(container, ctx) {
 
     ${
       !isDemo && !user
-        ? renderLiveSignInCard()
+        ? renderLiveSignInCard(providers)
         : `
       <div class="stat-box">
         <div>
@@ -149,6 +153,7 @@ export async function renderMe(container, ctx) {
       </div>`
         : ''
     }
+    ${appInfo ? `<p class="hint">Version ${escapeHtml(appInfo.version)} (build ${escapeHtml(appInfo.build)})</p>` : ''}
   `;
 
   const profileForm = container.querySelector('#me-profile-form');
@@ -186,6 +191,24 @@ export async function renderMe(container, ctx) {
     const passwordInput = container.querySelector('#live-password');
     const termsCheckbox = container.querySelector('#live-terms-agree');
     const signUpBtn = container.querySelector('#btn-password-signup');
+
+    container.querySelectorAll('[data-oauth-provider]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        if (!termsCheckbox.checked) {
+          ctx.showToast('Please agree to the Terms & Privacy Policy first.', true);
+          return;
+        }
+        const buttons = container.querySelectorAll('[data-oauth-provider]');
+        buttons.forEach((b) => { b.disabled = true; });
+        try {
+          await store.signInWithOAuth(button.getAttribute('data-oauth-provider'));
+        } catch (err) {
+          ctx.showToast(err.message || 'Could not start sign-in.', true);
+        } finally {
+          buttons.forEach((b) => { b.disabled = false; });
+        }
+      });
+    });
 
     signInForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -240,9 +263,15 @@ export async function renderMe(container, ctx) {
   const signOutBtn = container.querySelector('#btn-sign-out');
   if (signOutBtn) {
     signOutBtn.addEventListener('click', async () => {
-      await store.signOut();
-      ctx.showToast('Signed out.');
-      renderMe(container, ctx);
+      signOutBtn.disabled = true;
+      try {
+        await store.signOut();
+        ctx.showToast('Signed out.');
+        renderMe(container, ctx);
+      } catch (err) {
+        ctx.showToast(err.message || 'Could not sign out.', true);
+        signOutBtn.disabled = false;
+      }
     });
   }
 
@@ -295,7 +324,7 @@ export async function renderMe(container, ctx) {
   }
 }
 
-function renderLiveSignInCard() {
+function renderLiveSignInCard(providers) {
   return `
     <form id="live-signin-form" class="card stack-md">
       <div>
@@ -304,6 +333,16 @@ function renderLiveSignInCard() {
           Your activities and history stay saved to your account.
         </p>
       </div>
+      ${providers.length ? `
+        <div class="stack-sm">
+          ${providers.map((provider) => `
+            <button type="button" class="btn btn-outline btn-full" data-oauth-provider="${provider}">
+              Continue with ${provider === 'google' ? 'Google' : 'Apple'}
+            </button>
+          `).join('')}
+        </div>
+        <p class="hint">Or use your email and password.</p>
+      ` : ''}
       <div class="field">
         <label class="label" for="live-email">Email</label>
         <input
@@ -330,7 +369,7 @@ function renderLiveSignInCard() {
         />
       </div>
       <label class="row-wrap" style="font-size:0.84rem;">
-        <input type="checkbox" id="live-terms-agree" required />
+        <input type="checkbox" id="live-terms-agree" />
         <span>
           I agree to the <a href="./legal/terms.html" target="_blank" rel="noopener">Terms &amp; Zero-Tolerance Guidelines</a> and <a href="./legal/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.
         </span>

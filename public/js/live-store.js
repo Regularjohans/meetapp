@@ -1,10 +1,11 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
+import { authRedirectUrl, isAuthCallback, isNativeApp } from './auth.js';
 
 /**
  * LiveStore connects directly to Supabase when credentials are provided in public/config.js.
  * The Supabase ESM bundle is imported dynamically so Demo Mode incurs zero external requests.
  */
-class LiveStore {
+export class LiveStore {
   constructor() {
     this.supabase = null;
     this.user = null;
@@ -23,6 +24,7 @@ class LiveStore {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+        flowType: 'pkce',
       },
     });
 
@@ -35,21 +37,21 @@ class LiveStore {
 
     this.#cleanAuthParamsFromUrl();
 
-    this.supabase.auth.onAuthStateChange(async (event, session) => {
+    this.supabase.auth.onAuthStateChange((event, session) => {
       const nextUser = session?.user || null;
+      if (nextUser?.id !== this.user?.id) this.profile = null;
       this.user = nextUser;
       if (nextUser) {
-        try {
-          await this.#ensureProfile();
-        } catch {
-          // Profile will be ensured on next profile read
-        }
         this.#cleanAuthParamsFromUrl();
       } else {
         this.profile = null;
       }
       if (this.onAuthChangeCallback) {
-        this.onAuthChangeCallback(event, this.user);
+        // Supabase holds the auth lock while notifying listeners. Database reads
+        // (including those triggered by rendering) must run after it releases it.
+        setTimeout(() => {
+          if (this.user?.id === nextUser?.id) this.onAuthChangeCallback(event, nextUser);
+        }, 0);
       }
     });
 
@@ -92,37 +94,31 @@ class LiveStore {
   }
 
   async handleAuthCallbackUrl(rawUrl) {
-    if (!this.supabase || !rawUrl) return null;
-    try {
-      const url = new URL(rawUrl);
-      const code = url.searchParams.get('code');
-      if (code) {
-        const { data, error } = await this.supabase.auth.exchangeCodeForSession(code);
+    if (!this.supabase || !isAuthCallback(rawUrl)) return null;
+    const url = new URL(rawUrl);
+    const params = new URLSearchParams(url.hash.replace(/^#/, ''));
+    if (url.searchParams.get('error') || params.get('error')) {
+      throw new Error('Sign-in was cancelled or could not be completed. Please try again.');
+    }
+    const code = url.searchParams.get('code');
+    if (code) {
+      const { data, error } = await this.supabase.auth.exchangeCodeForSession(code);
+      if (error) throw error;
+      this.user = data?.user || null;
+    } else {
+      const access_token = params.get('access_token');
+      const refresh_token = params.get('refresh_token');
+      if (access_token && refresh_token) {
+        const { data, error } = await this.supabase.auth.setSession({
+          access_token,
+          refresh_token,
+        });
         if (error) throw error;
         this.user = data?.user || null;
-      } else if (url.hash) {
-        const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
-        const access_token = hashParams.get('access_token');
-        const refresh_token = hashParams.get('refresh_token');
-        if (access_token && refresh_token) {
-          const { data, error } = await this.supabase.auth.setSession({
-            access_token,
-            refresh_token,
-          });
-          if (error) throw error;
-          this.user = data?.user || null;
-        }
       }
-      if (this.user) {
-        await this.#ensureProfile();
-        if (this.onAuthChangeCallback) {
-          this.onAuthChangeCallback('SIGNED_IN', this.user);
-        }
-      }
-      return this.user;
-    } catch {
-      return null;
     }
+    if (this.user) await this.#ensureProfile();
+    return this.user;
   }
 
   async verifyEmailOtp(email, token) {
@@ -158,31 +154,52 @@ class LiveStore {
       password: String(password || ''),
     });
     if (error) throw error;
-    this.user = data?.session?.user || data?.user || null;
+    this.user = data?.session?.user || null;
     if (data?.session && this.user) {
       await this.#ensureProfile();
     }
-    return { user: this.user, hasSession: Boolean(data?.session) };
+    return { user: data?.user || null, hasSession: Boolean(data?.session) };
+  }
+
+  async getOAuthProviders() {
+    if (this.providerSettings && Date.now() - this.providerSettingsAt < 60000) {
+      return this.providerSettings;
+    }
+    try {
+      const response = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: SUPABASE_ANON_KEY },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return [];
+      const settings = await response.json();
+      this.providerSettings = ['google', 'apple'].filter((name) => settings.external?.[name] === true);
+      this.providerSettingsAt = Date.now();
+      return this.providerSettings;
+    } catch {
+      // Email sign-in remains usable if provider discovery is unavailable.
+      return [];
+    }
   }
 
   async signInWithOAuth(provider) {
-    const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
-    const platform = window.Capacitor?.getPlatform?.();
-    const redirectTo = isNative
-      ? (platform === 'android'
-          ? 'app.meetapp.mobile://auth-callback'
-          : 'app.wannajoin.mobile://auth-callback')
-      : window.location.origin + window.location.pathname;
-
-    const { error } = await this.supabase.auth.signInWithOAuth({
+    if (!['google', 'apple'].includes(provider)) throw new Error('Unsupported sign-in provider.');
+    const native = isNativeApp();
+    const browser = window.Capacitor?.Plugins?.Browser;
+    if (native && !browser) throw new Error('Please update the app to use Google or Apple sign-in.');
+    const { data, error } = await this.supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo },
+      options: { redirectTo: authRedirectUrl(), skipBrowserRedirect: native },
     });
     if (error) throw error;
+    if (native) {
+      if (!data?.url) throw new Error('Could not start sign-in. Please try again.');
+      await browser.open({ url: data.url });
+    }
   }
 
   async signOut() {
-    await this.supabase.auth.signOut();
+    const { error } = await this.supabase.auth.signOut();
+    if (error) throw error;
     this.user = null;
     this.profile = null;
   }
@@ -632,11 +649,9 @@ class LiveStore {
 
   async deleteAccount() {
     if (!this.user) throw new Error('Please sign in first.');
-    const { error: fnErr } = await this.supabase.functions.invoke('delete-account');
-    if (fnErr) {
-      // Fallback to SQL RPC if delete-account Edge Function is not deployed yet
-      const { error: rpcErr } = await this.supabase.rpc('delete_my_profile_data');
-      if (rpcErr) throw rpcErr;
+    const { data, error } = await this.supabase.functions.invoke('delete-account');
+    if (error || data?.deleted !== true) {
+      throw new Error('Account deletion could not be completed. Please try again later.');
     }
     await this.signOut();
     return true;

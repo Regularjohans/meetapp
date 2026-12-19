@@ -4,6 +4,7 @@ import { renderPost } from './ui/post.js';
 import { renderActive, cleanupActiveResources } from './ui/active.js';
 import { renderFeed } from './ui/feed.js';
 import { renderMe } from './ui/me.js';
+import { registerNativeAuth } from './auth.js';
 
 const viewEl = document.getElementById('app-view');
 const modeBadgeEl = document.getElementById('mode-badge');
@@ -124,11 +125,8 @@ function initNativeShell() {
   }
 
   if (plugins.App) {
-    plugins.App.addListener('appUrlOpen', async ({ url }) => {
-      if (url && url.includes('auth-callback')) {
-        await store.handleAuthCallbackUrl(url);
-      }
-    }).catch(() => {});
+    registerNativeAuth(store, (message) => showToast(message, true))
+      .catch(() => showToast('Could not prepare sign-in. Please restart the app.', true));
 
     plugins.App.addListener('backButton', () => {
       if (document.getElementById('modal-backdrop')) {

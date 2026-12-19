@@ -166,6 +166,11 @@ class StoreFacade {
     return this.impl.signInWithOAuth(provider);
   }
 
+  async getOAuthProviders() {
+    if (this.isDemoMode()) return [];
+    return this.impl.getOAuthProviders();
+  }
+
   async handleAuthCallbackUrl(url) {
     if (this.isDemoMode()) return null;
     const user = await this.impl.handleAuthCallbackUrl(url);
