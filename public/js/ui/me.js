@@ -3,10 +3,9 @@ import { store } from '../store.js';
 
 export async function renderMe(container, ctx) {
   const user = await store.getSessionUser();
-  const [profile, blockedUsers, providers, appInfo] = await Promise.all([
+  const [profile, blockedUsers, appInfo] = await Promise.all([
     user ? store.getProfile() : Promise.resolve(null),
     user ? store.listBlockedUsers() : Promise.resolve([]),
-    !user ? store.getOAuthProviders() : Promise.resolve([]),
     window.Capacitor?.isNativePlatform?.()
       ? window.Capacitor.Plugins.App.getInfo().catch(() => null)
       : Promise.resolve(null),
@@ -16,19 +15,13 @@ export async function renderMe(container, ctx) {
   container.innerHTML = `
     <div>
       <h1 class="section-heading">Me</h1>
-      <p class="section-sub">Minimalist by design: just a name, a city, and moments completed.</p>
+      <p class="section-sub">Your profile and meetups.</p>
     </div>
 
-    <div class="card-soft stack-sm">
-      <strong>Simple &amp; zero-judgment</strong>
-      <p class="hint" style="margin:0;color:var(--text);">
-        Wanna Join? has no profile photos and no gender field. Real-world connection starts with shared curiosity, not curated appearances.
-      </p>
-    </div>
 
     ${
       !isDemo && !user
-        ? renderLiveSignInCard(providers)
+        ? renderLiveSignInCard()
         : `
       <div class="stat-box">
         <div>
@@ -185,17 +178,13 @@ export async function renderMe(container, ctx) {
     });
   }
 
-  const signInForm = container.querySelector('#live-signin-form');
-  if (signInForm) {
-    const emailInput = container.querySelector('#live-email');
-    const passwordInput = container.querySelector('#live-password');
+  const signInCard = container.querySelector('#live-signin-card');
+  if (signInCard) {
     const termsCheckbox = container.querySelector('#live-terms-agree');
-    const signUpBtn = container.querySelector('#btn-password-signup');
-
     container.querySelectorAll('[data-oauth-provider]').forEach((button) => {
       button.addEventListener('click', async () => {
         if (!termsCheckbox.checked) {
-          ctx.showToast('Please agree to the Terms & Privacy Policy first.', true);
+          ctx.showToast('Confirm you are 18 or older and agree to the Terms and Privacy Policy.', true);
           return;
         }
         const buttons = container.querySelectorAll('[data-oauth-provider]');
@@ -203,61 +192,12 @@ export async function renderMe(container, ctx) {
         try {
           await store.signInWithOAuth(button.getAttribute('data-oauth-provider'));
         } catch (err) {
-          ctx.showToast(err.message || 'Could not start sign-in.', true);
+          ctx.showToast(err.message || 'Could not start sign-in. Please try again.', true);
         } finally {
           buttons.forEach((b) => { b.disabled = false; });
         }
       });
     });
-
-    signInForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = signInForm.querySelector('button[type="submit"]');
-      const email = (emailInput.value || '').trim();
-      const password = passwordInput.value || '';
-      if (!email || !password) {
-        ctx.showToast('Enter both email and password.', true);
-        return;
-      }
-      btn.disabled = true;
-      try {
-        await store.signInWithPassword(email, password);
-        ctx.showToast('Signed in!');
-        renderMe(container, ctx);
-      } catch (err) {
-        ctx.showToast(err.message || 'Invalid email or password.', true);
-        btn.disabled = false;
-      }
-    });
-
-    if (signUpBtn) {
-      signUpBtn.addEventListener('click', async () => {
-        const email = (emailInput.value || '').trim();
-        const password = passwordInput.value || '';
-        if (!email || password.length < 6) {
-          ctx.showToast('Enter an email and a password (min 6 characters).', true);
-          return;
-        }
-        if (termsCheckbox && !termsCheckbox.checked) {
-          ctx.showToast('Please agree to the Terms & Privacy Policy first.', true);
-          return;
-        }
-        signUpBtn.disabled = true;
-        try {
-          const { hasSession } = await store.signUpWithPassword(email, password);
-          if (hasSession) {
-            ctx.showToast('Account created & signed in!');
-            renderMe(container, ctx);
-          } else {
-            ctx.showToast('Account created! Check your email once to confirm, then tap Sign In.');
-            signUpBtn.disabled = false;
-          }
-        } catch (err) {
-          ctx.showToast(err.message || 'Could not create account.', true);
-          signUpBtn.disabled = false;
-        }
-      });
-    }
   }
 
   const signOutBtn = container.querySelector('#btn-sign-out');
@@ -309,12 +249,21 @@ export async function renderMe(container, ctx) {
         const confirmBtn = document.getElementById('del-confirm');
         confirmBtn.disabled = true;
         try {
-          await store.deleteAccount();
+          const result = await store.deleteAccount();
           ctx.closeModal();
           ctx.showToast(
             isDemo ? 'Demo account & local data deleted and reset.' : 'Your account has been permanently deleted.'
           );
-          renderMe(container, ctx);
+          await renderMe(container, ctx);
+          if (result?.appleManualRevocation) {
+            ctx.showModal(`
+              <h3 class="modal-title">Account deleted</h3>
+              <p>Your Wanna Join? account and data have been deleted. To also disconnect Apple, open your Apple Account settings, choose Sign in with Apple, select Wanna Join, and stop using it.</p>
+              <a class="btn btn-outline btn-full" href="https://account.apple.com/" target="_blank" rel="noopener">Open Apple Account</a>
+              <button class="btn btn-primary btn-full" id="apple-delete-done">Done</button>
+            `);
+            document.getElementById('apple-delete-done').onclick = () => ctx.closeModal();
+          }
         } catch (err) {
           ctx.showToast(err.message || 'Could not delete account.', true);
           confirmBtn.disabled = false;
@@ -324,49 +273,12 @@ export async function renderMe(container, ctx) {
   }
 }
 
-function renderLiveSignInCard(providers) {
+export function renderLiveSignInCard() {
   return `
-    <form id="live-signin-form" class="card stack-md">
+    <div id="live-signin-card" class="card stack-md">
       <div>
-        <h2 class="activity-title">Sign In or Create Account</h2>
-        <p class="hint" style="margin:4px 0 0;">
-          Your activities and history stay saved to your account.
-        </p>
-      </div>
-      ${providers.length ? `
-        <div class="stack-sm">
-          ${providers.map((provider) => `
-            <button type="button" class="btn btn-outline btn-full" data-oauth-provider="${provider}">
-              Continue with ${provider === 'google' ? 'Google' : 'Apple'}
-            </button>
-          `).join('')}
-        </div>
-        <p class="hint">Or use your email and password.</p>
-      ` : ''}
-      <div class="field">
-        <label class="label" for="live-email">Email</label>
-        <input
-          id="live-email"
-          class="input"
-          type="email"
-          name="email"
-          autocomplete="email"
-          required
-          placeholder="you@example.com"
-        />
-      </div>
-      <div class="field">
-        <label class="label" for="live-password">Password</label>
-        <input
-          id="live-password"
-          class="input"
-          type="password"
-          name="password"
-          autocomplete="current-password"
-          minlength="6"
-          required
-          placeholder="Min 6 characters"
-        />
+        <h2 class="activity-title">Welcome to Wanna Join?</h2>
+        <p class="hint" style="margin:4px 0 0;">Make a plan. Meet people.</p>
       </div>
       <label class="row-wrap" style="font-size:0.84rem;">
         <input type="checkbox" id="live-terms-agree" />
@@ -375,10 +287,9 @@ function renderLiveSignInCard(providers) {
         </span>
       </label>
       <div class="stack-sm">
-        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
-        <button type="button" id="btn-password-signup" class="btn btn-outline btn-full">Create Account</button>
+        <button type="button" class="btn btn-outline btn-full" data-oauth-provider="google">Continue with Google</button>
+        <button type="button" class="btn btn-primary btn-full" data-oauth-provider="apple">Continue with Apple</button>
       </div>
-    </form>
+    </div>
   `;
 }
-

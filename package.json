@@ -1,9 +1,9 @@
 {
   "name": "meetapp",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
-  "description": "Wanna Join? \u2014 calm, activity-first PWA & native mobile app for real-world human meetups",
+  "description": "Wanna Join? — calm, activity-first PWA & native mobile app for real-world human meetups",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "dev": "python3 -m http.server 8081 --directory public",

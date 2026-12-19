@@ -4,9 +4,9 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = (await readFile(new URL('../supabase/functions/delete-account/index.ts', import.meta.url), 'utf8'))
-  .replace(/^import .*;\n/, '');
+  .replace(/^import .*;\n/gm, '');
 
-function fixture({ partsError = null, flagsError = null, storageError = null, authorized = true } = {}) {
+function fixture({ partsError = null, flagsError = null, storageError = null, authorized = true, revokeError = null, signOutError = null, manualRevocation = false } = {}) {
   let handler, deleted = false;
   const removed = [];
   const admin = {
@@ -22,12 +22,13 @@ function fixture({ partsError = null, flagsError = null, storageError = null, au
       return query;
     },
     storage: { from: () => ({ remove: async (paths) => { removed.push(...paths); return { error: storageError }; } }) },
-    auth: { admin: { deleteUser: async () => { deleted = true; return { error: null }; } } },
+    auth: { admin: { signOut: async () => ({ error: signOutError }), deleteUser: async () => { deleted = true; return { error: null }; } } },
   };
   const userClient = { auth: { getUser: async () => ({ data: { user: authorized ? { id: 'test-user' } : null } }) } };
   vm.runInNewContext(source, {
     Deno: { env: { get: (name) => ({ SUPABASE_URL: 'https://example.com', SUPABASE_SERVICE_ROLE_KEY: 'test-service', SUPABASE_ANON_KEY: 'test-anon' })[name] }, serve: (fn) => { handler = fn; } },
     createClient: (url, key) => key === 'test-anon' ? userClient : admin,
+    revokeAppleSignIn: async () => { if (revokeError) throw revokeError; return { manualRevocation }; },
     Response, Set, JSON,
   });
   return { handler, removed, wasDeleted: () => deleted };
@@ -62,4 +63,20 @@ test('read-only requests cannot delete an account', async () => {
   const f = fixture();
   assert.equal((await f.handler(new Request('https://example.com/delete-account'))).status, 405);
   assert.equal(f.wasDeleted(), false);
+});
+
+for (const failure of ['revokeError', 'signOutError']) {
+  test(`account deletion reports ${failure} and permits a retry`, async () => {
+    const f = fixture({ [failure]: new Error('Unavailable') });
+    const response = await f.handler(new Request('https://example.com/delete-account', { method: 'POST' }));
+    assert.equal(response.status, 500);
+    assert.equal(f.wasDeleted(), false);
+  });
+}
+
+test('legacy Apple accounts can delete data and receive manual revocation instructions', async () => {
+  const f = fixture({ manualRevocation: true });
+  const response = await f.handler(new Request('https://example.com/delete-account', { method: 'POST' }));
+  assert.deepEqual(await response.json(), { deleted: true, appleManualRevocation: true });
+  assert.equal(f.wasDeleted(), true);
 });

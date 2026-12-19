@@ -135,40 +135,9 @@ class StoreFacade {
     this.impl.setAuthChangeHandler(fn);
   }
 
-  async sendMagicLink(email) {
-    if (this.isDemoMode()) return;
-    return this.impl.sendMagicLink(email);
-  }
-
-  async verifyEmailOtp(email, token) {
-    if (this.isDemoMode()) return null;
-    const user = await this.impl.verifyEmailOtp(email, token);
-    this.notify();
-    return user;
-  }
-
-  async signInWithPassword(email, password) {
-    if (this.isDemoMode()) return null;
-    const user = await this.impl.signInWithPassword(email, password);
-    this.notify();
-    return user;
-  }
-
-  async signUpWithPassword(email, password) {
-    if (this.isDemoMode()) return { user: null, hasSession: false };
-    const res = await this.impl.signUpWithPassword(email, password);
-    this.notify();
-    return res;
-  }
-
   async signInWithOAuth(provider) {
     if (this.isDemoMode()) return;
     return this.impl.signInWithOAuth(provider);
-  }
-
-  async getOAuthProviders() {
-    if (this.isDemoMode()) return [];
-    return this.impl.getOAuthProviders();
   }
 
   async handleAuthCallbackUrl(url) {

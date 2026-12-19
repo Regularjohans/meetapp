@@ -1,4 +1,5 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.1';
+import { revokeAppleSignIn } from '../_shared/apple-auth.js';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -63,6 +64,13 @@ Deno.serve(async (req) => {
       }
     }
 
+    const apple = await revokeAppleSignIn(admin, userData.user);
+
+    // Revoke existing sessions before deleting the auth user and cascading data.
+    const bearer = authHeader.replace(/^Bearer\s+/i, '');
+    const { error: signOutError } = await admin.auth.admin.signOut(bearer, 'global');
+    if (signOutError) throw signOutError;
+
     // Delete the auth user (cascades profiles, activities, participants, blocked_users, etc.)
     const { error: delErr } = await admin.auth.admin.deleteUser(uid);
     if (delErr) {
@@ -72,7 +80,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    return new Response(JSON.stringify({ deleted: true }), {
+    return new Response(JSON.stringify({ deleted: true, ...(apple?.manualRevocation ? { appleManualRevocation: true } : {}) }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

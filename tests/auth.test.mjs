@@ -56,8 +56,8 @@ test('native callback errors reach the UI and close the sign-in browser', async 
   assert.equal(closed, true);
 });
 
-for (const name of ['web', 'android', 'ios']) {
-  test(`${name}: OAuth uses browser redirect or native browser appropriately`, async () => {
+for (const name of ['web', 'android', 'ios']) for (const provider of ['google', 'apple']) {
+  test(`${name}/${provider}: OAuth uses browser redirect or native browser appropriately`, async () => {
     platform(name);
     let options, opened;
     window.Capacitor.Plugins.Browser = { open: async (args) => { opened = args.url; } };
@@ -65,7 +65,8 @@ for (const name of ['web', 'android', 'ios']) {
     store.supabase = { auth: { signInWithOAuth: async (args) => {
       options = args; return { data: { url: 'https://provider.example/authorize' }, error: null };
     } } };
-    await store.signInWithOAuth('google');
+    await store.signInWithOAuth(provider);
+    assert.equal(options.provider, provider);
     assert.equal(options.options.redirectTo, authRedirectUrl());
     assert.equal(options.options.skipBrowserRedirect, name !== 'web');
     assert.equal(opened, name === 'web' ? undefined : 'https://provider.example/authorize');
@@ -79,16 +80,6 @@ test('missing native browser cannot navigate the app WebView into OAuth', async 
   await assert.rejects(store.signInWithOAuth('apple'), /update the app/);
 });
 
-test('provider discovery only exposes enabled Google and Apple providers', async () => {
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ external: { google: true, apple: false, github: true } }) });
-  assert.deepEqual(await new LiveStore().getOAuthProviders(), ['google']);
-});
-
-test('failed provider discovery keeps email sign-in available', async () => {
-  globalThis.fetch = async () => { throw new Error('Offline'); };
-  assert.deepEqual(await new LiveStore().getOAuthProviders(), []);
-});
-
 test('callback code exchange errors are not silently swallowed', async () => {
   platform('android');
   const store = new LiveStore();
@@ -96,14 +87,6 @@ test('callback code exchange errors are not silently swallowed', async () => {
   await assert.rejects(store.handleAuthCallbackUrl(authRedirectUrl() + '?code=expired'), /Expired code/);
   await assert.rejects(store.handleAuthCallbackUrl(authRedirectUrl() + '?error=access_denied'), /cancelled/);
   assert.equal(await store.handleAuthCallbackUrl('https://unrelated.example/?code=test'), null);
-});
-
-test('signup without a session does not mark the user as signed in', async () => {
-  const store = new LiveStore();
-  store.supabase = { auth: { signUp: async () => ({ data: { user: { id: 'pending' }, session: null } }) } };
-  const result = await store.signUpWithPassword('someone@example.com', 'test-password');
-  assert.equal(result.hasSession, false);
-  assert.equal(store.user, null);
 });
 
 test('failed sign-out does not falsely clear the local signed-in state', async () => {
@@ -133,4 +116,58 @@ test('confirmed account deletion signs out', async () => {
   };
   assert.equal(await store.deleteAccount(), true);
   assert.equal(store.user, null);
+});
+
+ test('only Google and Apple can start authentication', async () => {
+  platform('web');
+  const store = new LiveStore();
+  store.supabase = { auth: { signInWithOAuth: assert.fail } };
+  for (const provider of ['email', 'phone', 'github', '', null]) {
+    await assert.rejects(store.signInWithOAuth(provider), /Unsupported/);
+  }
+  for (const method of ['signInWithPassword', 'signUpWithPassword', 'sendMagicLink', 'verifyEmailOtp']) {
+    assert.equal(typeof store[method], 'undefined');
+  }
+});
+
+test('callback links containing raw tokens cannot sign in', async () => {
+  platform('ios');
+  const store = new LiveStore();
+  store.supabase = { auth: { setSession: assert.fail, exchangeCodeForSession: assert.fail } };
+  assert.equal(await store.handleAuthCallbackUrl(authRedirectUrl() + '#access_token=untrusted&refresh_token=untrusted'), null);
+  assert.equal(store.user, null);
+});
+
+test('only Apple provider refresh tokens are sent for revocation storage', async () => {
+  const store = new LiveStore();
+  const calls = [];
+  store.supabase = { functions: { invoke: async (...args) => { calls.push(args); return { data: { saved: true } }; } } };
+  await store.saveAppleSignIn({ user: { app_metadata: { provider: 'google' } }, provider_refresh_token: 'google-token' });
+  await store.saveAppleSignIn({ user: { app_metadata: { provider: 'apple' } } });
+  assert.equal(calls.length, 0);
+  await store.saveAppleSignIn({ user: { app_metadata: { provider: 'apple' } }, provider_refresh_token: 'apple-token' });
+  assert.deepEqual(calls, [['save-apple-signin', { body: { refresh_token: 'apple-token' } }]]);
+});
+
+test('deleted account stays deleted if the local sign-out network request fails', async () => {
+  const store = new LiveStore();
+  store.user = { id: 'deleted' };
+  store.supabase = {
+    functions: { invoke: async () => ({ data: { deleted: true, appleManualRevocation: true } }) },
+    auth: { signOut: async () => { throw new Error('Offline'); } },
+  };
+  assert.deepEqual(await store.deleteAccount(), { appleManualRevocation: true });
+  assert.equal(store.user, null);
+});
+
+test('linked accounts use the provider selected for this sign-in', async () => {
+  const store = new LiveStore();
+  const calls = [];
+  store.supabase = { functions: { invoke: async (...args) => { calls.push(args); return { data: { saved: true } }; } } };
+  store.oauthProvider = 'apple';
+  await store.saveAppleSignIn({ user: { app_metadata: { provider: 'google' } }, provider_refresh_token: 'apple-token' });
+  assert.equal(calls.length, 1);
+  store.oauthProvider = 'google';
+  await store.saveAppleSignIn({ user: { app_metadata: { provider: 'apple' } }, provider_refresh_token: 'google-token' });
+  assert.equal(calls.length, 1);
 });

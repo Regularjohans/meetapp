@@ -23,15 +23,16 @@ export class LiveStore {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        detectSessionInUrl: !isNativeApp(),
         flowType: 'pkce',
       },
     });
 
-    await this.supabase.auth.getSession();
+    const { data: sessionData } = await this.supabase.auth.getSession();
     const { data, error } = await this.supabase.auth.getUser();
     if (!error && data?.user) {
       this.user = data.user;
+      await this.saveAppleSignIn(sessionData?.session).catch(() => {});
       await this.#ensureProfile();
     }
 
@@ -77,22 +78,6 @@ export class LiveStore {
     return this.user;
   }
 
-  async sendMagicLink(email) {
-    const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
-    const platform = window.Capacitor?.getPlatform?.();
-    const redirectTo = isNative
-      ? (platform === 'android'
-          ? 'app.meetapp.mobile://auth-callback'
-          : 'app.wannajoin.mobile://auth-callback')
-      : window.location.origin + window.location.pathname;
-
-    const { error } = await this.supabase.auth.signInWithOtp({
-      email: String(email || '').trim(),
-      options: { emailRedirectTo: redirectTo },
-    });
-    if (error) throw error;
-  }
-
   async handleAuthCallbackUrl(rawUrl) {
     if (!this.supabase || !isAuthCallback(rawUrl)) return null;
     const url = new URL(rawUrl);
@@ -105,80 +90,24 @@ export class LiveStore {
       const { data, error } = await this.supabase.auth.exchangeCodeForSession(code);
       if (error) throw error;
       this.user = data?.user || null;
+      await this.saveAppleSignIn(data?.session).catch(() => {});
     } else {
-      const access_token = params.get('access_token');
-      const refresh_token = params.get('refresh_token');
-      if (access_token && refresh_token) {
-        const { data, error } = await this.supabase.auth.setSession({
-          access_token,
-          refresh_token,
-        });
-        if (error) throw error;
-        this.user = data?.user || null;
-      }
+      // OAuth uses PKCE; never accept sessions supplied directly in a link.
+      return null;
     }
     if (this.user) await this.#ensureProfile();
     return this.user;
   }
 
-  async verifyEmailOtp(email, token) {
-    const { data, error } = await this.supabase.auth.verifyOtp({
-      email: String(email || '').trim(),
-      token: String(token || '').trim(),
-      type: 'email',
+  async saveAppleSignIn(session) {
+    let provider = this.oauthProvider;
+    try { provider ||= globalThis.window?.localStorage?.getItem('wannajoin.oauth-provider'); } catch {}
+    provider ||= session?.user?.app_metadata?.provider;
+    if (provider !== 'apple' || !session?.provider_refresh_token) return;
+    const { data, error } = await this.supabase.functions.invoke('save-apple-signin', {
+      body: { refresh_token: session.provider_refresh_token },
     });
-    if (error) throw error;
-    this.user = data?.user || null;
-    if (this.user) {
-      await this.#ensureProfile();
-    }
-    return this.user;
-  }
-
-  async signInWithPassword(email, password) {
-    const { data, error } = await this.supabase.auth.signInWithPassword({
-      email: String(email || '').trim(),
-      password: String(password || ''),
-    });
-    if (error) throw error;
-    this.user = data?.user || null;
-    if (this.user) {
-      await this.#ensureProfile();
-    }
-    return this.user;
-  }
-
-  async signUpWithPassword(email, password) {
-    const { data, error } = await this.supabase.auth.signUp({
-      email: String(email || '').trim(),
-      password: String(password || ''),
-    });
-    if (error) throw error;
-    this.user = data?.session?.user || null;
-    if (data?.session && this.user) {
-      await this.#ensureProfile();
-    }
-    return { user: data?.user || null, hasSession: Boolean(data?.session) };
-  }
-
-  async getOAuthProviders() {
-    if (this.providerSettings && Date.now() - this.providerSettingsAt < 60000) {
-      return this.providerSettings;
-    }
-    try {
-      const response = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
-        headers: { apikey: SUPABASE_ANON_KEY },
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!response.ok) return [];
-      const settings = await response.json();
-      this.providerSettings = ['google', 'apple'].filter((name) => settings.external?.[name] === true);
-      this.providerSettingsAt = Date.now();
-      return this.providerSettings;
-    } catch {
-      // Email sign-in remains usable if provider discovery is unavailable.
-      return [];
-    }
+    if (error || data?.saved !== true) throw new Error('Could not finish Apple sign-in. Please try again.');
   }
 
   async signInWithOAuth(provider) {
@@ -186,6 +115,8 @@ export class LiveStore {
     const native = isNativeApp();
     const browser = window.Capacitor?.Plugins?.Browser;
     if (native && !browser) throw new Error('Please update the app to use Google or Apple sign-in.');
+    this.oauthProvider = provider;
+    try { window.localStorage?.setItem('wannajoin.oauth-provider', provider); } catch {}
     const { data, error } = await this.supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: authRedirectUrl(), skipBrowserRedirect: native },
@@ -202,6 +133,8 @@ export class LiveStore {
     if (error) throw error;
     this.user = null;
     this.profile = null;
+    this.oauthProvider = null;
+    try { window.localStorage?.removeItem('wannajoin.oauth-provider'); } catch {}
   }
 
   async #ensureProfile() {
@@ -218,7 +151,7 @@ export class LiveStore {
       return data;
     }
 
-    const fallbackName = (this.user.email || 'Human').split('@')[0].slice(0, 24) || 'Human';
+    const fallbackName = String(this.user.user_metadata?.full_name || this.user.user_metadata?.name || 'Human').trim().slice(0, 24) || 'Human';
     const { data: inserted, error: insErr } = await this.supabase
       .from('profiles')
       .insert({
@@ -563,8 +496,12 @@ export class LiveStore {
     if (error || data?.deleted !== true) {
       throw new Error('Account deletion could not be completed. Please try again later.');
     }
-    await this.signOut();
-    return true;
+    // The server has already removed the account and revoked its sessions.
+    // A network error in local sign-out must not claim the deletion failed.
+    await this.supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    this.user = null;
+    this.profile = null;
+    return data.appleManualRevocation ? { appleManualRevocation: true } : true;
   }
 }
 

@@ -1,5 +1,7 @@
 # Wanna Join? — build 6 release handoff
 
+> **Sign-in change in progress (19 December 2026):** Build 7 replaces email/password with Google and Apple only. Build 6 and its review credentials below describe the previous release. Do not record or resubmit until the social providers and replacement builds are verified. See `SOCIAL_SIGNIN_SETUP.md` for the current setup and remaining steps.
+
 Canonical project: `/home/johan/meetapp`. Public app/policies: https://regularjohans.github.io/wannajoin/ . Contact for support, deletion and safety: **regularjohans@gmail.com**.
 
 ## Release identity
