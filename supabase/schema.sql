@@ -1,3 +1,5 @@
+-- BASELINE ONLY. Apply supabase/migrations in order after this file.
+-- Do not rerun this baseline on a live project: migrations define the current photo-free app.
 -- Wanna Join? Supabase Schema, Row Level Security (RLS), and Storage Policies
 -- Anti-vanity & zero-judgment: profiles contain ONLY display_name, home_city, and completed_count.
 -- Never add avatar_url, profile photos, or gender fields.

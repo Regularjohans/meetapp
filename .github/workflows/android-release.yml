@@ -29,6 +29,7 @@ jobs:
         run: |
           npm ci
           npm test
+          npm run build:vendor
           npx cap sync android
 
       - name: Decode Android upload keystore (if configured)

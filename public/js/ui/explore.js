@@ -310,7 +310,7 @@ function openDetailSheet(a, user, container, ctx) {
           joined
             ? `
           <button type="button" class="btn btn-primary btn-full" id="detail-open-active">
-            Open Active / Safety Handshake
+            Open Meetup
           </button>
           <button type="button" class="btn btn-outline btn-full" id="detail-leave-btn">
             Leave Activity
@@ -348,7 +348,7 @@ function openDetailSheet(a, user, container, ctx) {
       try {
         await store.joinActivity(a.id);
         ctx.closeModal();
-        ctx.showToast('You joined! Open Active when you meet.');
+        ctx.showToast('You joined! Open Meetups when you meet.');
         renderExplore(container, ctx);
       } catch (err) {
         ctx.showToast(err.message || 'Could not join activity.', true);

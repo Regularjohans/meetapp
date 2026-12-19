@@ -36,6 +36,7 @@ jobs:
         run: |
           npm ci
           npm test
+          npm run build:vendor
           npx cap sync ios
 
       - name: Install Apple Distribution Certificate & Provisioning Profile

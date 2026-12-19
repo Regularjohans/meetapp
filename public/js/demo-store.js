@@ -1,6 +1,6 @@
 import { localDateISO, uuid } from './constants.js';
 
-const STORAGE_KEY = 'wannajoin_demo_state_v1';
+const STORAGE_KEY = 'wannajoin_demo_state_v2';
 
 function buildSeedState() {
   const userId = 'demo-user';
@@ -17,7 +17,7 @@ function buildSeedState() {
   const act6 = 'demo-act-bergen-help';
 
   return {
-    version: 1,
+    version: 2,
     profile: {
       id: userId,
       display_name: 'Alex',
@@ -284,7 +284,7 @@ function buildSeedState() {
   };
 }
 
-class DemoStore {
+export class DemoStore {
   constructor() {
     this.state = null;
   }
@@ -299,7 +299,7 @@ class DemoStore {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 1 && Array.isArray(parsed.activities)) {
+        if (parsed && parsed.version === 2 && Array.isArray(parsed.activities)) {
           if (!Array.isArray(parsed.blocked_users)) parsed.blocked_users = [];
           if (!Array.isArray(parsed.content_reports)) parsed.content_reports = [];
           return parsed;
@@ -471,113 +471,50 @@ class DemoStore {
     }
   }
 
-  /**
-   * Store check-in GPS & private safety-vault metadata.
-   * Note: Check-in photo is NEVER stored in public_moments or shown publicly.
-   */
-  async submitCheckIn(activityId, { lat, lng, photoBlob, simulated = false }) {
+  async submitCheckIn(activityId, { lat, lng, accuracy = 12, capturedAt = new Date().toISOString() } = {}) {
     const uid = this.state.profile.id;
-    const act = this.state.activities.find((a) => a.id === activityId);
-    const row = this.state.participants.find(
-      (p) => p.activity_id === activityId && p.user_id === uid && p.status !== 'left'
-    );
-    if (!act || !row) throw new Error('You must join this activity first.');
-
-    const now = Date.now();
-    const vaultPath = `${activityId}/${uid}.jpg`;
-    row.checkin_lat = lat;
-    row.checkin_lng = lng;
-    row.checkin_photo_path = vaultPath;
-    row.checked_in_at = new Date(now).toISOString();
-    row.status = 'checked_in';
-    row.vault_receipt = {
-      bucket: 'safety-vault',
-      path: vaultPath,
-      bytes: photoBlob?.size || 0,
-      simulated,
-      expires_at: new Date(now + 48 * 3600 * 1000).toISOString(),
-      retained_by_flag: false,
-    };
-
+    const act = this.state.activities.find(a => a.id === activityId);
+    const row = this.state.participants.find(p => p.activity_id === activityId && p.user_id === uid && ['joined','checked_in'].includes(p.status));
+    if (!act || !row || !['open','active'].includes(act.status)) throw new Error('Join an open meetup first.');
+    if (!act.is_phone_call && (!Number.isFinite(lat) || !Number.isFinite(lng) || accuracy > 100 || accuracy <= 0 || Date.now()-new Date(capturedAt).getTime()>120000)) {
+      throw new Error('A fresh, accurate location is needed. Please try again.');
+    }
+    row.checked_in_at = new Date().toISOString(); row.status = 'checked_in';
+    row.checkin_lat = lat; row.checkin_lng = lng;
     this.#maybeActivateInPersonSession(activityId);
     this.save();
-    return row;
+    return { confirmed: Boolean(row.met_confirmed_at) };
   }
 
-  /**
-   * Demo-mode helper: simulate the other participant completing their Safety Handshake.
-   */
   async simulatePartnerCheckIn(activityId) {
     const uid = this.state.profile.id;
-    const act = this.state.activities.find((a) => a.id === activityId);
-    if (!act) throw new Error('Activity not found');
-
-    let partner = this.state.participants.find(
-      (p) => p.activity_id === activityId && p.user_id !== uid && p.status !== 'left'
-    );
-
+    const mine = this.state.participants.find(p => p.activity_id === activityId && p.user_id === uid);
+    let partner = this.state.participants.find(p => p.activity_id === activityId && p.user_id !== uid && p.status !== 'left');
     if (!partner) {
-      partner = {
-        id: uuid(),
-        activity_id: activityId,
-        user_id: 'demo-partner-sam',
-        display_name: 'Sam',
-        role: 'guest',
-        status: 'joined',
-        checkin_lat: null,
-        checkin_lng: null,
-        checkin_photo_path: null,
-        checked_in_at: null,
-        vault_receipt: null,
-      };
+      partner = { id: uuid(), activity_id: activityId, user_id: 'demo-partner-sam', display_name: 'Sam', role: 'guest' };
       this.state.participants.push(partner);
     }
-
-    const now = Date.now();
-    partner.checkin_lat = 59.9142;
-    partner.checkin_lng = 10.7531;
-    partner.checkin_photo_path = `${activityId}/${partner.user_id}.jpg`;
-    partner.checked_in_at = new Date(now).toISOString();
-    partner.status = 'checked_in';
-    partner.vault_receipt = {
-      bucket: 'safety-vault',
-      path: partner.checkin_photo_path,
-      bytes: 18420,
-      simulated: true,
-      expires_at: new Date(now + 48 * 3600 * 1000).toISOString(),
-      retained_by_flag: false,
-    };
-
-    this.#maybeActivateInPersonSession(activityId);
-    this.save();
-    return partner;
+    partner.checked_in_at = new Date().toISOString(); partner.status = 'checked_in';
+    partner.checkin_lat = mine?.checkin_lat; partner.checkin_lng = mine?.checkin_lng;
+    this.#maybeActivateInPersonSession(activityId); this.save(); return partner;
   }
 
   #maybeActivateInPersonSession(activityId) {
-    const act = this.state.activities.find((a) => a.id === activityId);
-    if (!act) return;
-    const active = this.state.participants.filter(
-      (p) => p.activity_id === activityId && p.status !== 'left'
-    );
-    const checkedInCount = active.filter((p) => p.status === 'checked_in').length;
-    if (active.length >= 2 && checkedInCount >= 2 && act.status === 'open') {
-      act.status = 'active';
-      act.started_at = new Date().toISOString();
+    const act = this.state.activities.find(a => a.id === activityId);
+    const checked = this.state.participants.filter(p => p.activity_id === activityId && p.status === 'checked_in');
+    if (checked.length >= 2 && act.status === 'open') {
+      const now = new Date().toISOString();
+      checked.forEach(p => { p.met_confirmed_at = now; p.checkin_lat = p.checkin_lng = null; });
+      act.status = 'active'; act.started_at = now;
     }
   }
 
-  async startPhoneCallSession(activityId) {
-    const act = this.state.activities.find((a) => a.id === activityId);
-    if (!act || !act.is_phone_call) throw new Error('Not a Phone Call activity.');
-    act.status = 'active';
-    act.started_at = act.started_at || new Date().toISOString();
-    this.save();
-    return act;
-  }
+  async startPhoneCallSession(activityId) { return this.submitCheckIn(activityId); }
 
   async completeActivity(activityId) {
     const act = this.state.activities.find((a) => a.id === activityId);
     if (!act) throw new Error('Activity not found');
+    if (!['active','completed'].includes(act.status)) throw new Error('Confirm the meetup together first.');
     if (act.status !== 'completed') {
       act.status = 'completed';
       act.completed_at = new Date().toISOString();
@@ -615,16 +552,9 @@ class DemoStore {
       reporter_id: uid,
       reason,
       details: String(details || '').trim(),
-      retain_vault_evidence: true,
+      retain_vault_evidence: false,
       created_at: new Date().toISOString(),
     });
-
-    // Preserve safety-vault evidence beyond 48h when flagged
-    for (const p of this.state.participants) {
-      if (p.activity_id === activityId && p.vault_receipt) {
-        p.vault_receipt.retained_by_flag = true;
-      }
-    }
 
     if (endSession) {
       act.status = 'ended_early';
@@ -694,21 +624,21 @@ class DemoStore {
     return true;
   }
 
-  async createPublicMoment(activityId, { reflection, photoDataUrl = null }) {
+  async createPublicMoment(activityId, { reflection }) {
     const uid = this.state.profile.id;
     const act = this.state.activities.find((a) => a.id === activityId);
     if (!act) throw new Error('Activity not found');
 
-    const activeParticipants = this.state.participants.filter(
-      (p) => p.activity_id === activityId && p.status !== 'left' && p.status !== 'walked_away'
-    );
+    if (act.status !== 'completed') throw new Error('Complete the meetup first.');
+    const activeParticipants = this.state.participants.filter(p => p.activity_id === activityId && p.status === 'checked_in' && p.met_confirmed_at);
+    if (activeParticipants.length < 2) throw new Error('Both participants must confirm.');
     const participantIds = activeParticipants.map((p) => p.user_id);
     const participantNames = activeParticipants.map((p) => p.display_name);
 
     const existing = this.state.public_moments.find((m) => m.activity_id === activityId);
     if (existing) {
       existing.reflection = String(reflection || '').trim();
-      if (photoDataUrl) existing.photo_url = photoDataUrl;
+      existing.approved_by = [uid];
       if (!existing.approved_by.includes(uid)) existing.approved_by.push(uid);
       this.#syncMomentPublication(existing);
       this.save();
@@ -726,7 +656,7 @@ class DemoStore {
       participant_ids: participantIds.length ? participantIds : [uid],
       participant_names: participantNames.length ? participantNames : [this.state.profile.display_name],
       reflection: String(reflection || '').trim(),
-      photo_url: photoDataUrl || null,
+      location_confirmed: !act.is_phone_call,
       approved_by: [uid],
       is_published: false,
       published_at: null,
@@ -778,8 +708,8 @@ class DemoStore {
     const required = moment.participant_ids.length >= 2 ? moment.participant_ids : [];
     const allApproved =
       required.length >= 2 && required.every((pid) => moment.approved_by.includes(pid));
+    moment.is_published = allApproved;
     if (allApproved) {
-      moment.is_published = true;
       moment.published_at = moment.published_at || new Date().toISOString();
     }
   }

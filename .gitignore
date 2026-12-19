@@ -20,4 +20,5 @@ store-assets/release-aab/
 *.ipa
 ANDROID_SIGNING_BACKUP.txt
 work/
+supabase/.temp/
 

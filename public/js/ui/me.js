@@ -33,7 +33,7 @@ export async function renderMe(container, ctx) {
       <div class="stat-box">
         <div>
           <div class="label">Completed activities</div>
-          <div class="hint">Verified completions</div>
+          <div class="hint">Meetups completed together</div>
         </div>
         <div class="stat-value" id="me-completed-count">${profile?.completed_count ?? 0}</div>
       </div>
@@ -127,7 +127,7 @@ export async function renderMe(container, ctx) {
     <div class="card stack-sm">
       <strong>Legal &amp; Safety Policies</strong>
       <p class="hint" style="margin:0;">
-        Read how Wanna Join? handles your minimal profile, 48-hour Safety Vault auto-deletion, and zero-tolerance community guidelines.
+        Read about private location check-ins, text stories, and our community guidelines.
       </p>
       <div class="row-wrap">
         <a href="./legal/privacy.html" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">
@@ -145,7 +145,7 @@ export async function renderMe(container, ctx) {
       <div class="card stack-sm">
         <strong>Delete Account &amp; Data</strong>
         <p class="hint" style="margin:0;">
-          Permanently remove your Wanna Join? profile, posted activities, and unflagged data.
+          Permanently remove your Wanna Join? account, profile, posted activities, and stories.
         </p>
         <button type="button" id="btn-delete-account" class="btn btn-danger-outline btn-sm">
           Delete My Account
@@ -297,7 +297,7 @@ export async function renderMe(container, ctx) {
         <p class="section-sub">
           This permanently deletes your profile, activities, and unflagged data${
             isDemo ? ' (and resets local Demo Mode storage)' : ''
-          }. Flagged safety-vault evidence, if any, is retained only for safety review.
+          }.
         </p>
         <div class="row-between" style="margin-top:16px;">
           <button type="button" class="btn btn-outline" id="del-cancel">Cancel</button>
@@ -371,7 +371,7 @@ function renderLiveSignInCard(providers) {
       <label class="row-wrap" style="font-size:0.84rem;">
         <input type="checkbox" id="live-terms-agree" />
         <span>
-          I agree to the <a href="./legal/terms.html" target="_blank" rel="noopener">Terms &amp; Zero-Tolerance Guidelines</a> and <a href="./legal/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.
+          I am 18 or older and agree to the <a href="./legal/terms.html" target="_blank" rel="noopener">Terms &amp; Community Guidelines</a> and <a href="./legal/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.
         </span>
       </label>
       <div class="stack-sm">

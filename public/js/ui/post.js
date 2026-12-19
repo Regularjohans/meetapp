@@ -13,7 +13,7 @@ export async function renderPost(container, ctx) {
         <div>
           <h2 class="activity-title">Sign in to post an activity</h2>
           <p class="hint" style="margin:4px 0 0;">
-            Verified email sign-in keeps meetups accountable and links activities to your display name and Safety Handshake.
+            Sign in to post an activity, join other people and confirm when you meet.
           </p>
         </div>
         <button type="button" class="btn btn-primary btn-full" id="post-auth-gate-btn">
@@ -68,7 +68,7 @@ export async function renderPost(container, ctx) {
       <div class="toggle-row">
         <div>
           <label class="label" for="post-phone-toggle">Phone call only</label>
-          <div class="hint">Works across any city and skips GPS/camera check-in.</div>
+          <div class="hint">Works across any city and needs no location check-in.</div>
         </div>
         <span class="switch">
           <input id="post-phone-toggle" type="checkbox" />

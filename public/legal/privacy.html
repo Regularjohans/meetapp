@@ -26,40 +26,15 @@
         <p class="section-sub">Effective December 2026 · Built for real-world human connection without surveillance or ad tracking.</p>
       </div>
 
-      <section class="card stack-sm">
-        <h2 class="activity-title">1. Minimal Profile Data (No Avatars, No Gender)</h2>
-        <p class="hint" style="margin:0;color:var(--text);">
-          Wanna Join? collects only your email address (for sign-in), your chosen <strong>display name</strong>, your <strong>home city</strong>, and your <strong>completed activity count</strong>. We never collect profile photos, gender, or behavioral ad tracking identifiers.
-        </p>
-      </section>
 
-      <section class="card stack-sm">
-        <h2 class="activity-title">2. Safety Handshake (GPS &amp; Private Safety Vault)</h2>
-        <p class="hint" style="margin:0;color:var(--text);">
-          For in-person activities, both participants lock live GPS coordinates and capture a live check-in photo of the person they are meeting. Check-in photos are uploaded strictly to our private <code>safety-vault</code> storage bucket (write-only for participants, never displayed publicly) and are <strong>automatically deleted after 48 hours</strong> unless a participant submits a safety flag during the session.
-        </p>
-      </section>
+<section class="card stack-sm"><h2 class="activity-title">1. Who runs Wanna Join?</h2><p>Wanna Join? is operated by its developer, Johan. Contact <a href="mailto:regularjohans@gmail.com">regularjohans@gmail.com</a> for privacy, support, safety reports, or account deletion.</p></section>
+<section class="card stack-sm"><h2 class="activity-title">2. Account and meetup data</h2><p>We use your email address and account ID for sign-in, and store your display name, home city, activity details, participation, meetup confirmations, completed-meetup count, text stories, approvals, blocks, and reports to provide the app. Display names, city-level activity information, and activities are visible to other users. Do not put private addresses or sensitive information in public activity details or stories.</p></section>
+<section class="card stack-sm"><h2 class="activity-title">3. One-time location check</h2><p>When you tap <strong>We’ve met</strong> at an in-person meetup, we request your device’s current precise location and send its coordinates, accuracy, and timestamp to our backend. We check whether another participant also confirmed within 10 minutes and is within 200 metres. Location accuracy must be within 100 metres. This is a meetup check-in, not identity verification or a guarantee of safety.</p><p>Exact coordinates are private: other participants and the public cannot read them. They are removed when the meetup ends or by automatic cleanup within 15 minutes. We keep the confirmation time and whether the location check succeeded with your meetup history until account or activity deletion. There is no background or continuous location tracking. You can deny location permission and still browse, post, leave, report, block, and use phone-call activities; an in-person check-in needs location permission.</p></section>
+<section class="card stack-sm"><h2 class="activity-title">4. Text stories and consent</h2><p>After a completed meetup, confirmed participants may write a text story. It becomes public only after every included participant approves it. Stories may display the activity title, city, date, and a location-check confirmation label, never the exact check-in coordinates. Check-in itself does not authorize publication. Wanna Join? does not collect or upload photos or videos.</p></section>
+<section class="card stack-sm"><h2 class="activity-title">5. Storage and service providers</h2><p>We use Supabase for authentication, database storage, and backend processing. The project database is hosted in London, UK. Access is limited according to account permissions. Service providers may process operational and security logs under their own retention practices; the 15-minute location limit applies to the app’s check-in coordinate records. We do not sell personal data, serve advertising, or use cross-app tracking. Data is used for app functionality, support, security, and handling reports.</p></section>
+<section class="card stack-sm"><h2 class="activity-title">6. Retention and deletion</h2><p>Account and activity information remains until you delete your account or request deletion. In the app, use <strong>Me → Delete My Account</strong>. You can also request deletion without installing the app: email <a href="mailto:regularjohans@gmail.com?subject=Wanna%20Join%20account%20deletion">regularjohans@gmail.com</a> with the subject “Wanna Join account deletion” from your account email. We may verify ownership before acting. Deletion removes your authentication account, profile, hosted activities, participation, authored stories, approvals associated with removed activities, blocks, and reports linked to the deleted account. Other people’s independent content may remain; contact us if it identifies you. Operational backups may persist until their normal expiry and are not used as active app data.</p></section>
+<section class="card stack-sm"><h2 class="activity-title">7. Your choices</h2><p>You can change your display name and city in Me, revoke location permission in device settings, choose not to approve a public story, or contact us to request access, correction, removal, or restriction of your data. The app is for adults aged 18 and over. We may update this policy when the app’s data practices change.</p></section>
 
-      <section class="card stack-sm">
-        <h2 class="activity-title">3. Public "Humans Out There" Feed</h2>
-        <p class="hint" style="margin:0;color:var(--text);">
-          Optional post-activity reflections and snapshots live in a separate <code>public-moments</code> bucket and publish only after mutual consent is recorded by participants.
-        </p>
-      </section>
-
-      <section class="card stack-sm">
-        <h2 class="activity-title">4. No Ads &amp; No Third-Party Tracking</h2>
-        <p class="hint" style="margin:0;color:var(--text);">
-          Wanna Join? does not sell personal data, run third-party advertising SDKs, or track you across other apps or websites.
-        </p>
-      </section>
-
-      <section class="card stack-sm">
-        <h2 class="activity-title">5. Account &amp; Data Deletion</h2>
-        <p class="hint" style="margin:0;color:var(--text);">
-          You can permanently delete your account, profile, activities, and unflagged data directly inside Wanna Join? under <strong>Me → Delete My Account</strong>. Unflagged safety-vault photos are removed within 48 hours; flagged safety incident evidence is retained only as needed for safety review and legal compliance.
-        </p>
-      </section>
     </main>
   </div>
 </body>

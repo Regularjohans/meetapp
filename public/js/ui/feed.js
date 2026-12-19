@@ -1,4 +1,4 @@
-import { escapeHtml, formatFriendlyDate, safeImageUrl } from '../constants.js';
+import { escapeHtml, formatFriendlyDate } from '../constants.js';
 import { store } from '../store.js';
 import { openModerationModal } from './moderation-modal.js';
 
@@ -15,7 +15,7 @@ export async function renderFeed(container, ctx) {
     <div>
       <h1 class="section-heading">Humans Out There</h1>
       <p class="section-sub">
-        Real moments shared after an activity completes — published only when mutual consent is recorded. Completely separate from the private Safety Vault.
+        Stories from completed meetups, shared only after everyone in the story agrees. Your exact check-in location stays private.
       </p>
     </div>
 
@@ -29,11 +29,11 @@ export async function renderFeed(container, ctx) {
         : ''
     }
 
-    <h2 class="sub-heading">Published Reflections</h2>
+    <h2 class="sub-heading">Meetup Stories</h2>
     <div class="stack-md">
       ${
         published.length === 0
-          ? `<div class="card empty-state">No public reflections yet. Complete an activity and share with mutual consent.</div>`
+          ? `<div class="card empty-state">No stories yet. Meet someone, complete your activity, and share a story together.</div>`
           : published.map((m) => renderPublishedMoment(m, user?.id)).join('')
       }
     </div>
@@ -97,11 +97,10 @@ function renderPendingMoment(m, userId) {
       </div>
       <h3 class="activity-title">${escapeHtml(m.activity_title)}</h3>
       ${m.reflection ? `<p class="moment-quote">“${escapeHtml(m.reflection)}”</p>` : ''}
-      ${safeImageUrl(m.photo_url) ? `<img class="moment-photo" src="${escapeHtml(safeImageUrl(m.photo_url))}" alt="Optional shared moment snapshot" />` : ''}
       <div class="row-wrap">
         ${
           !iApproved
-            ? `<button type="button" class="btn btn-primary btn-sm" data-approve-moment="${escapeHtml(m.id)}">Approve & Publish</button>`
+            ? `<button type="button" class="btn btn-primary btn-sm" data-approve-moment="${escapeHtml(m.id)}">Approve Story</button>`
             : `<span class="hint" style="color:var(--accent-ink);">You consented. Waiting for your meetup partner.</span>`
         }
         ${
@@ -128,7 +127,6 @@ function renderPublishedMoment(m, currentUserId) {
 
       ${m.reflection ? `<p class="moment-quote">“${escapeHtml(m.reflection)}”</p>` : ''}
 
-      ${safeImageUrl(m.photo_url) ? `<img class="moment-photo" src="${escapeHtml(safeImageUrl(m.photo_url))}" alt="Shared activity moment" />` : ''}
 
       <div class="host-line">
         <span>${names.length ? `Humans: <strong class="host-name">${escapeHtml(names.join(' & '))}</strong>` : 'Mutual-consent reflection'}</span>
@@ -138,7 +136,7 @@ function renderPublishedMoment(m, currentUserId) {
               ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>`
               : ''
           }
-          <span class="pill pill-neutral">Published</span>
+          <span class="pill pill-neutral">${m.location_confirmed ? "Met · location checked" : "Mutually confirmed"}</span>
         </div>
       </div>
     </article>

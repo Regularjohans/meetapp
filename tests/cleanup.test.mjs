@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = (await readFile(new URL('../supabase/functions/cleanup-safety-vault/index.ts', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/, '');
 
-function fixture({ flagError = null, storageError = null, updateError = null } = {}) {
+function fixture({ flagError = null, storageError = null, updateError = null, cronValid = false } = {}) {
   let handler;
   const removed = [], updated = [];
   const rows = [
@@ -14,6 +14,11 @@ function fixture({ flagError = null, storageError = null, updateError = null } =
     { id: 'b', activity_id: 'flagged', checkin_photo_path: 'b/photo.jpg' },
   ];
   const admin = {
+    rpc: async (name, args) => {
+      assert.equal(name, 'verify_safety_cleanup_secret');
+      assert.equal(args.candidate, 'test-cron-secret');
+      return { data: cronValid, error: null };
+    },
     from(table) {
       let isUpdate = false;
       const query = {
@@ -68,4 +73,15 @@ test('failed object deletion preserves database references', async () => {
 test('failed database cleanup reports failure instead of success', async () => {
   const f = fixture({ updateError: new Error('Database unavailable') });
   assert.equal((await f.handler(request())).status, 500);
+});
+
+test('scheduled cleanup accepts only a verified Vault secret', async () => {
+  for (const cronValid of [false, true]) {
+    const f = fixture({ cronValid });
+    const req = new Request('https://example.com/cleanup', {
+      method: 'POST', headers: { Authorization: 'Bearer public-anon-jwt', 'x-cron-secret': 'test-cron-secret' },
+    });
+    assert.equal((await f.handler(req)).status, cronValid ? 200 : 401);
+    if (!cronValid) assert.deepEqual(f.removed, []);
+  }
 });

@@ -1,105 +1,42 @@
 # Wanna Join?
 
-A calm, minimalist, mobile-first Progressive Web App (PWA) for real-world human meetups.
+Lightweight activities and meetups. The canonical working folder is `/home/johan/meetapp`.
 
-## Core Philosophy
+- Email/password sign-in; display name and city, no profile photos.
+- Browse, post and join activities or arrange a phone call.
+- Both participants tap **We've met**. In-person confirmation sends a single fresh location to the server; a pair must be within 200 metres, with both taps within 10 minutes and location accuracy at most 100 metres. This is not proof of identity or safety.
+- Exact check-in coordinates are private, removed on ending/completing the meetup, or by a five-minute cleanup job after ten minutes. No background tracking.
+- Phone calls use **We're on the call**, without location.
+- Report, block and end meetup remain available. Ending is an atomic server operation.
+- Optional text stories (up to 1,000 characters) publish only after every included, confirmed participant approves. No photo capture, upload or display.
+- In-app account deletion removes the Auth account and associated app records. Support and web deletion requests: regularjohans@gmail.com.
 
-- **Simple & zero-judgment**: No profile photos and no gender fields. Profiles hold only `display_name`, `home_city`, and `completed_count`.
-- **Activity-first & time-boxed**: Browse and join concrete plans across 7 categories (`Walk`, `Phone Call`, `Sport`, `Music`, `Humane Help`, `Drink / Coffee`, `Other`). `"Phone Call"` works across cities and skips GPS/camera check-in.
-- **Mutual Safety Handshake**: In-person activities require both participants to lock live GPS and take a live photo of the person they are meeting. Check-in photos go **only** to the private `safety-vault` bucket (auto-deleted after 48h unless flagged) and are never shown publicly.
-- **Humans Out There**: Public reflections and optional snapshots live separately from the safety vault and only publish once mutual consent is recorded.
-
----
-
-## Run Locally on Port 8081
-
-No build step is required. Serve `public/` on port `8081` (to avoid collisions with ports 3000/5000/5173):
+## Run and verify
 
 ```bash
+npm ci
+npm test
 python3 -m http.server 8081 --directory public
 ```
 
-Or with Node:
+`public/config.js` selects the live Supabase project. Empty URL/key values enable a local demo with simulated location, partner confirmation and consent. Never ship demo configuration as the live app.
+
+`tests/handshake.sql` is a transactional integration test for the deployed database: fixtures are rolled back. It checks distance, accuracy, freshness, permissions, mutual consent, phone calls, blocking, ending, expiry and completion counts.
+
+## Backend
+
+`supabase/schema.sql` is the baseline only; apply migrations in chronological order for the current app. Do not rerun the baseline over an existing deployment. Existing project `looquulhfwjwferfefbp` has the photo-free migrations applied. The old photo cleanup job is disabled and photo upload policies are removed; legacy columns/functions remain solely for compatibility and deletion of any legacy records.
+
+For a fresh project, apply the baseline, then migrations using the Supabase CLI. The first, historical photo-scheduler migration requires the project URL and public anon JWT in Vault; the later migration disables that scheduler. The active location cleanup uses database cron directly, with no external credentials. Deploy `delete-account` as a JWT-verified Edge Function. Auth provider secrets belong in Supabase, never in the app. Google/Apple buttons appear only when the backend enables those providers; currently email/password is the working sign-in method.
+
+## Native releases
 
 ```bash
-npx serve public -l 8081
+npm run cap:sync
+npm run cap:android
+npm run cap:ios
 ```
 
-Then open [http://localhost:8081](http://localhost:8081).
+Android retains the existing application ID `app.meetapp.mobile`. iOS retains `app.wannajoin.mobile`. Build 6 removes camera/photo permissions. GitHub Actions in `Regularjohans/meetapp` contain the signing configuration; both release jobs run the unit tests before building.
 
-### Automatic Demo Mode
-
-This checkout is configured for the live Supabase backend. When `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `public/config.js` are empty, Wanna Join? runs in **Demo Mode** (persisted in `localStorage`) with:
-- 6 seeded activities across Oslo, Stockholm, Bergen, and cross-city Phone Call
-- A working **Test Safety Check-In** flow (supports live browser GPS/camera plus Demo Mode simulated fallbacks and simulated partner check-in/consent)
-- A subtle **Demo Mode** badge in the top bar
-
----
-
-## Connect to Supabase (Live Mode)
-
-1. **Create a Supabase project** at [supabase.com](https://supabase.com).
-2. **Run the schema**: Open the **SQL Editor** in your Supabase dashboard, paste the contents of `supabase/schema.sql`, and run it. This creates:
-   - `profiles`, `activities`, `participants`, `safety_flags`, `public_moments`
-   - `activity_participant_counts` view, `complete_activity()` RPC, and mutual-consent trigger
-   - Strict Row Level Security (RLS) policies on every table
-   - Storage buckets `safety-vault` (private, insert-only) and `public-moments` (public) with RLS policies
-3. **Verify buckets**: In **Storage**, confirm `safety-vault` is **Private** and `public-moments` is **Public** (created automatically by `schema.sql`, or create them manually with those exact IDs).
-4. **Configure Auth Redirect URL**: In **Authentication → URL Configuration**, add `http://localhost:8081` (and your production URL) to **Redirect URLs** for Email Magic Link sign-in.
-5. **Paste credentials into `public/config.js`**:
-
-```js
-export const SUPABASE_URL = 'https://your-project-ref.supabase.co';
-export const SUPABASE_ANON_KEY = 'your-anon-public-key';
-```
-
-Reload the app — the header badge will switch to **Live**.
-
----
-
-## Mobile App Store & Play Store Builds (Capacitor)
-
-Wanna Join? is wrapped with **Capacitor** for iOS (`app.wannajoin.mobile`) and Android (`app.meetapp.mobile`, the existing Play Store application ID).
-
-```bash
-npm run cap:sync      # Sync public/ web assets and native plugins into ios/ and android/
-npm run cap:android   # Sync and open Android Studio
-npm run cap:ios       # Sync and open Xcode (macOS)
-```
-
-See [STORE_LAUNCH_GUIDE.md](./STORE_LAUNCH_GUIDE.md) for Supabase Edge Function deployment, upload keystore/signing setup, GitHub Actions release workflows, and App Store Connect / Play Console checklists.
-
----
-
-## Project Structure
-
-```text
-├── package.json
-├── README.md
-├── public/
-│   ├── index.html
-│   ├── styles.css
-│   ├── config.js
-│   ├── manifest.json
-│   ├── sw.js
-│   ├── icons/
-│   │   ├── icon.svg
-│   │   ├── icon-192.png
-│   │   └── icon-512.png
-│   └── js/
-│       ├── app.js
-│       ├── constants.js
-│       ├── safety.js
-│       ├── store.js
-│       ├── demo-store.js
-│       ├── live-store.js
-│       └── ui/
-│           ├── explore.js
-│           ├── post.js
-│           ├── active.js
-│           ├── feed.js
-│           └── me.js
-└── supabase/
-    └── schema.sql
-```
-
+See `STORE_LAUNCH_GUIDE.md` for release copy, privacy declarations, review steps and remaining submission requirements.

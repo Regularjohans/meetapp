@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Wanna Join?</string>
+	<string>Wanna Join?</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -43,12 +43,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>Wanna Join? uses your camera during the Safety Handshake to take a live check-in photo of the person you are meeting (stored privately in safety-vault for 48 hours unless flagged).</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Wanna Join? lets you optionally attach a snapshot to the mutual-consent Humans Out There feed after an activity completes.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Wanna Join? uses your location during in-person Safety Handshake check-ins to verify meetup check-in coordinates.</string>
+	<string>When you tap We’ve met, Wanna Join? uses your current location once to check that another participant is nearby. Exact coordinates stay private and expire within 15 minutes.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CFBundleURLTypes</key>

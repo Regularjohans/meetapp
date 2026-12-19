@@ -4,14 +4,14 @@ import { store } from '../store.js';
 /**
  * Shared Report Content & Block User modal for Apple Guideline 1.2 / Google Play UGC compliance.
  */
-export function openModerationModal(ctx, { targetType, targetId, targetLabel, authorId, authorName, onDone }) {
+export function openModerationModal(ctx, { targetType, targetId, targetLabel, authorId, authorName, onDone, onBlock }) {
   const safeAuthor = escapeHtml(authorName || 'this user');
   const safeLabel = escapeHtml(targetLabel || targetType);
 
   ctx.showModal(`
     <h3 class="modal-title">Report or Block</h3>
     <p class="section-sub">
-      Wanna Join? has zero tolerance for harassment or unsafe content. Reports are reviewed within 24 hours.
+      Wanna Join? has zero tolerance for harassment or unsafe content. Reports are sent for review. For urgent support: regularjohans@gmail.com.
     </p>
 
     <form id="moderation-report-form" class="stack-md" style="margin-top:12px;">
@@ -45,6 +45,7 @@ export function openModerationModal(ctx, { targetType, targetId, targetLabel, au
       <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);" class="stack-sm">
         <div class="hint" style="margin:0;">
           Want to hide everything from <strong>${safeAuthor}</strong> immediately?
+          ${onBlock ? 'Blocking also ends this meetup for everyone.' : ''}
         </div>
         <button type="button" class="btn btn-danger-outline btn-sm btn-full" id="mod-block-user">
           Block ${safeAuthor}
@@ -83,6 +84,7 @@ export function openModerationModal(ctx, { targetType, targetId, targetLabel, au
       blockBtn.disabled = true;
       try {
         await store.blockUser(authorId, authorName || 'Human');
+        if (onBlock) await onBlock();
         ctx.closeModal();
         ctx.showToast(`Blocked ${authorName || 'user'}. Their content is now hidden.`);
         if (onDone) onDone();

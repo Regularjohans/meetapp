@@ -15,7 +15,13 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get('Authorization') || '';
     const cronHeader = req.headers.get('x-cron-secret') || '';
     const isServiceRole = Boolean(serviceRoleKey) && authHeader === `Bearer ${serviceRoleKey}`;
-    const isCronAuthorized = Boolean(cronSecret) && cronHeader === cronSecret;
+    const admin = createClient(supabaseUrl, serviceRoleKey);
+    let isCronAuthorized = Boolean(cronSecret) && cronHeader === cronSecret;
+    if (!isServiceRole && !isCronAuthorized && cronHeader) {
+      const { data, error } = await admin.rpc('verify_safety_cleanup_secret', { candidate: cronHeader });
+      if (error) throw error;
+      isCronAuthorized = data === true;
+    }
 
     if (!isServiceRole && !isCronAuthorized) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
@@ -23,8 +29,6 @@ Deno.serve(async (req) => {
         headers: { 'Content-Type': 'application/json' },
       });
     }
-
-    const admin = createClient(supabaseUrl, serviceRoleKey);
 
     const cutoffIso = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
 

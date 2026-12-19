@@ -1,98 +1,92 @@
-# Wanna Join? — App Store & Google Play Store Launch Guide (Mobile-Only)
+# Wanna Join? — build 6 release handoff
 
-Wanna Join? is built as a lightweight native mobile app (`appId: app.wannajoin.mobile`, `appName: Wanna Join?`) for **iOS** and **Android** using **Capacitor** + **Supabase** (`https://looquulhfwjwferfefbp.supabase.co`).
+Canonical project: `/home/johan/meetapp`. Public app/policies: https://regularjohans.github.io/wannajoin/ . Contact for support, deletion and safety: **regularjohans@gmail.com**.
 
-Android retains its published application ID, `app.meetapp.mobile`. iOS uses `app.wannajoin.mobile`. Do not rename the Android ID: that would create a different Play Store app.
+## Release identity
 
-## Release verification — 19 December 2026
+| Platform | Identifier | Release |
+| --- | --- | --- |
+| Android | `app.meetapp.mobile` (preserve existing Play listing) | versionCode 6, versionName 1.0.5 |
+| iOS | `app.wannajoin.mobile` | version 1.0, build 6 |
 
-- Canonical project folder: `/home/johan/meetapp`. Autosave is enabled with a 1-second delay.
-- Build 4 artifacts contain email/password login and the requested wording removal. Their presence on disk does not prove the phone has updated or that Play review has finished.
-- Next candidate: Android **1.0.4 (5)** and iOS **1.0 (5)**. The Me screen displays the native version/build.
-- Reviewer email/password login was verified against the live backend using the local web app. Explore, the posting form, deletion confirmation, and sign-out were checked. This is not a physical-device check-in test.
-- Google and Apple providers were both disabled in the live Supabase public settings. The candidate only displays social sign-in buttons for providers enabled there; email/password remains available. Provider setup and a real-device round trip must pass before claiming social sign-in works.
-- The local cleanup function had been emptied; it has been restored and now aborts if evidence-retention lookup fails. Both Edge Function endpoints respond, but deployed source and the cleanup schedule still need authenticated verification.
-- Account deletion now requires a successful `delete-account` response. Profile-only deletion is no longer reported as permanent account deletion.
-- The Antigravity history records an Apple Guideline 2.1 request for a physical-iPhone recording and reviewer information. Verify the current App Review message, attach the requested recording, and use working reviewer credentials before resubmission. Never delete the shared reviewer account during a demo recording.
-- Current Play review status has not been independently verified in this chat. No store approval is guaranteed.
+Build from the tested `codex/launch-readiness` branch in `Regularjohans/meetapp`. Use `android-release.yml` for the signed AAB and `ios-release.yml` for the signed IPA. Set `upload_to_testflight=false` to build without uploading; true uploads to App Store Connect, not public release. Never use the older build-4 artifacts for this release.
 
-### Finish Google/Apple sign-in
+## Ready-to-paste listing
 
-Configure the provider credentials in Supabase Authentication; keep secrets out of `public/`. Follow the official [Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [Apple setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple). Allow these app redirects in Supabase:
+**Name:** Wanna Join?
 
-```text
-app.meetapp.mobile://auth-callback
-app.wannajoin.mobile://auth-callback
-https://regularjohans.github.io/wannajoin/
-```
+**iOS subtitle:** Real activities. Real humans.
 
-The app uses PKCE and the Capacitor Browser plugin for native sign-in, handles both cold-start and already-running callbacks, and shows callback errors. Test Google and Apple on the actual devices after configuring the providers. Apple web OAuth credentials require periodic renewal; see the linked provider guide.
+**Play short description:** Find people for walks, coffee, sport and calls. Make a plan. Wanna join?
 
-Run `npm test` before `npm run cap:sync`. Both native release workflows also run the tests. For a signed iOS artifact without uploading to TestFlight, dispatch `ios-release.yml` with `upload_to_testflight=false`.
+**Description:**
 
-**No custom domain or website is needed.** Whenever you want to update Wanna Join? in the future, edit files in `public/`, run `npx cap sync`, bump the version number, and upload a new `.aab` / `.ipa`.
+Wanna Join? makes it easy to plan something simple with other people: a walk, coffee, a gym session, music, helping out, or a phone call.
 
----
+Browse nearby plans or post your own. Choose a time and meeting place, then join in. Profiles use a name and city. There are no photos to upload.
 
-## 1. Finish Supabase (2 Minutes, One-Time)
+When you meet, both people tap “We've met.” A one-time, private location check confirms that your check-ins were nearby. Phone calls use mutual confirmation without location. Check-in is not identity verification or a guarantee of safety.
 
-1. **Auth Redirect URLs**: In Supabase → **Authentication → URL Configuration → Redirect URLs**, save both native callback URLs listed above.
-2. **Deploy 2 Edge Functions** (Supabase → **Edge Functions → Deploy a new function → Via Editor**):
-   - `delete-account` → paste `supabase/functions/delete-account/index.ts`
-   - `cleanup-safety-vault` → paste `supabase/functions/cleanup-safety-vault/index.ts` (set a schedule to run hourly or daily so unflagged check-in photos auto-delete after 48h).
+Report a problem, block someone, or end a meetup whenever you need to. Meet in public places and use your own judgment.
 
----
+Afterwards, share an optional text story in Humans Out There. Everyone included must approve before it becomes public. Your precise check-in coordinates never appear in the story.
 
-## 2. Free Privacy Policy & Terms URLs (Zero Domain Needed)
+For adults 18 and over. Support: regularjohans@gmail.com.
 
-Apple & Google require HTTPS links for Privacy Policy / Account Deletion Info even for mobile-only apps.
-- Push this repo to GitHub and enable **Settings → Pages → Source: GitHub Actions**.
-- `.github/workflows/legal-pages.yml` automatically publishes **only** your static legal pages (`legal/privacy.html` and `legal/terms.html`) at `https://<your-github-username>.github.io/<repo-name>/legal/privacy.html`.
+**iOS keywords:** meetup,walk,friends,local,coffee,community,activities,gym,music
 
----
+**What's new:** Photo-free meetups: confirm together with a private location check, share text stories by mutual agreement, and keep report, block and end-meetup controls close at hand.
 
-## 3. Google Play Store Submission (`.aab`)
+## Privacy and app-content declarations
 
-### A. Build Signed `.aab`
-Generate your upload keystore once:
-```bash
-keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias meetapp
-```
-Build via **GitHub Actions** (`.github/workflows/android-release.yml` with secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) or locally in **Android Studio** (`npm run cap:android` → **Build → Generate Signed App Bundle**).
+The app privacy manifest is updated, but store-console answers must also be updated independently. Do not claim “no data collected.”
 
-### B. Play Console Graphics & Data Safety
-- **App Icon (512×512)**: `store-assets/play-icon-512.png`
-- **Feature Graphic (1024×500)**: `store-assets/play-feature-graphic-1024x500.png`
-- **Data Safety**:
-  - **Location (Precise)**: Collected for in-person Safety Handshake check-in, app functionality only, not shared.
-  - **Photos & Videos**: Collected (Safety Vault check-in photo auto-deleted after 48h unless flagged; optional mutual-consent reflection snapshot).
-  - **Name & Email**: Collected for display name & sign-in (NO gender, NO profile photo).
-  - **Delete Account URL**: Your GitHub Pages `.../legal/privacy.html` URL (plus in-app `Me → Delete My Account`).
+| Data | Purpose / visibility |
+| --- | --- |
+| Name, email, user ID | Account and app functionality. Display name is public; email is not public. |
+| Approximate location (chosen city) | Profile/activity discovery. Public city labels. |
+| Precise location | Optional in-person confirmation only. Linked to account, sent once on tapping We've met. Never shown to another user. Deleted on end/completion or scheduled within 15 minutes. No background collection. |
+| Other user content | Activity descriptions/meeting places, text stories, approvals, reports. Activities are public; stories require everyone's approval; reports are private. |
+| App interactions | Joining, confirmation timestamps/results, completion counts and blocks, for app functionality. |
+| Photos/videos | Not collected by build 6. No camera or photo-library permissions; upload policies are disabled. |
 
----
+No ads, sale of data or cross-app advertising tracking are implemented. Data is sent over HTTPS. Supabase processes app data in the London region. Do not mark precise location as “ephemeral processing” in Google's form: it can be stored temporarily in the database, not only memory. Apply the console's current user-directed sharing/service-provider exceptions accurately to public content and Supabase processing.
 
-## 4. Apple App Store Connect Submission (`.ipa`)
+Privacy policy and account-deletion request URL: https://regularjohans.github.io/wannajoin/legal/privacy.html
 
-1. Register Bundle ID `app.wannajoin.mobile` in [developer.apple.com](https://developer.apple.com) and create **Wanna Join?** in App Store Connect.
-2. Build & archive via **GitHub Actions** (`.github/workflows/ios-release.yml`) or **Xcode** on a Mac (`npm run cap:ios` → **Product → Archive → Distribute App**).
-3. **App Store Icon**: `store-assets/app-icon-1024.png` (already embedded in `ios/App/`).
-4. **App Privacy**: Tracking = **No** (`PrivacyInfo.xcprivacy` is included); Data Linked to User (App Functionality only) = Precise Location, Photos or Videos, Name, Email Address, User Content.
+Terms: https://regularjohans.github.io/wannajoin/legal/terms.html
 
----
+Published child-safety standards: https://regularjohans.github.io/wannajoin/legal/child-safety.html
 
-## 5. Ready-to-Paste Store Listing Copy Sheet
+Set the target audience to adults. Complete each store's rating questionnaire truthfully; the assigned rating is determined by their answers and regional rules. Declare user-generated content and location use. No in-app payments, ads, camera or background location.
 
-- **App Name**: `Wanna Join?`
-- **Subtitle (iOS, max 30 chars)**: `Real activities. Real humans.`
-- **Short Description (Play Store, max 80 chars)**: `Join real-world walks, coffee & calls nearby. No profile photos, just activities.`
-- **Full Description**:
-  > Wanna Join? helps you step away from endless feeds and actually meet humans in the real world—built around concrete, time-boxed activities instead of appearances.
-  >
-  > • Simple & zero-judgment: No profile photos and no gender fields. Just your first name or nickname, your home city, and the activities you've completed.
-  > • Activity-first & time-boxed: Browse or post concrete plans across Walk, Phone Call, Sport, Music, Humane Help, Drink / Coffee, and Other. Phone Calls work across any city with no GPS required.
-  > • Mutual Safety Handshake: In-person meetups start only after both participants lock live GPS and capture a live check-in photo stored strictly in a private Safety Vault (auto-deleted after 48 hours unless flagged).
-  > • Walk Away Anytime: Every active session includes one-tap Walk Away / End Early and Flag Safety Issue controls.
-  > • Humans Out There: Optional post-meetup reflections publish only once mutual consent is recorded.
-- **iOS Keywords (max 100 chars)**: `meetup,walk,friends,local,coffee,community,activities,real world,safety,minimal`
-- **App Review Notes**:
-  > Wanna Join? uses email and password sign-in on the Me tab. Supply the working reviewer account and password separately in App Store Connect; no email inbox or verification code is needed for that account. In-person activities use a mutual Safety Handshake (live GPS + live camera photo uploaded to a private safety-vault bucket). Activities and reflections include Report / Block controls. Account deletion is under Me → Delete My Account. Include the requested physical-device recording and confirm the deployed 48-hour cleanup schedule before submission.
+## Reviewer instructions
+
+Use the working review account in the store's private review-credentials fields. Never place its password in the public listing or repository. Email/password sign-in is under **Me** and needs no verification code for the existing reviewer account. Google/Apple providers are currently disabled and their buttons are hidden.
+
+1. Open the app, visit **Me**, and sign in with the supplied review account.
+2. Browse **Explore** and post an activity under **Post**. Phone calls work across cities without GPS.
+3. A second account joins the same activity. In-person participants tap **We've met** within ten minutes while within 200 metres. Grant foreground precise location when prompted. Each sample must be no older than two minutes and have reported accuracy of 100 metres or better. No camera is used.
+4. For remote testing, choose **Phone call only**; both accounts tap **We're on the call**. The app arranges calls; it does not provide an in-app voice-call service.
+5. **Report Safety Issue**, **Report / Block** and **End Meetup** are in the meetup screen. Report/block are also available on public activities/stories. Blocking from a meetup ends that meetup.
+6. Complete the meetup. Enter a text story and tap **Share for Approval**. It remains private until all included participants approve in **Humans Out There**.
+7. **Me → Delete My Account** shows an explicit confirmation. Test permanent deletion with a disposable account, not the shared reviewer login. Web deletion requests are also available at the privacy-policy URL without installing the app.
+
+Record the requested physical-iPhone review video with build 6: launch, login, Explore, Post, report/block controls, and the account-deletion confirmation. Add the two-person confirmation/story flow if possible. A browser demo or simulator recording does not replace a request for a physical device. Review history previously indicated this video was requested; confirm the current message in App Store Connect before resubmission.
+
+## Before public launch
+
+- Confirm the signed build is installed on a real iPhone and Android device. Test denied location and accurate location outdoors, two accounts, reports, block/end, and deletion with a disposable account.
+- Upload build 6, replace screenshots/copy showing camera, vault, or photo capture, and update App Privacy/Data Safety/app-access answers. Existing brand icons can stay. Store console completion and review acceptance must be verified there.
+- Keep review credentials working and supply the requested video privately in App Store Connect.
+- Monitor both `content_reports` and `safety_flags` in the Supabase dashboard plus the public email. Investigate reports, remove prohibited posts and ban abusive accounts. A basic server-side phrase filter rejects some explicit abuse in public names, cities, activities and stories. It is deliberately limited and does not replace human moderation; expand the private blocked-term list based on real reports. No automatic email alert or fixed response-time promise is configured.
+- The `wannajoin-expire-meetup-locations` cron job must stay enabled every five minutes. The legacy photo cleanup job remains disabled. Verify cron successes after deployment.
+- Supabase currently warns that leaked-password protection is disabled. Enable it in Auth settings if available for this project. This is separate from the photo-free release.
+
+This handoff prepares the app and submission material; it does not establish approval or guarantee a flawless review.
+
+## Policy references checked
+
+- Apple review guidelines: https://developer.apple.com/app-store/review/guidelines/
+- Google user data policy: https://support.google.com/googleplay/android-developer/answer/10144311
+- Google's in-app and web account deletion requirements: https://support.google.com/googleplay/android-developer/answer/13327111

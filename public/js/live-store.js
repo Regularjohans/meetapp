@@ -3,7 +3,7 @@ import { authRedirectUrl, isAuthCallback, isNativeApp } from './auth.js';
 
 /**
  * LiveStore connects directly to Supabase when credentials are provided in public/config.js.
- * The Supabase ESM bundle is imported dynamically so Demo Mode incurs zero external requests.
+ * The pinned Supabase bundle ships with the app and loads only in Live Mode.
  */
 export class LiveStore {
   constructor() {
@@ -18,7 +18,7 @@ export class LiveStore {
   }
 
   async init() {
-    const mod = await import('https://esm.sh/@supabase/supabase-js@2');
+    const mod = await import('../vendor/supabase.js');
     this.supabase = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
         persistSession: true,
@@ -302,7 +302,7 @@ export class LiveStore {
       const { data: myRows } = await this.supabase
         .from('participants')
         .select(
-          'id, activity_id, user_id, role, status, checked_in_at, profile:profiles!user_id(display_name)'
+          'id, activity_id, user_id, role, status, checked_in_at, met_confirmed_at, profile:profiles!user_id(display_name)'
         );
       for (const r of myRows || []) {
         if (!participantMap.has(r.activity_id)) participantMap.set(r.activity_id, []);
@@ -410,65 +410,19 @@ export class LiveStore {
     if (error) throw error;
   }
 
-  /**
-   * Upload live check-in photo ONLY to private safety-vault bucket at {activity_id}/{auth.uid()}.jpg.
-   */
-  async submitCheckIn(activityId, { lat, lng, photoBlob }) {
+  async submitCheckIn(activityId, { lat, lng, accuracy, capturedAt } = {}) {
     if (!this.user) throw new Error('Please sign in first.');
-    if (!photoBlob) throw new Error('Live photo capture is required.');
-
-    const path = `${activityId}/${this.user.id}.jpg`;
-    const { error: upErr } = await this.supabase.storage
-      .from('safety-vault')
-      .upload(path, photoBlob, {
-        contentType: 'image/jpeg',
-        upsert: false,
-      });
-    // safety-vault is strictly insert-only; ignore 409/already-exists if already uploaded for this activity
-    if (upErr && !/already exists|duplicate/i.test(upErr.message || '') && upErr.statusCode !== '409') {
-      throw upErr;
-    }
-
-    const nowIso = new Date().toISOString();
-    const { error: partErr } = await this.supabase
-      .from('participants')
-      .update({
-        checkin_lat: lat,
-        checkin_lng: lng,
-        checkin_photo_path: path,
-        checked_in_at: nowIso,
-        status: 'checked_in',
-      })
-      .eq('activity_id', activityId)
-      .eq('user_id', this.user.id);
-
-    if (partErr) throw partErr;
-
-    // Check if at least 2 active participants are checked in; if so, transition activity to active
-    const { data: parts } = await this.supabase
-      .from('participants')
-      .select('status')
-      .eq('activity_id', activityId)
-      .neq('status', 'left');
-
-    const checkedInCount = (parts || []).filter((p) => p.status === 'checked_in').length;
-    if (checkedInCount >= 2) {
-      await this.supabase
-        .from('activities')
-        .update({ status: 'active', started_at: nowIso })
-        .eq('id', activityId)
-        .eq('status', 'open');
-    }
-    return true;
+    const { data, error } = await this.supabase.rpc('confirm_meetup', {
+      p_activity_id: activityId,
+      p_lat: lat ?? null, p_lng: lng ?? null,
+      p_accuracy: accuracy ?? null, p_captured_at: capturedAt ?? null,
+    });
+    if (error) throw error;
+    return data;
   }
 
   async startPhoneCallSession(activityId) {
-    if (!this.user) throw new Error('Please sign in first.');
-    const { error } = await this.supabase
-      .from('activities')
-      .update({ status: 'active', started_at: new Date().toISOString() })
-      .eq('id', activityId);
-    if (error) throw error;
+    return this.submitCheckIn(activityId);
   }
 
   async completeActivity(activityId) {
@@ -481,16 +435,7 @@ export class LiveStore {
 
   async walkAwayActivity(activityId) {
     if (!this.user) throw new Error('Please sign in first.');
-    await this.supabase
-      .from('participants')
-      .update({ status: 'walked_away' })
-      .eq('activity_id', activityId)
-      .eq('user_id', this.user.id);
-
-    const { error } = await this.supabase
-      .from('activities')
-      .update({ status: 'ended_early', completed_at: new Date().toISOString() })
-      .eq('id', activityId);
+    const { error } = await this.supabase.rpc('end_meetup', { p_activity_id: activityId });
     if (error) throw error;
   }
 
@@ -501,15 +446,13 @@ export class LiveStore {
       reporter_id: this.user.id,
       reason,
       details: String(details || '').trim(),
-      retain_vault_evidence: true,
+      retain_vault_evidence: false,
     });
     if (error) throw error;
 
     if (endSession) {
-      await this.supabase
-        .from('activities')
-        .update({ status: 'ended_early', completed_at: new Date().toISOString() })
-        .eq('id', activityId);
+      try { await this.walkAwayActivity(activityId); }
+      catch { throw new Error('Your report was saved, but the meetup could not be ended. Please use End Meetup again.'); }
     }
   }
 
@@ -517,7 +460,7 @@ export class LiveStore {
     const { data, error } = await this.supabase
       .from('public_moments')
       .select(
-        'id, activity_id, author_id, reflection, photo_url, approved_by, is_published, published_at, created_at, activity:activities(title, category, city, activity_date)'
+        'id, activity_id, author_id, reflection, participant_ids, location_confirmed, approved_by, is_published, published_at, created_at, activity:activities(title, category, city, activity_date)'
       )
       .order('created_at', { ascending: false });
 
@@ -534,56 +477,23 @@ export class LiveStore {
         city: m.activity?.city || '',
         activity_date: m.activity?.activity_date || '',
         participant_names: [],
-        participant_ids: m.approved_by || [],
+        participant_ids: m.participant_ids || [],
       }));
   }
 
-  async createPublicMoment(activityId, { reflection, photoBlob = null }) {
+  async createPublicMoment(activityId, { reflection }) {
     if (!this.user) throw new Error('Please sign in first.');
-
-    let photoUrl = null;
-    if (photoBlob) {
-      const path = `${activityId}/${this.user.id}-${Date.now()}.jpg`;
-      const { error: upErr } = await this.supabase.storage
-        .from('public-moments')
-        .upload(path, photoBlob, { contentType: 'image/jpeg' });
-      if (upErr) throw upErr;
-      const { data: pub } = this.supabase.storage.from('public-moments').getPublicUrl(path);
-      photoUrl = pub?.publicUrl || null;
-    }
-
-    const { data, error } = await this.supabase
-      .from('public_moments')
-      .insert({
-        activity_id: activityId,
-        author_id: this.user.id,
-        reflection: String(reflection || '').trim(),
-        photo_url: photoUrl,
-        approved_by: [this.user.id],
-      })
-      .select('*')
-      .single();
-
+    const { data, error } = await this.supabase.from('public_moments').insert({
+      activity_id: activityId, author_id: this.user.id,
+      reflection: String(reflection || '').trim(), approved_by: [this.user.id],
+    }).select('*').single();
     if (error) throw error;
     return data;
   }
 
   async approvePublicMoment(momentId) {
     if (!this.user) throw new Error('Please sign in first.');
-    const { data: existing, error: fetchErr } = await this.supabase
-      .from('public_moments')
-      .select('id, approved_by')
-      .eq('id', momentId)
-      .single();
-    if (fetchErr) throw fetchErr;
-
-    const next = Array.from(new Set([...(existing.approved_by || []), this.user.id]));
-    const { data, error } = await this.supabase
-      .from('public_moments')
-      .update({ approved_by: next })
-      .eq('id', momentId)
-      .select('*')
-      .single();
+    const { data, error } = await this.supabase.rpc('approve_public_moment', { p_moment_id: momentId });
     if (error) throw error;
     return data;
   }
