@@ -219,6 +219,33 @@ export async function renderMe(container, ctx) {
         verifyOtpBtn.disabled = false;
       }
     });
+
+    const passwordInput = container.querySelector('#live-password');
+    const passwordBtn = container.querySelector('#btn-password-signin');
+    const termsCheckbox = container.querySelector('#live-terms-agree');
+    if (passwordBtn) {
+      passwordBtn.addEventListener('click', async () => {
+        const email = (signInForm.email.value || '').trim();
+        const password = passwordInput?.value || '';
+        if (!email || !password) {
+          ctx.showToast('Enter both email and password.', true);
+          return;
+        }
+        if (termsCheckbox && !termsCheckbox.checked) {
+          ctx.showToast('Please agree to the Terms & Privacy Policy first.', true);
+          return;
+        }
+        passwordBtn.disabled = true;
+        try {
+          await store.signInWithPassword(email, password);
+          ctx.showToast('Signed in!');
+          renderMe(container, ctx);
+        } catch (err) {
+          ctx.showToast(err.message || 'Invalid email or password.', true);
+          passwordBtn.disabled = false;
+        }
+      });
+    }
   }
 
   const signOutBtn = container.querySelector('#btn-sign-out');
@@ -323,6 +350,21 @@ function renderLiveSignInCard() {
           <button type="button" id="btn-verify-otp" class="btn btn-secondary btn-sm">Verify</button>
         </div>
       </div>
+
+      <details class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+        <summary class="hint" style="cursor:pointer;font-weight:600;">Sign in with password instead</summary>
+        <div class="field" style="margin-top:8px;">
+          <label class="label" for="live-password">Password</label>
+          <input
+            id="live-password"
+            class="input"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Enter password"
+          />
+        </div>
+        <button type="button" id="btn-password-signin" class="btn btn-secondary btn-full">Sign In with Password</button>
+      </details>
     </form>
   `;
 }

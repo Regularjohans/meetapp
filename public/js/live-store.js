@@ -139,6 +139,19 @@ class LiveStore {
     return this.user;
   }
 
+  async signInWithPassword(email, password) {
+    const { data, error } = await this.supabase.auth.signInWithPassword({
+      email: String(email || '').trim(),
+      password: String(password || ''),
+    });
+    if (error) throw error;
+    this.user = data?.user || null;
+    if (this.user) {
+      await this.#ensureProfile();
+    }
+    return this.user;
+  }
+
   async signOut() {
     await this.supabase.auth.signOut();
     this.user = null;
