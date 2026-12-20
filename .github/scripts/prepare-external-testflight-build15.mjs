@@ -25,7 +25,7 @@ async function api(path, { allowMissing = false, method = 'GET', body } = {}) {
   if (allowMissing && response.status === 404) return { data: null };
   const data = response.status === 204 ? { data: null } : await response.json();
   if (!response.ok) {
-    const error = new Error(`Apple API ${response.status}: ${(data.errors || []).map(e => `${e.code}: ${e.title}`).join('; ')}`);
+    const error = new Error(`Apple API ${response.status}: ${(data.errors || []).map(e => `${e.code}: ${e.title}${method !== 'GET' ? ` (${e.source?.pointer || url.pathname}): ${e.detail || ''}` : ''}`).join('; ')}`);
     error.status = response.status;
     throw error;
   }
@@ -103,7 +103,7 @@ if (mode === 'prepare') {
   if (!externalGroup) {
     writableResources.add('POST /v1/betaGroups');
     const created = (await api('/v1/betaGroups', { method: 'POST', body: { data: { type: 'betaGroups', attributes: {
-      name: externalGroupName, isInternalGroup: false, publicLinkEnabled: false, publicLinkLimitEnabled: true, publicLinkLimit: 50, feedbackEnabled: true,
+      name: externalGroupName, isInternalGroup: false,
     }, relationships: { app: { data: { type: 'apps', id: appId } } } } } })).data;
     externalGroup = { id: created.id, ...created.attributes, selectedBuildAssigned: false };
   }
