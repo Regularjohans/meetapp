@@ -1,0 +1,36 @@
+name: Inspect Wanna Join App Store Readiness
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/launch-readiness]
+    paths:
+      - .github/workflows/inspect-appstore-readiness.yml
+      - .github/scripts/inspect-appstore-readiness.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-app-store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Apple token signing library
+        run: npm install --no-save --package-lock=false jose@6.3.1
+      - name: Read exact app production metadata and submission state
+        env:
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: node .github/scripts/inspect-appstore-readiness.mjs
+      - name: Save redacted readiness report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wannajoin-appstore-readiness
+          retention-days: 7
+          path: work/appstore-readiness/readiness.json
