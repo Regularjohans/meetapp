@@ -25,6 +25,12 @@
         </div>
       </div>
       <div class="header-right">
+      <button type="button" id="profile-button" class="profile-button" aria-label="Profile">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+      </button>
         <span id="mode-badge" class="mode-badge mode-demo hidden" title="Running mode">Demo Mode</span>
       </div>
     </header>
@@ -32,20 +38,20 @@
     <main id="app-view" class="app-view" aria-live="polite"></main>
 
     <nav class="bottom-nav" aria-label="Primary navigation">
-      <button type="button" class="nav-tab is-active" data-tab="explore" aria-label="Explore">
+      <button type="button" class="nav-tab is-active" data-tab="explore" aria-label="Activities">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
         </svg>
-        <span>Explore</span>
+        <span>Activities</span>
       </button>
 
-      <button type="button" class="nav-tab" data-tab="post" aria-label="Post">
+      <button type="button" class="nav-tab" data-tab="feed" aria-label="Posts">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 8v8M8 12h8" />
+          <rect x="4" y="3" width="16" height="18" rx="2" />
+          <path d="M8 8h8M8 12h8M8 16h5" />
         </svg>
-        <span>Post</span>
+        <span>Posts</span>
       </button>
 
       <button type="button" class="nav-tab" data-tab="active" aria-label="Meetups">
@@ -54,16 +60,10 @@
           <path d="M16 3v4M8 3v4M3 11h18m-10 5 2 2 4-4" />
         </svg>
         <span>Meetups</span>
-        <span id="active-tab-dot" class="nav-dot hidden" aria-hidden="true"></span>
+        <span id="active-tab-dot" class="nav-count hidden" aria-hidden="true"></span>
       </button>
 
-      <button type="button" class="nav-tab" data-tab="me" aria-label="Me">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
-        </svg>
-        <span>Me</span>
-      </button>
+
     </nav>
   </div>
 

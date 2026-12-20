@@ -564,6 +564,114 @@ export class DemoStore {
     return true;
   }
 
+  #commentData() {
+    this.state.activity_comments ||= [];
+    this.state.activity_notifications ||= [];
+    this.state.activity_comment_preferences ||= [];
+    this.commentListeners ||= new Set();
+  }
+
+  #commentNotify(activityId) {
+    for (const listener of this.commentListeners || []) {
+      if (!listener.activityId || listener.activityId === activityId) listener.callback();
+    }
+  }
+
+  async listActivityComments(activityId, { before, limit = 50 } = {}) {
+    this.#commentData();
+    const blocked = new Set(this.state.blocked_users.filter(b => b.blocker_id === this.state.profile.id || !b.blocker_id).map(b => b.blocked_id));
+    return this.state.activity_comments.filter(c => c.activity_id === activityId && !blocked.has(c.author_id))
+      .filter(c => !before || c.created_at < before.created_at || (c.created_at === before.created_at && c.id < before.id))
+      .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+      .slice(0, Math.min(100, Math.max(1, Number(limit) || 50))).reverse().map(c => ({ ...c }));
+  }
+
+  async addActivityComment(activityId, body, clientId = uuid()) {
+    this.#commentData();
+    const text = String(body || '').trim();
+    if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
+    const act = this.state.activities.find(a => a.id === activityId);
+    if (!act) throw new Error('Activity not found.');
+    const uid = this.state.profile.id;
+    const existing = this.state.activity_comments.find(c => c.id === clientId);
+    if (existing) {
+      if (existing.author_id === uid && existing.activity_id === activityId && existing.body === text) return {...existing};
+      throw new Error('This comment could not be sent. Please try again.');
+    }
+    const created = new Date().toISOString();
+    const comment = { id: clientId, activity_id: activityId, author_id: uid, display_name: this.state.profile.display_name,
+      body: text, created_at: created, updated_at: created };
+    this.state.activity_comments.push(comment);
+    for (const p of this.state.participants.filter(p => p.activity_id === activityId && ['joined','checked_in'].includes(p.status) && p.user_id !== uid)) {
+      if (this.state.activity_comment_preferences.some(pref => pref.activity_id === activityId && pref.user_id === p.user_id && pref.muted)) continue;
+      if (this.state.blocked_users.some(b => ((b.blocker_id || uid) === p.user_id && b.blocked_id === uid) || ((b.blocker_id || uid) === uid && b.blocked_id === p.user_id))) continue;
+      this.state.activity_notifications.push({id:uuid(),user_id:p.user_id,activity_id:activityId,comment_id:clientId,actor_id:uid,
+        actor_name:comment.display_name,activity_title:act.title,body:text,created_at:created,read_at:null});
+    }
+    this.save(); this.#commentNotify(activityId); return {...comment};
+  }
+
+  async updateActivityComment(commentId, body) {
+    this.#commentData();
+    const text = String(body || '').trim();
+    if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
+    const row = this.state.activity_comments.find(c=>c.id === commentId && c.author_id === this.state.profile.id);
+    if (!row) throw new Error('You can only edit your own comments.');
+    row.body = text; row.updated_at = new Date().toISOString();
+    this.state.activity_notifications.filter(n=>n.comment_id === commentId).forEach(n=>{n.body=text;});
+    this.save(); this.#commentNotify(row.activity_id); return {...row};
+  }
+
+  async deleteActivityComment(commentId) {
+    this.#commentData();
+    const row = this.state.activity_comments.find(c=>c.id === commentId && c.author_id === this.state.profile.id);
+    if (!row) throw new Error('You can only delete your own comments.');
+    this.state.activity_comments = this.state.activity_comments.filter(c=>c.id!==commentId);
+    this.state.activity_notifications = this.state.activity_notifications.filter(n=>n.comment_id!==commentId);
+    this.save(); this.#commentNotify(row.activity_id);
+  }
+
+  async listNotifications() {
+    this.#commentData();
+    const uid = this.state.profile.id;
+    return this.state.activity_notifications.filter(n=>n.user_id === uid &&
+      this.state.participants.some(p=>p.activity_id===n.activity_id && p.user_id===uid && ['joined','checked_in'].includes(p.status)))
+      .sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,100).map(n=>({...n}));
+  }
+
+  async markActivityCommentsRead(activityId, throughCreatedAt) {
+    this.#commentData();
+    for (const n of this.state.activity_notifications) if (n.user_id===this.state.profile.id && n.activity_id===activityId && !n.read_at && n.created_at<=throughCreatedAt) n.read_at=new Date().toISOString();
+    this.save();
+    for (const listener of this.commentListeners) if (!listener.activityId) listener.callback();
+  }
+
+  async getActivityMuted(activityId) {
+    this.#commentData();
+    return Boolean(this.state.activity_comment_preferences.find(p=>p.activity_id===activityId && p.user_id===this.state.profile.id)?.muted);
+  }
+
+  async setActivityMuted(activityId, muted) {
+    this.#commentData(); const uid=this.state.profile.id;
+    if (!this.state.participants.some(p=>p.activity_id===activityId && p.user_id===uid && ['joined','checked_in'].includes(p.status))) throw new Error('Join this activity first.');
+    const row=this.state.activity_comment_preferences.find(p=>p.activity_id===activityId && p.user_id===uid);
+    if (row) row.muted=Boolean(muted);
+    else this.state.activity_comment_preferences.push({activity_id:activityId,user_id:uid,muted:Boolean(muted)});
+    this.save();
+  }
+
+  subscribeActivityComments(activityId, callback) {
+    this.#commentData(); const listener={activityId,callback};this.commentListeners.add(listener);
+    return ()=>this.commentListeners.delete(listener);
+  }
+
+  async registerPushDevice() {}
+  async unregisterPushDevice() {}
+
+  subscribeNotifications(callback) {
+    return this.subscribeActivityComments(null, callback);
+  }
+
   async listPublicMoments() {
     const uid = this.state.profile.id;
     const blockedIds = new Set((this.state.blocked_users || []).map((b) => b.blocked_id));

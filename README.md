@@ -3,7 +3,9 @@
 Lightweight activities and meetups. The canonical working folder is `/home/johan/meetapp`.
 
 - Continue with Google or Apple; display name and city. No email/password or email-code authentication UI.
-- Browse, post and join activities or arrange a phone call.
+- Three tabs: **Activities** for current plans, **Posts** for shared experiences, **Meetups** for upcoming plans (nearest first) and history (newest first). Profile is in the header.
+- Create and join activities or arrange a phone call. Each activity has one shared comment thread; any signed-in person can read/comment without joining.
+- Comment notifications go to joined participants, excluding the author, muted activities and blocked users. Notifications are private; there are no direct messages. Native background alerts require the provider setup in `PUSH_NOTIFICATIONS_SETUP.md`.
 - Both participants tap **We've met**. In-person confirmation sends a single fresh location to the server; a pair must be within 200 metres, with both taps within 10 minutes and location accuracy at most 100 metres. This is not proof of identity or safety.
 - Exact check-in coordinates are private, removed on ending/completing the meetup, or by a five-minute cleanup job after ten minutes. No background tracking.
 - Phone calls use **We're on the call**, without location.
@@ -20,6 +22,8 @@ python3 -m http.server 8081 --directory public
 ```
 
 `public/config.js` selects the live Supabase project. Empty URL/key values enable a local demo with simulated location, partner confirmation and consent. Never ship demo configuration as the live app.
+
+`tests/comments-permissions.sql` and `tests/push-delivery.sql` are rollback-only database tests for comment access, recipient fanout, read/mute/leave behavior and push queue isolation. Browser checks are `tests/comments-ui.browser.mjs` and `tests/navigation-comments.browser.mjs`; set `PLAYWRIGHT_MODULE`, `CHROME_PATH` and optionally `APP_ORIGIN` to the local test environment.
 
 `tests/handshake.sql` is a transactional integration test for the deployed database: fixtures are rolled back. It checks distance, accuracy, freshness, permissions, mutual consent, phone calls, blocking, ending, expiry and completion counts.
 

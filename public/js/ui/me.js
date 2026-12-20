@@ -1,3 +1,4 @@
+import { unregisterNativeNotifications } from '../notifications.js';
 import { escapeHtml } from '../constants.js';
 import { store } from '../store.js';
 
@@ -207,6 +208,7 @@ export async function renderMe(container, ctx) {
     signOutBtn.addEventListener('click', async () => {
       signOutBtn.disabled = true;
       try {
+        await unregisterNativeNotifications(store);
         await store.signOut();
         ctx.showToast('Signed out.');
         renderMe(container, ctx);
@@ -251,6 +253,7 @@ export async function renderMe(container, ctx) {
         const confirmBtn = document.getElementById('del-confirm');
         confirmBtn.disabled = true;
         try {
+          await unregisterNativeNotifications(store);
           const result = await store.deleteAccount();
           ctx.closeModal();
           ctx.showToast(

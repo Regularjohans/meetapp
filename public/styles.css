@@ -662,7 +662,7 @@ button:focus-visible {
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   z-index: 30;
 }
 
@@ -1022,3 +1022,28 @@ button:focus-visible {
 summary:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 
 .card > .pill { align-self: flex-start; }
+
+#meetup-history { scroll-margin-top: 76px; margin-top: 10px; }
+.history-entry { border-color: var(--border); }
+
+.header-right { display: flex; align-items: center; gap: 8px; }
+.profile-button { display:flex; align-items:center; justify-content:center; width:44px; height:44px; border:1px solid var(--border); border-radius:50%; background:var(--surface); color:var(--primary); cursor:pointer; }
+.profile-button.is-active { background:var(--primary-soft); border-color:var(--primary); }
+.nav-count { position:absolute; top:4px; left:calc(50% + 8px); min-width:18px; height:18px; padding:0 4px; border-radius:10px; background:var(--primary); color:white; font-size:.65rem; line-height:18px; font-weight:700; }
+.comment-unread { border-radius:10px; background:var(--primary); color:white; font-size:.7rem; padding:1px 6px; }
+.notification-row { text-align:left; width:100%; cursor:pointer; font:inherit; }
+.notification-row strong, .notification-row span { display:block; }
+.notification-row span { font-size:.8rem; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border:0; }
+
+.comments-header {display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.comment-menu{position:relative;flex-shrink:0}
+.comment-menu>summary{cursor:pointer;list-style:none;padding:8px;min-width:44px;min-height:44px;text-align:center}
+.comment-menu>summary::-webkit-details-marker{display:none}
+.comment-actions{position:absolute;right:0;top:100%;z-index:10;min-width:160px;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow-md);display:flex;flex-direction:column}
+.comment-actions .btn-link{text-align:left;white-space:nowrap}
+.comment-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.comment-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.comment-composer{scroll-margin-bottom:calc(var(--nav-height) + 24px)}
+.comment-entry{scroll-margin-top:76px}
+.comments-error{margin:0;color:var(--danger)}

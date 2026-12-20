@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+import { escapeHtml } from '../public/js/constants.js';
+
+const source=(await readFile(new URL('../public/js/comment-notifications.js',import.meta.url),'utf8'))
+ .replace(/^import .*;\n/gm,'').replace('export function createCommentNotifications','function createCommentNotifications');
+const deferred=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j;});return{promise,resolve,reject};};
+const settle=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
+function fixture() {
+ const timers=new Map(),events=new Map(),toasts=[],navigations=[],subscriptions=[];
+ let timerId=0;
+ const element=()=>({textContent:'',attributes:{},classList:{hidden:false,toggle(name,value){this[name]=value;}},setAttribute(name,value){this.attributes[name]=value;}});
+ const nav=element(),badge=element(),card=element();badge.closest=()=>nav;card.dataset={commentCount:'activity-a'};
+ const list={innerHTML:'',buttons:[],querySelectorAll(){this.buttons=Array.from(this.innerHTML.matchAll(/data-notification-activity="([^"]+)"/g),m=>({dataset:{notificationActivity:m[1]}}));return this.buttons;}};
+ const document={hidden:false,getElementById(id){return id==='active-tab-dot'?badge:id==='meetup-notices'?list:null;},querySelectorAll(){return[card];},addEventListener(name,fn){events.set(name,fn);},removeEventListener(name){events.delete(name);}};
+ const store={getSessionUser:async()=>({id:'user-a'}),listNotifications:async()=>[],subscribeNotifications(callback){const sub={callback,closed:false};subscriptions.push(sub);return()=>{sub.closed=true;};}};
+ const context={store,escapeHtml,document,Map,Set,setInterval(fn){const id=++timerId;timers.set(id,fn);return id;},clearInterval(id){timers.delete(id);}};
+ vm.runInNewContext(source,context);
+ let current=null;
+ const controller=context.createCommentNotifications({navigate:(...args)=>navigations.push(args),showToast:(...args)=>toasts.push(args),currentActivity:()=>current});
+ return{controller,store,timers,events,toasts,navigations,subscriptions,badge,card,list,nav,document,setCurrent(value){current=value;}};
+}
+const note=(id,activity_id='activity-a',read_at=null)=>({id,activity_id,read_at,actor_name:'Julie',activity_title:'River walk',body:'Meet at the bridge'});
+
+test('startup groups unread counts, escapes content, and opens the correct activity without replaying old toasts',async()=>{
+ const f=fixture();f.store.listNotifications=async()=>[{...note('2'),body:'<img src=x onerror=alert(1)>'},note('1'),note('0','activity-b','read')];
+ await f.controller.start();
+ assert.equal(f.badge.textContent,'2');assert.equal(f.card.textContent,'2');assert.equal(f.toasts.length,0);
+ assert.match(f.list.innerHTML,/River walk · 2 new/);assert.ok(!f.list.innerHTML.includes('<img'));assert.match(f.list.innerHTML,/&lt;img/);
+ f.list.buttons[0].onclick();assert.equal(f.navigations[0][0],'comments');assert.equal(f.navigations[0][1].activityId,'activity-a');
+ assert.equal(f.timers.size,1);f.controller.destroy();assert.equal(f.timers.size,0);
+});
+test('fresh comments toast once, suppress the open activity and hidden document',async()=>{
+ const f=fixture();let data=[];f.store.listNotifications=async()=>data;await f.controller.start();
+ data=[note('1')];await f.controller.refresh();assert.equal(f.toasts.length,1);
+ await f.controller.refresh();assert.equal(f.toasts.length,1);
+ f.setCurrent('activity-a');data=[note('2'),...data];await f.controller.refresh();assert.equal(f.toasts.length,1);
+ f.setCurrent(null);f.document.hidden=true;data=[note('3'),...data];await f.controller.refresh();assert.equal(f.toasts.length,1);
+ f.controller.destroy();
+});
+test('a queued read refresh replaces an in-flight stale unread response',async()=>{
+ const f=fixture();f.store.listNotifications=async()=>[note('1')];await f.controller.start();
+ const pending=deferred();let count=0;f.store.listNotifications=()=>++count===1?pending.promise:Promise.resolve([note('1','activity-a','read')]);
+ const first=f.controller.refresh();await f.controller.refresh();pending.resolve([note('1')]);await first;await settle();
+ assert.equal(count,2);assert.equal(f.badge.classList.hidden,true);assert.equal(f.card.classList.hidden,true);f.controller.destroy();
+});
+test('stop while session lookup is pending cannot reactivate an old account',async()=>{
+ const f=fixture(),session=deferred();f.store.getSessionUser=()=>session.promise;
+ const start=f.controller.start();f.controller.stop();session.resolve({id:'old-user'});await start;
+ assert.equal(f.subscriptions.length,0);assert.equal(f.timers.size,0);assert.equal(f.badge.classList.hidden,true);f.controller.destroy();
+});
+test('the newest concurrent start wins and a late old lookup cannot replace it',async()=>{
+ const f=fixture(),old=deferred();let calls=0;f.store.getSessionUser=()=>++calls===1?old.promise:Promise.resolve({id:'new-user'});
+ const first=f.controller.start();await f.controller.start();old.resolve({id:'old-user'});await first;
+ assert.equal(f.subscriptions.length,1);assert.equal(f.subscriptions[0].closed,false);assert.equal(f.timers.size,1);f.controller.destroy();
+});
+test('stop during initial fetch discards stale notifications and cannot install a timer',async()=>{
+ const f=fixture(),pending=deferred();f.store.listNotifications=()=>pending.promise;
+ const start=f.controller.start();await settle();assert.equal(f.subscriptions.length,1);
+ f.controller.stop();pending.resolve([note('old-account')]);await start;
+ assert.equal(f.badge.classList.hidden,true);assert.equal(f.timers.size,0);assert.equal(f.subscriptions[0].closed,true);assert.equal(f.toasts.length,0);f.controller.destroy();
+});
+test('a subscription setup failure can be retried and destroy cancels late async setup',async()=>{
+ const f=fixture();let fail=true;f.store.subscribeNotifications=()=>{if(fail)throw new Error('Offline');return()=>{};};
+ await assert.rejects(f.controller.start(),/Offline/);fail=false;await f.controller.start();assert.equal(f.timers.size,1);
+ f.controller.destroy();await f.controller.start();assert.equal(f.timers.size,0);assert.equal(f.events.size,0);
+});
+
+test('overlapping starts for the same account retain one subscription and refresh timer',async()=>{
+ const f=fixture(),subscription=deferred();let closes=0;
+ f.store.subscribeNotifications=()=>subscription.promise;
+ const first=f.controller.start();await settle();
+ await f.controller.start();subscription.resolve(()=>{closes++;});await first;
+ assert.equal(f.timers.size,1);assert.equal(closes,0);
+ f.controller.stop();assert.equal(closes,1);assert.equal(f.timers.size,0);f.controller.destroy();
+});

@@ -1,0 +1,421 @@
+import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
+import { isCurrentActivity } from '../activity-order.js';
+import { store } from '../store.js';
+import { openModerationModal } from './moderation-modal.js';
+
+const PAGE_SIZE = 50;
+const MAX_BODY = 2000;
+const drafts = new Map();
+let cleanup = null;
+let generation = 0;
+
+export function cleanupCommentsResources() {
+  generation += 1;
+  cleanup?.();
+  cleanup = null;
+}
+
+function sortComments(rows) {
+  return rows.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '') || a.id.localeCompare(b.id));
+}
+
+function commentTime(value) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '';
+}
+
+export async function renderComments(container, ctx) {
+  cleanupCommentsResources();
+  const version = generation;
+  const current = () => version === generation && container.isConnected;
+  const activityId = ctx.params?.activityId;
+  const returnTab = ctx.params?.from === 'active' ? 'active' : 'explore';
+  const backLabel = returnTab === 'active' ? 'Meetups' : 'Activities';
+  const [activities, user] = await Promise.all([store.listActivities(), store.getSessionUser()]);
+  if (!current()) return;
+  let activity = activities.find(a => a.id === activityId);
+  if (!activity) {
+    container.innerHTML = `<button type="button" class="btn-link back-link" id="comments-back">← ${backLabel}</button>
+      <div class="card"><p>This activity is no longer available.</p></div>`;
+    container.querySelector('#comments-back').onclick = () => ctx.navigate(returnTab);
+    return;
+  }
+
+  let rows = [];
+  let oldest = null;
+  let hasEarlier = false;
+  let busy = false;
+  let refreshing = false;
+  let queuedRefresh = false;
+  let editing = null;
+  let editDraft = '';
+  let muted = false;
+  let initialLoaded = false;
+  let unsubscribe = () => {};
+  const draftKey = `${user?.id || 'guest'}:${activityId}`;
+  let draft = drafts.get(draftKey) || { body: '', clientId: uuid() };
+  const joined = () => activity.my_participation && !['left', 'walked_away'].includes(activity.my_participation.status);
+
+  container.innerHTML = `
+    <button type="button" class="btn-link back-link" id="comments-back">← ${backLabel}</button>
+    <section id="comments-activity" class="card stack-md"></section>
+    <div class="row-between"><h2 class="section-heading">Comments</h2><button type="button" id="comments-latest" class="btn-link hidden">New comments ↓</button></div>
+    ${user ? `
+      <button type="button" class="btn btn-outline btn-sm hidden" id="comments-earlier">Earlier comments</button>
+      <div id="comments-list" class="stack-md" aria-busy="true"><p class="hint">Loading comments…</p></div>
+      <div class="stack-sm hidden" id="comments-load-error"><p class="hint comments-error" id="comments-load-message"></p><button type="button" id="comments-retry" class="btn btn-outline btn-sm">Try again</button></div>
+      <form id="comment-form" class="card stack-sm comment-composer">
+        <label class="sr-only" for="comment-body">Add a comment</label>
+        <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="2" placeholder="Add a comment…">${escapeHtml(draft.body)}</textarea>
+        <p id="comment-send-error" class="hint comments-error hidden" role="alert"></p>
+        <button type="submit" class="btn btn-primary" id="comment-send">Send</button>
+      </form>` : `
+      <div class="card stack-md"><p class="compact-copy">Sign in to read and add comments.</p><button type="button" id="comments-signin" class="btn btn-primary">Continue with Google or Apple</button></div>`}
+  `;
+  container.querySelector('#comments-back').onclick = () => ctx.navigate(returnTab);
+  const signIn = () => ctx.requireAuth('comments', { activityId, from: returnTab });
+  const signInButton = container.querySelector('#comments-signin');
+  if (signInButton) signInButton.onclick = signIn;
+
+  function renderActivity() {
+    if (!current()) return;
+    const place = activity.is_phone_call ? 'Phone call · Join from anywhere' : [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
+    const isHost = user && activity.creator_id === user.id;
+    const canJoin = isCurrentActivity(activity) && !joined();
+    const full = activity.participant_count >= activity.max_people;
+    const names = (activity.participants || []).filter(p => !['left', 'walked_away'].includes(p.status)).map(p => p.display_name).filter(Boolean);
+    container.querySelector('#comments-activity').innerHTML = `
+      <div class="comments-header">
+        <h1 class="section-heading">${escapeHtml(activity.title)}</h1>
+        ${user && (joined() || !isHost) ? `<details class="comment-menu"><summary aria-label="Activity options">⋯</summary>
+          <div class="comment-actions">
+            ${joined() ? `<button type="button" class="btn-link" id="comments-mute">${muted ? 'Unmute notifications' : 'Mute notifications'}</button><button type="button" class="btn-link" id="comments-leave">Leave activity</button>` : ''}
+            ${!isHost ? '<button type="button" class="btn-link" id="comments-report-activity">Report / Block</button>' : ''}
+          </div></details>` : ''}
+      </div>
+      <p class="meetup-place"><strong>${escapeHtml(formatFriendlyDate(activity.activity_date))} · ${escapeHtml(String(activity.start_time || '').slice(0, 5))}–${escapeHtml(String(activity.end_time || '').slice(0, 5))}</strong></p>
+      <p class="meetup-place">${escapeHtml(place)}</p>
+      <p class="hint compact-copy">Hosted by ${escapeHtml(activity.host_name || 'a member')} · ${activity.participant_count}/${activity.max_people} joined</p>
+      ${names.length ? `<p class="meetup-people">${escapeHtml(names.join(', '))}</p>` : ''}
+      ${joined() ? `<div class="row-between"><span class="pill">Joined</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
+        canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? 'Activity full' : 'Join activity'}</button>` : '<span class="pill pill-neutral">Activity ended</span>'}`;
+    const joinButton = container.querySelector('#comments-join');
+    if (joinButton) joinButton.onclick = async () => {
+      if (!user) return signIn();
+      joinButton.disabled = true;
+      try {
+        await store.joinActivity(activityId);
+        if (!current()) return;
+        ctx.showToast('You’re in!');
+        Promise.resolve(ctx.onJoined?.()).catch(() => {});
+        await refreshActivity();
+      } catch (err) {
+        if (!current()) return;
+        ctx.showToast(err.message || 'Could not join activity.', true);
+        joinButton.disabled = false;
+      }
+    };
+    const meetupButton = container.querySelector('#comments-meetup');
+    if (meetupButton) meetupButton.onclick = () => ctx.navigate('active', { activityId });
+    const muteButton = container.querySelector('#comments-mute');
+    if (muteButton) muteButton.onclick = async () => {
+      muteButton.disabled = true;
+      try {
+        await store.setActivityMuted(activityId, !muted);
+        muted = !muted;
+        renderActivity();
+      } catch (err) {
+        if (!current()) return;
+        ctx.showToast(err.message || 'Could not change notifications.', true);
+        muteButton.disabled = false;
+      }
+    };
+    const leaveButton = container.querySelector('#comments-leave');
+    if (leaveButton) leaveButton.onclick = () => {
+      ctx.showModal(`<h3 class="modal-title">Leave activity?</h3><div class="row-between"><button type="button" id="comment-leave-cancel" class="btn btn-outline">Stay</button><button type="button" id="comment-leave-confirm" class="btn btn-primary">Leave</button></div>`);
+      document.getElementById('comment-leave-cancel').onclick = ctx.closeModal;
+      document.getElementById('comment-leave-confirm').onclick = async event => {
+        event.currentTarget.disabled = true;
+        try {
+          await store.leaveActivity(activityId);
+          ctx.closeModal();
+          if (!current()) return;
+          ctx.showToast('You left the activity.');
+          await refreshActivity();
+        } catch (err) {
+          if (!current()) return;
+          ctx.showToast(err.message || 'Could not leave activity.', true);
+          const button = document.getElementById('comment-leave-confirm');
+          if (button) button.disabled = false;
+        }
+      };
+    };
+    const reportButton = container.querySelector('#comments-report-activity');
+    if (reportButton) reportButton.onclick = () => openModerationModal(ctx, {
+      targetType: 'activity', targetId: activityId, targetLabel: 'activity',
+      authorId: activity.creator_id, authorName: activity.host_name,
+      onDone: () => { refreshActivity(); refreshComments(); },
+    });
+  }
+
+  async function refreshActivity() {
+    const [latest, nextMuted] = await Promise.all([store.listActivities(), user ? store.getActivityMuted(activityId) : false]);
+    if (!current()) return;
+    const next = latest.find(a => a.id === activityId);
+    if (!next) { await ctx.navigate(returnTab); return; }
+    activity = next;
+    muted = nextMuted;
+    renderActivity();
+  }
+
+  renderActivity();
+  if (!user) return;
+  const list = container.querySelector('#comments-list');
+  const composer = container.querySelector('#comment-body');
+  const send = container.querySelector('#comment-send');
+  const earlier = container.querySelector('#comments-earlier');
+  const latestButton = container.querySelector('#comments-latest');
+  const errorBox = container.querySelector('#comments-load-error');
+  const atLatest = () => rows.length === 0 || !list.lastElementChild || list.lastElementChild.getBoundingClientRect().bottom < innerHeight + 100;
+  const visibleNow = () => current() && !document.hidden;
+  let lastMarked = '';
+  let marking = false;
+
+  async function markRead() {
+    if (!visibleNow() || !initialLoaded || !atLatest() || marking || !rows.length) return;
+    const through = rows[rows.length - 1].created_at;
+    if (!through || through <= lastMarked) return;
+    marking = true;
+    try {
+      await store.markActivityCommentsRead(activityId, through);
+      if (current()) lastMarked = through;
+    } catch { /* A later scroll or refresh retries without interrupting the conversation. */ }
+    finally { marking = false; }
+  }
+
+  function jumpToLatest() {
+    if (!current()) return;
+    list.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    latestButton.classList.add('hidden');
+    setTimeout(markRead, 400);
+  }
+
+  function renderRows({ stick = false, preserveAnchor = true } = {}) {
+    if (!current()) return;
+    const anchor = preserveAnchor ? Array.from(list.children).find(el => el.getBoundingClientRect().bottom > 70) : null;
+    const anchorId = anchor?.dataset.commentId;
+    const anchorTop = anchor?.getBoundingClientRect().top;
+    list.innerHTML = rows.length ? rows.map(row => {
+      const own = row.author_id === user.id;
+      return `<article class="card stack-sm comment-entry" data-comment-id="${escapeHtml(row.id)}">
+        <div class="comments-header"><div class="comment-meta"><strong>${escapeHtml(row.display_name || 'Member')}</strong>
+          <time class="hint" datetime="${escapeHtml(row.created_at)}">${escapeHtml(commentTime(row.created_at))}${row.updated_at && row.updated_at !== row.created_at ? ' · edited' : ''}</time></div>
+          <details class="comment-menu"><summary aria-label="Comment options for ${escapeHtml(row.display_name || 'Member')}">⋯</summary><div class="comment-actions">
+            ${own ? `<button type="button" class="btn-link" data-comment-edit="${escapeHtml(row.id)}">Edit</button><button type="button" class="btn-link" data-comment-delete="${escapeHtml(row.id)}">Delete</button>` : `<button type="button" class="btn-link" data-comment-report="${escapeHtml(row.id)}">Report / Block</button>`}
+          </div></details></div>
+        ${editing === row.id ? `<form class="stack-sm" data-comment-edit-form="${escapeHtml(row.id)}"><label class="sr-only" for="edit-${escapeHtml(row.id)}">Edit comment</label><textarea id="edit-${escapeHtml(row.id)}" class="textarea" name="body" maxlength="${MAX_BODY}" required>${escapeHtml(editDraft)}</textarea><div class="row-wrap"><button class="btn btn-primary btn-sm" type="submit">Save</button><button class="btn btn-outline btn-sm" type="button" data-comment-edit-cancel>Cancel</button></div></form>` : `<p class="comment-body">${escapeHtml(row.body)}</p>`}
+      </article>`;
+    }).join('') : '<p class="hint compact-copy">No comments yet.</p>';
+    if (stick) list.lastElementChild?.scrollIntoView({ block: 'end' });
+    else if (anchorId && anchorTop != null) {
+      const nextAnchor = Array.from(list.children).find(el => el.dataset.commentId === anchorId);
+      if (nextAnchor) window.scrollBy(0, nextAnchor.getBoundingClientRect().top - anchorTop);
+    }
+    list.querySelectorAll('[data-comment-edit]').forEach(button => {
+      button.onclick = () => {
+        editing = button.dataset.commentEdit;
+        editDraft = rows.find(row => row.id === editing)?.body || '';
+        renderRows();
+        list.querySelector('[data-comment-edit-form] textarea')?.focus();
+      };
+    });
+    const editForm = list.querySelector('[data-comment-edit-form]');
+    if (editForm) {
+      editForm.elements.body.oninput = () => { editDraft = editForm.elements.body.value; };
+      editForm.querySelector('[data-comment-edit-cancel]').onclick = () => { editing = null; renderRows(); refreshComments(); };
+      editForm.onsubmit = async event => {
+        event.preventDefault();
+        if (busy || !editDraft.trim()) return;
+        busy = true;
+        const button = editForm.querySelector('[type="submit"]');
+        button.disabled = true;
+        try {
+          const updated = await store.updateActivityComment(editing, editDraft.trim());
+          if (!current()) return;
+          rows = rows.map(row => row.id === editing ? { ...row, ...updated } : row);
+          editing = null;
+          renderRows();
+        } catch (err) {
+          if (!current()) return;
+          ctx.showToast(err.message || 'Could not save comment.', true);
+          button.disabled = false;
+        } finally { busy = false; flushRefresh(); }
+      };
+    }
+    list.querySelectorAll('[data-comment-delete]').forEach(button => {
+      button.onclick = () => {
+        const id = button.dataset.commentDelete;
+        ctx.showModal(`<h3 class="modal-title">Delete comment?</h3><div class="row-between"><button type="button" id="comment-delete-cancel" class="btn btn-outline">Cancel</button><button type="button" id="comment-delete-confirm" class="btn btn-danger">Delete</button></div>`);
+        document.getElementById('comment-delete-cancel').onclick = ctx.closeModal;
+        document.getElementById('comment-delete-confirm').onclick = async event => {
+          event.currentTarget.disabled = true;
+          busy = true;
+          try {
+            await store.deleteActivityComment(id);
+            ctx.closeModal();
+            if (!current()) return;
+            rows = rows.filter(row => row.id !== id);
+            renderRows();
+          } catch (err) {
+            if (!current()) return;
+            ctx.showToast(err.message || 'Could not delete comment.', true);
+            const confirm = document.getElementById('comment-delete-confirm');
+            if (confirm) confirm.disabled = false;
+          } finally { busy = false; flushRefresh(); }
+        };
+      };
+    });
+    list.querySelectorAll('[data-comment-report]').forEach(button => {
+      button.onclick = () => {
+        const row = rows.find(item => item.id === button.dataset.commentReport);
+        openModerationModal(ctx, { targetType: 'comment', targetId: row.id, targetLabel: 'comment',
+          authorId: row.author_id, authorName: row.display_name,
+          onDone: () => { rows = []; oldest = null; refreshComments(); },
+        });
+      };
+    });
+  }
+
+  function mergeLatest(incoming) {
+    if (!incoming.length) { rows = []; return; }
+    const first = incoming[0];
+    const earlierRows = rows.filter(row => row.created_at < first.created_at || (row.created_at === first.created_at && row.id < first.id));
+    const byId = new Map([...earlierRows, ...incoming].map(row => [row.id, row]));
+    rows = sortComments([...byId.values()]);
+  }
+
+  function flushRefresh() {
+    if (queuedRefresh && !busy && !editing) { queuedRefresh = false; refreshComments(); }
+  }
+
+  async function refreshComments() {
+    if (!visibleNow()) return;
+    if (busy || editing || list.querySelector('details[open]') || document.getElementById('modal-backdrop')) { queuedRefresh = true; return; }
+    if (refreshing) { queuedRefresh = true; return; }
+    refreshing = true;
+    const stick = initialLoaded && atLatest() && document.activeElement !== composer;
+    const oldLast = rows.at(-1)?.id;
+    try {
+      let page = await store.listActivityComments(activityId, { limit: PAGE_SIZE });
+      let incoming = page;
+      const previousFirst = rows[0];
+      // Re-read the displayed window so edits/deletes in loaded older comments are reflected too.
+      let remainingPages = Math.ceil(rows.length / PAGE_SIZE) + 1;
+      while (previousFirst && page.length === PAGE_SIZE && remainingPages-- > 0 &&
+        (page[0].created_at > previousFirst.created_at ||
+          (page[0].created_at === previousFirst.created_at && page[0].id > previousFirst.id))) {
+        page = await store.listActivityComments(activityId, {
+          before: { created_at: page[0].created_at, id: page[0].id }, limit: PAGE_SIZE,
+        });
+        if (!current()) return;
+        incoming = [...page, ...incoming];
+      }
+      if (!current()) return;
+      if (page.length < PAGE_SIZE) { rows = sortComments([...new Map(incoming.map(row => [row.id, row])).values()]); hasEarlier = false; }
+      else mergeLatest(incoming);
+      if (!oldest) { oldest = rows[0] ? { created_at: rows[0].created_at, id: rows[0].id } : null; hasEarlier = incoming.length === PAGE_SIZE; }
+      earlier.classList.toggle('hidden', !hasEarlier);
+      errorBox.classList.add('hidden');
+      list.setAttribute('aria-busy', 'false');
+      renderRows({ stick, preserveAnchor: initialLoaded });
+      if (initialLoaded && oldLast && oldLast !== rows.at(-1)?.id && !stick) latestButton.classList.remove('hidden');
+      initialLoaded = true;
+      await markRead();
+    } catch (err) {
+      if (!current()) return;
+      list.setAttribute('aria-busy', 'false');
+      if (!initialLoaded) list.innerHTML = '';
+      container.querySelector('#comments-load-message').textContent = err.message || 'Could not load comments.';
+      errorBox.classList.remove('hidden');
+    } finally { refreshing = false; }
+  }
+
+  earlier.onclick = async () => {
+    if (busy || refreshing || !oldest) return;
+    earlier.disabled = true;
+    try {
+      const incoming = await store.listActivityComments(activityId, { before: oldest, limit: PAGE_SIZE });
+      if (!current()) return;
+      rows = sortComments([...new Map([...incoming, ...rows].map(row => [row.id, row])).values()]);
+      if (incoming.length) oldest = { created_at: incoming[0].created_at, id: incoming[0].id };
+      hasEarlier = incoming.length === PAGE_SIZE;
+      renderRows();
+      earlier.classList.toggle('hidden', !hasEarlier);
+    } catch (err) { if (current()) ctx.showToast(err.message || 'Could not load earlier comments.', true); }
+    finally { if (current()) earlier.disabled = false; }
+  };
+  composer.oninput = () => {
+    draft = { body: composer.value, clientId: uuid() };
+    drafts.set(draftKey, draft);
+    container.querySelector('#comment-send-error').classList.add('hidden');
+  };
+  container.querySelector('#comment-form').onsubmit = async event => {
+    event.preventDefault();
+    if (busy || !composer.value.trim()) return;
+    busy = true;
+    send.disabled = true;
+    send.textContent = 'Sending…';
+    const outgoing = { ...draft, body: composer.value.trim() };
+    const error = container.querySelector('#comment-send-error');
+    error.classList.add('hidden');
+    try {
+      const added = await store.addActivityComment(activityId, outgoing.body, outgoing.clientId);
+      if (!current()) return;
+      if (composer.value.trim() === outgoing.body) {
+        composer.value = '';
+        draft = { body: '', clientId: uuid() };
+        drafts.delete(draftKey);
+      }
+      rows = sortComments([...new Map([...rows, added].map(row => [row.id, row])).values()]);
+      initialLoaded = true;
+      renderRows({ stick: true });
+      await markRead();
+    } catch (err) {
+      if (!current()) return;
+      error.textContent = err.message || 'Could not send. Try again.';
+      error.classList.remove('hidden');
+    } finally {
+      busy = false;
+      if (current()) { send.disabled = false; send.textContent = 'Send'; }
+      flushRefresh();
+    }
+  };
+  latestButton.onclick = jumpToLatest;
+  container.querySelector('#comments-retry').onclick = refreshComments;
+  const onVisibility = () => { if (!document.hidden) { refreshComments(); refreshActivity().catch(() => {}); } };
+  const onScroll = () => { if (atLatest()) { latestButton.classList.add('hidden'); markRead(); } };
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  const poll = setInterval(() => {
+    if (visibleNow()) { refreshComments(); if (!container.querySelector('#comments-activity details[open]')) refreshActivity().catch(() => {}); }
+  }, 10000);
+  cleanup = () => {
+    clearInterval(poll);
+    unsubscribe();
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('scroll', onScroll);
+  };
+  try {
+    unsubscribe = store.subscribeActivityComments(activityId, event => {
+      if (!current()) return;
+      if (event?.eventType === 'DELETE' && event.old?.id && !busy && !editing) {
+        rows = rows.filter(row => row.id !== event.old.id);
+        renderRows();
+      }
+      refreshComments();
+    }) || (() => {});
+  } catch { /* Polling keeps comments current if realtime cannot connect. */ }
+  await Promise.all([refreshComments(), refreshActivity().catch(() => {})]);
+}

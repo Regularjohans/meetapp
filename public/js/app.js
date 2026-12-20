@@ -1,3 +1,6 @@
+import { renderComments, cleanupCommentsResources } from './ui/comments.js';
+import { createCommentNotifications } from './comment-notifications.js';
+import { initNativeNotifications, registerPushAfterJoin } from './notifications.js';
 import { store } from './store.js';
 import { renderExplore } from './ui/explore.js';
 import { renderPost } from './ui/post.js';
@@ -11,11 +14,18 @@ const viewEl = document.getElementById('app-view');
 const modeBadgeEl = document.getElementById('mode-badge');
 const modalRoot = document.getElementById('modal-root');
 const toastRoot = document.getElementById('toast-root');
-const activeTabDot = document.getElementById('active-tab-dot');
+const profileButton = document.getElementById('profile-button');
 const navButtons = Array.from(document.querySelectorAll('.nav-tab'));
 
 let currentTab = 'explore';
-let pendingAuthRedirectTab = null;
+let pendingAuthRedirect = null;
+try { pendingAuthRedirect = JSON.parse(sessionStorage.getItem('pending-route') || 'null'); } catch {}
+let currentParams = {};
+let booting = true;
+let bootTarget = null;
+const commentNotifications = createCommentNotifications({
+  navigate, showToast, currentActivity: () => currentTab === 'comments' ? currentParams.activityId : null,
+});
 
 const ROUTES = {
   explore: renderExplore,
@@ -23,10 +33,12 @@ const ROUTES = {
   active: renderActive,
   feed: renderFeed,
   me: renderMe,
+  comments: renderComments,
 };
 
-function showToast(message, isDanger = false) {
-  const toast = document.createElement('div');
+function showToast(message, isDanger = false, onClick = null) {
+  const toast = document.createElement(onClick ? 'button' : 'div');
+  if (onClick) { toast.type = 'button'; toast.onclick = () => { toast.remove(); onClick(); }; }
   toast.className = `toast ${isDanger ? 'toast-danger' : ''}`;
   toast.textContent = message;
   toastRoot.replaceChildren(toast);
@@ -53,27 +65,33 @@ function closeModal() {
   modalRoot.innerHTML = '';
 }
 
-async function updateActiveBadge() {
-  try {
-    const activities = await store.listActivities();
-    const hasPendingOrActive = activities.some(
-      (a) => a.my_participation && (a.status === 'active' || a.status === 'open')
-    );
-    activeTabDot.classList.toggle('hidden', !hasPendingOrActive);
-  } catch {
-    activeTabDot.classList.add('hidden');
-  }
+let navigationQueue = Promise.resolve();
+let navigationRequest = 0;
+function navigate(tab, params = {}) {
+  const request = ++navigationRequest;
+  if (currentTab === 'comments') cleanupCommentsResources();
+  if (currentTab === 'active') cleanupActiveResources();
+  navigationQueue = navigationQueue.catch(() => {}).then(() => {
+    if (request !== navigationRequest) return;
+    return renderRoute(tab, params);
+  });
+  return navigationQueue;
 }
 
-async function navigate(tab, params = {}) {
+async function renderRoute(tab, params = {}) {
   if (!ROUTES[tab]) tab = 'explore';
   if (currentTab === 'active' && tab !== 'active') {
     cleanupActiveResources();
   }
+  if (currentTab === 'comments') cleanupCommentsResources();
   currentTab = tab;
+  currentParams = params;
+  closeModal();
+  profileButton.classList.toggle('is-active', tab === 'me');
+  profileButton.setAttribute('aria-current', tab === 'me' ? 'page' : 'false');
 
   for (const btn of navButtons) {
-    const active = btn.getAttribute('data-tab') === (tab === 'feed' ? 'active' : tab);
+    const active = btn.getAttribute('data-tab') === (tab === 'post' ? 'explore' : tab === 'comments' ? (params.from || 'active') : tab);
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-current', active ? 'page' : 'false');
   }
@@ -81,10 +99,13 @@ async function navigate(tab, params = {}) {
   const ctx = {
     navigate,
     params,
-    requireAuth: (returnTab) => {
-      pendingAuthRedirectTab = returnTab || currentTab;
+    requireAuth: (returnTab, returnParams = currentParams) => {
+      pendingAuthRedirect = { tab: returnTab || currentTab, params: returnParams };
+      try { sessionStorage.setItem('pending-route', JSON.stringify(pendingAuthRedirect)); } catch {}
       navigate('me');
     },
+    onJoined: () => registerPushAfterJoin(store).catch(() => {}),
+    refreshNotifications: () => commentNotifications.refresh(),
     showToast,
     showModal,
     closeModal,
@@ -92,8 +113,10 @@ async function navigate(tab, params = {}) {
 
   try {
     await ROUTES[tab](viewEl, ctx);
-    window.scrollTo(0, 0);
-    await updateActiveBadge();
+    if (tab === 'comments' && params.focusComments) {
+      viewEl.querySelector('#comment-body')?.scrollIntoView({ block: 'end' });
+    } else window.scrollTo(0, 0);
+    commentNotifications.paint();
   } catch (err) {
     viewEl.innerHTML = `
       <div class="card-danger stack-sm">
@@ -159,6 +182,8 @@ async function bootstrap() {
   modeBadgeEl.classList.toggle('mode-demo', isDemo);
   modeBadgeEl.classList.toggle('mode-live', !isDemo);
 
+  profileButton.disabled = true;
+  profileButton.onclick = () => navigate('me');
   navButtons.forEach((btn) => {
     btn.disabled = true;
     btn.addEventListener('click', () => {
@@ -167,25 +192,37 @@ async function bootstrap() {
   });
 
   store.subscribe(() => {
-    updateActiveBadge();
+    commentNotifications.refresh();
   });
 
   store.onAuthChange((event, user) => {
     if (event === 'SIGNED_IN' && user) {
-      const target = pendingAuthRedirectTab || currentTab;
-      pendingAuthRedirectTab = null;
+      const target = pendingAuthRedirect || { tab: currentTab, params: currentParams };
+      pendingAuthRedirect = null;
+      try { sessionStorage.removeItem('pending-route'); } catch {}
+      commentNotifications.start().catch(() => {});
       showToast('Signed in! Welcome to Wanna Join?');
-      navigate(target);
+      if (booting) bootTarget = target;
+      else navigate(target.tab, target.params);
     } else if (event === 'SIGNED_OUT') {
-      navigate(currentTab);
+      commentNotifications.stop();
+      if (!booting) navigate(currentTab, currentParams);
     }
   });
 
   await store.init();
   navButtons.forEach(btn => { btn.disabled = false; });
+  profileButton.disabled = false;
   registerServiceWorker();
   initNativeShell();
-  await navigate('explore');
+  await initNativeNotifications({ store, onOpenActivity: activityId => {
+    const target = { tab: 'comments', params: { activityId, from: 'active', focusComments: true } };
+    if (booting) bootTarget = target;
+    else navigate(target.tab, target.params);
+  } }).catch(() => {});
+  booting = false;
+  await navigate(bootTarget?.tab || 'explore', bootTarget?.params || {});
+  await commentNotifications.start().catch(() => {});
 }
 
 bootstrap().catch(() => {

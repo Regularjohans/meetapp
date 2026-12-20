@@ -389,6 +389,131 @@ export class LiveStore {
     }
   }
 
+  async listActivityComments(activityId, { before, limit = 50 } = {}) {
+    if (!this.user) throw new Error('Sign in to read comments.');
+    const blocked = await this.#getBlockedUserIds();
+    let query = this.supabase.from('activity_comments')
+      .select('id,activity_id,author_id,body,created_at,updated_at,author:profiles!author_id(display_name)')
+      .eq('activity_id', activityId).order('created_at', { ascending: false }).order('id', { ascending: false })
+      .limit(Math.min(100, Math.max(1, Number(limit) || 50)));
+    if (blocked.size) query = query.not('author_id', 'in', `(${[...blocked].join(',')})`);
+    if (before) {
+      const time = String(before.created_at || '');
+      const id = String(before.id || '');
+      if (!/^\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?$/.test(time) || !/^[a-f\d-]{36}$/i.test(id)) throw new Error('Invalid comment cursor.');
+      query = query.or(`created_at.lt.${time},and(created_at.eq.${time},id.lt.${id})`);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data || []).filter(row => !blocked.has(row.author_id)).reverse()
+      .map(row => ({ ...row, display_name: row.author?.display_name || 'Participant' }));
+  }
+
+  async addActivityComment(activityId, body, clientId) {
+    if (!this.user) throw new Error('Sign in to comment.');
+    const text = String(body || '').trim();
+    if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
+    const payload = { activity_id: activityId, author_id: this.user.id, body: text };
+    if (clientId) payload.id = clientId;
+    const { data, error } = await this.supabase.from('activity_comments').insert(payload).select('*').single();
+    if (error?.code === '23505' && clientId) {
+      const retry = await this.supabase.from('activity_comments').select('*').eq('id', clientId)
+        .eq('author_id', this.user.id).eq('activity_id', activityId).single();
+      if (!retry.error && retry.data?.body === text) return retry.data;
+    }
+    if (error) throw error;
+    return data;
+  }
+
+  async updateActivityComment(commentId, body) {
+    if (!this.user) throw new Error('Sign in to edit your comment.');
+    const text = String(body || '').trim();
+    if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
+    const { data, error } = await this.supabase.from('activity_comments').update({ body: text })
+      .eq('id', commentId).eq('author_id', this.user.id).select('*').single();
+    if (error) throw error;
+    return data;
+  }
+
+  async deleteActivityComment(commentId) {
+    if (!this.user) throw new Error('Sign in to delete your comment.');
+    const { data, error } = await this.supabase.from('activity_comments').delete()
+      .eq('id', commentId).eq('author_id', this.user.id).select('id').single();
+    if (error) throw error;
+    return data;
+  }
+
+  async listNotifications() {
+    if (!this.user) return [];
+    const { data, error } = await this.supabase.from('activity_notifications')
+      .select('id,activity_id,comment_id,actor_id,created_at,read_at,actor:profiles!actor_id(display_name),activity:activities(title),comment:activity_comments(body)')
+      .eq('user_id', this.user.id).order('created_at', { ascending: false }).limit(100);
+    if (error) throw error;
+    const blocked = await this.#getBlockedUserIds();
+    return (data || []).filter(row => !blocked.has(row.actor_id)).map(row => ({ ...row,
+      actor_name: row.actor?.display_name || 'Participant', activity_title: row.activity?.title || 'Activity', body: row.comment?.body || '' }));
+  }
+
+  async markActivityCommentsRead(activityId, throughCreatedAt) {
+    if (!this.user || !throughCreatedAt) return;
+    const { error } = await this.supabase.rpc('mark_activity_comments_read', { p_activity_id: activityId, p_through_created_at: throughCreatedAt });
+    if (error) throw error;
+  }
+
+  async getActivityMuted(activityId) {
+    if (!this.user) return false;
+    const { data, error } = await this.supabase.from('activity_comment_preferences').select('muted')
+      .eq('activity_id', activityId).eq('user_id', this.user.id).maybeSingle();
+    if (error) throw error;
+    return Boolean(data?.muted);
+  }
+
+  async setActivityMuted(activityId, muted) {
+    if (!this.user) throw new Error('Sign in first.');
+    const { error } = await this.supabase.rpc('set_activity_comment_muted', { p_activity_id: activityId, p_muted: Boolean(muted) });
+    if (error) throw error;
+  }
+
+  #subscribeCommentChanges(table, filter, callback) {
+    if (!this.supabase || !this.user) return () => {};
+    const channel = this.supabase.channel(`${table}-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter }, () => callback())
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter }, () => callback())
+      // Postgres DELETE events cannot be filtered; refresh without exposing their payload.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => callback())
+      .subscribe(status => { if (status === 'SUBSCRIBED') callback(); });
+    // Refresh after transient WebSocket loss and on devices returning from sleep.
+    const timer = setInterval(() => { if (!globalThis.document?.hidden) callback(); }, 20000);
+    const onVisible = () => { if (!globalThis.document?.hidden) callback(); };
+    globalThis.document?.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      globalThis.document?.removeEventListener('visibilitychange', onVisible);
+      this.supabase.removeChannel(channel);
+    };
+  }
+
+  subscribeActivityComments(activityId, callback) {
+    return this.#subscribeCommentChanges('activity_comments', `activity_id=eq.${activityId}`, callback);
+  }
+
+  async registerPushDevice({ platform, token }) {
+    if (!this.user) throw new Error('Sign in to enable notifications.');
+    const { error } = await this.supabase.rpc('register_push_device', { p_platform: platform, p_token: token });
+    if (error) throw error;
+  }
+
+  async unregisterPushDevice({ platform, token }) {
+    if (!this.user) return;
+    const { error } = await this.supabase.rpc('unregister_push_device', { p_platform: platform, p_token: token });
+    if (error) throw error;
+  }
+
+  subscribeNotifications(callback) {
+    if (!this.user) return () => {};
+    return this.#subscribeCommentChanges('activity_notifications', `user_id=eq.${this.user.id}`, callback);
+  }
+
   async listPublicMoments() {
     const { data, error } = await this.supabase
       .from('public_moments')

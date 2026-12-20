@@ -101,6 +101,27 @@ class StoreFacade {
     return res;
   }
 
+  async listActivityComments(activityId, options) { return this.impl.listActivityComments(activityId, options); }
+  async addActivityComment(activityId, body, clientId) {
+    const result = await this.impl.addActivityComment(activityId, body, clientId); this.notify(); return result;
+  }
+  async updateActivityComment(commentId, body) {
+    const result = await this.impl.updateActivityComment(commentId, body); this.notify(); return result;
+  }
+  async deleteActivityComment(commentId) {
+    const result = await this.impl.deleteActivityComment(commentId); this.notify(); return result;
+  }
+  async listNotifications() { return this.impl.listNotifications(); }
+  async markActivityCommentsRead(activityId, throughCreatedAt) {
+    await this.impl.markActivityCommentsRead(activityId, throughCreatedAt); this.notify();
+  }
+  async getActivityMuted(activityId) { return this.impl.getActivityMuted(activityId); }
+  async setActivityMuted(activityId, muted) { return this.impl.setActivityMuted(activityId, muted); }
+  subscribeActivityComments(activityId, callback) { return this.impl.subscribeActivityComments(activityId, callback); }
+  async registerPushDevice(device) { return this.impl.registerPushDevice(device); }
+  async unregisterPushDevice(device) { return this.impl.unregisterPushDevice(device); }
+  subscribeNotifications(callback) { return this.impl.subscribeNotifications(callback); }
+
   async listPublicMoments() {
     return this.impl.listPublicMoments();
   }

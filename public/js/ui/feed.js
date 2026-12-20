@@ -9,38 +9,44 @@ export async function renderFeed(container, ctx) {
   ]);
 
   const pending = moments.filter((m) => !m.is_published);
-  const published = moments.filter((m) => m.is_published);
+  const published = moments.filter(m => m.is_published).sort((a, b) =>
+    (b.published_at || b.created_at || '').localeCompare(a.published_at || a.created_at || ''));
 
   container.innerHTML = `
-    <button type="button" id="stories-back" class="btn-link back-link">← Meetups</button>
     <div>
-      <h1 class="section-heading">Meetup stories</h1>
+      <h1 class="section-heading">Posts</h1>
       <p class="section-sub">
-        Stories from completed meetups, shared only after everyone in the story agrees. Your exact check-in location stays private.
+        Experiences from people who met through an activity.
       </p>
     </div>
+
+    <button type="button" id="share-experience" class="btn btn-outline">Share an experience</button>
 
     ${
       pending.length > 0
         ? `
-      <h2 class="sub-heading">Awaiting Mutual Consent</h2>
-      <div class="stack-md">
+      <details class="disclosure card" id="pending-posts">
+      <summary>Posts awaiting approval (${pending.length})</summary>
+      <p class="hint">A post stays private until everyone in it agrees.</p>
+      <div class="stack-md disclosure-body">
         ${pending.map((m) => renderPendingMoment(m, user?.id)).join('')}
-      </div>`
+      </div></details>`
         : ''
     }
 
-    <h2 class="sub-heading">Meetup Stories</h2>
-    <div class="stack-md">
+    <div class="stack-md" id="published-posts">
       ${
         published.length === 0
-          ? `<div class="card empty-state">No stories yet. Meet someone, complete your activity, and share a story together.</div>`
+          ? `<div class="card empty-state">No posts yet. Complete a meetup, then share your experience.</div>`
           : published.map((m) => renderPublishedMoment(m, user?.id)).join('')
       }
     </div>
   `;
 
-  container.querySelector('#stories-back').onclick = () => ctx.navigate('active');
+  container.querySelector('#share-experience').onclick = async () => {
+    await ctx.navigate('active');
+    document.getElementById('meetup-history')?.scrollIntoView({ block: 'start' });
+  };
 
   container.querySelectorAll('[data-approve-moment]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -103,7 +109,7 @@ function renderPendingMoment(m, userId) {
       <div class="row-wrap">
         ${
           !iApproved
-            ? `<button type="button" class="btn btn-primary btn-sm" data-approve-moment="${escapeHtml(m.id)}">Approve Story</button>`
+            ? `<button type="button" class="btn btn-primary btn-sm" data-approve-moment="${escapeHtml(m.id)}">Approve post</button>`
             : `<span class="hint" style="color:var(--accent-ink);">You consented. Waiting for your meetup partner.</span>`
         }
         ${
@@ -132,7 +138,7 @@ function renderPublishedMoment(m, currentUserId) {
 
 
       <div class="host-line">
-        <span>${names.length ? `Humans: <strong class="host-name">${escapeHtml(names.join(' & '))}</strong>` : 'Mutual-consent reflection'}</span>
+        <span>${names.length ? `With <strong class="host-name">${escapeHtml(names.join(' & '))}</strong>` : 'Mutual-consent reflection'}</span>
         <div class="row-wrap">
           ${
             !isOwner

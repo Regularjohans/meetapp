@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { isCurrentActivity, partitionMeetups } from '../public/js/activity-order.js';
+
+const now = new Date('2026-12-20T12:00:00');
+const activity = (id, date, start, status = 'open', participation = 'joined') => ({
+  id, activity_date: date, start_time: start, end_time: `${String(Number(start.slice(0,2)) + 1).padStart(2,'0')}:00:00`,
+  status, my_participation: participation ? { status: participation } : null,
+});
+
+test('meetups put the nearest upcoming first, independent of creation or join order', () => {
+  const rows = [activity('later','2026-12-22','18:00'), activity('tonight','2026-12-20','18:00'), activity('next','2026-12-20','13:00')];
+  assert.deepEqual(partitionMeetups(rows, now).upcoming.map(a=>a.id), ['next','tonight','later']);
+  assert.deepEqual(rows.map(a=>a.id), ['later','tonight','next']);
+});
+
+test('history includes completed, ended and expired plans, most recent date first', () => {
+  const rows = [activity('old','2026-12-01','18:00','completed'), activity('expired','2026-12-20','09:00'), activity('ended','2026-12-19','18:00','ended_early')];
+  const groups = partitionMeetups(rows, now);
+  assert.equal(groups.upcoming.length, 0);
+  assert.deepEqual(groups.history.map(a=>a.id), ['expired','ended','old']);
+});
+
+test('same-day history sorts by time and never promotes completed future-dated meetups', () => {
+  const rows = [activity('morning','2026-12-20','08:00','completed'), activity('recent','2026-12-20','10:00','completed'), activity('finished-early','2026-12-21','18:00','completed')];
+  assert.deepEqual(partitionMeetups(rows,now).history.map(a=>a.id), ['finished-early','recent','morning']);
+  assert.equal(partitionMeetups(rows,now).upcoming.length,0);
+});
+
+test('ongoing stays current until its end; expired listings are excluded from Activities', () => {
+  const ongoing = {...activity('ongoing','2026-12-20','11:30','active'), end_time:'12:30:00'};
+  assert.equal(isCurrentActivity(ongoing,now),true);
+  assert.equal(isCurrentActivity(ongoing,new Date('2026-12-20T12:30:00')),false);
+  assert.equal(isCurrentActivity({...ongoing,status:'completed'},now),false);
+  assert.equal(isCurrentActivity({...ongoing,status:'ended_early'},now),false);
+});
+
+test('left or ended participation is history; other people’s plans are not my meetups', () => {
+  const rows = [activity('left','2026-12-21','18:00','open','left'), activity('walked','2026-12-21','19:00','active','walked_away'), activity('public','2026-12-21','20:00','open',null)];
+  const groups=partitionMeetups(rows,now);
+  assert.equal(groups.upcoming.length,0);
+  assert.deepEqual(groups.history.map(a=>a.id),['walked','left']);
+});
+
+test('missing time defaults to end of the day; malformed dates are not current listings', () => {
+  assert.equal(isCurrentActivity({status:'open', activity_date:'2026-12-20'},now),true);
+  assert.equal(isCurrentActivity({status:'open', activity_date:'bad-date'},now),false);
+});

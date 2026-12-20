@@ -5,7 +5,7 @@ export async function renderPost(container, ctx) {
   const user = await store.getSessionUser();
   if (!store.isDemoMode() && !user) {
     container.innerHTML = `
-      <h1 class="section-heading">Post an activity</h1>
+      <h1 class="section-heading">Create activity</h1>
       <div class="card stack-md">
         <p class="compact-copy">Sign in with Google or Apple to make a plan.</p>
         <button type="button" class="btn btn-primary btn-full" id="post-auth-gate-btn">Sign in to continue</button>
@@ -20,6 +20,7 @@ export async function renderPost(container, ctx) {
   const selectedCategories = new Set();
 
   container.innerHTML = `
+    <button type="button" id="post-back" class="btn-link back-link">← Activities</button>
     <div>
       <h1 class="section-heading">What’s the plan?</h1>
       <p class="section-sub">Say what, where, and when. Someone can join.</p>
@@ -82,6 +83,8 @@ export async function renderPost(container, ctx) {
       <p id="post-summary" class="hint compact-copy">An in-person meetup for 2, including you.</p>
       <button id="post-submit-btn" type="submit" class="btn btn-primary btn-full">Post activity</button>
     </form>`;
+
+  container.querySelector('#post-back').onclick = () => ctx.navigate('explore');
 
   const form = container.querySelector('#post-activity-form');
   const phoneToggle = container.querySelector('#post-phone-toggle');
@@ -151,6 +154,7 @@ export async function renderPost(container, ctx) {
         start_time: fields.start_time.value, end_time: fields.end_time.value,
         max_people: maxPeople,
       });
+      ctx.onJoined?.();
       ctx.showToast('Posted! Your activity is ready for people to join.');
       ctx.navigate('active', { activityId: activity?.id });
     } catch (err) {

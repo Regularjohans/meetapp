@@ -50,6 +50,11 @@ jobs:
           echo "$APPLE_CERTIFICATE_BASE64" | base64 --decode > cert.p12
           echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 --decode > profile.mobileprovision
           UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< $(security cms -D -i profile.mobileprovision))
+          PUSH_ENV=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:aps-environment' /dev/stdin <<< $(security cms -D -i profile.mobileprovision))
+          if [ "$PUSH_ENV" != "production" ]; then
+            echo "The distribution profile must include production Push Notifications for app.wannajoin.mobile."
+            exit 1
+          fi
           cp profile.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/${UUID}.mobileprovision
 
           security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
