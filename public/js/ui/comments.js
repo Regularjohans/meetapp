@@ -57,6 +57,12 @@ export async function renderComments(container, ctx) {
   let unsubscribe = () => {};
   let lastActivityRead = '';
   let markingActivity = false;
+  let engagementThrough = '';
+  let lastEngagementRead = '';
+  let markingEngagement = false;
+  let discoveryThrough = '';
+  let lastDiscoveryRead = '';
+  let markingDiscovery = false;
   let firstCommentPrompted = false;
   const draftKey = `${user?.id || 'guest'}:${activityId}`;
   let draft = drafts.get(draftKey) || { body: '', clientId: uuid() };
@@ -118,6 +124,8 @@ export async function renderComments(container, ctx) {
     const editButton = container.querySelector('#comments-edit-activity');
     if (editButton) editButton.onclick = () => ctx.navigate('post', { activityId, from: returnTab });
     markUpdatesRead();
+    markEngagementRead();
+    markDiscoveryRead();
     const joinButton = container.querySelector('#comments-join');
     if (joinButton) joinButton.onclick = async () => {
       if (!user) return signIn();
@@ -190,13 +198,50 @@ export async function renderComments(container, ctx) {
     finally { markingActivity = false; }
   }
 
+  async function markEngagementRead() {
+    if (!current() || !user || document.hidden || markingEngagement || !engagementThrough ||
+      engagementThrough === lastEngagementRead) return;
+    const rect = container.querySelector('#comments-activity')?.getBoundingClientRect();
+    if (!rect || rect.bottom <= 0 || rect.top >= innerHeight) return;
+    markingEngagement = true;
+    const through = engagementThrough;
+    try {
+      await store.markActivityEngagementRead(activityId, through);
+      if (current()) lastEngagementRead = through;
+    } catch { /* Retry when these activity details are visible again. */ }
+    finally { markingEngagement = false; }
+  }
+
+  async function markDiscoveryRead() {
+    if (!current() || !user || document.hidden || markingDiscovery || !discoveryThrough || discoveryThrough === lastDiscoveryRead) return;
+    const rect = container.querySelector('#comments-activity')?.getBoundingClientRect();
+    if (!rect || rect.bottom <= 0 || rect.top >= innerHeight) return;
+    markingDiscovery = true;
+    const through = discoveryThrough;
+    try {
+      await store.markActivityDiscoveryRead(activityId, through);
+      if (current()) lastDiscoveryRead = through;
+    } catch { /* Retry once the activity details are visible again. */ }
+    finally { markingDiscovery = false; }
+  }
+
   async function refreshActivity() {
+    // Snapshot only notices already fetched, then load the details they describe.
+    // A newer like/join arriving during these requests must stay unread.
+    const notices = user ? await store.listNotifications().catch(() => []) : [];
+    if (!current()) return;
+    // listNotifications is newest-first; retain its exact timestamp precision.
+    const through = notices.find(note => note.activity_id === activityId && !note.read_at &&
+      ['activity_liked', 'activity_joined'].includes(note.kind))?.created_at || '';
+    const discoveredThrough = notices.find(note => note.activity_id === activityId && !note.read_at && note.kind === 'activity_created')?.created_at || '';
     const [latest, nextMuted] = await Promise.all([store.listActivities(), user ? store.getActivityMuted(activityId) : false]);
     if (!current()) return;
     const next = latest.find(a => a.id === activityId);
     if (!next) { ctx.navigate(returnTab); return; }
     activity = next;
     muted = nextMuted;
+    engagementThrough = through;
+    discoveryThrough = discoveredThrough;
     renderActivity();
   }
 
@@ -426,7 +471,7 @@ export async function renderComments(container, ctx) {
   latestButton.onclick = jumpToLatest;
   container.querySelector('#comments-retry').onclick = refreshComments;
   const onVisibility = () => { if (!document.hidden) { refreshComments(); refreshActivity().catch(() => {}); } };
-  const onScroll = () => { markUpdatesRead(); if (atLatest()) { latestButton.classList.add('hidden'); markRead(); } };
+  const onScroll = () => { markUpdatesRead(); markEngagementRead(); markDiscoveryRead(); if (atLatest()) { latestButton.classList.add('hidden'); markRead(); } };
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('scroll', onScroll, { passive: true });
   const poll = setInterval(() => {

@@ -452,7 +452,7 @@ export class LiveStore {
     // when one busy activity has accumulated hundreds of recent notifications.
     while (true) {
       let query = this.supabase.from('activity_notifications')
-        .select('id,activity_id,comment_id,actor_id,kind,change_fields,summary,event_id,created_at,read_at,actor:profiles!actor_id(display_name),activity:activities(title),comment:activity_comments(body)')
+        .select('id,activity_id,post_id,comment_id,actor_id,kind,change_fields,summary,event_id,created_at,read_at,actor:profiles!actor_id(display_name),activity:activities(title),comment:activity_comments(body)')
         .eq('user_id', this.user.id).is('read_at', null)
         .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
       if (before) query = query.or(`created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`);
@@ -465,7 +465,11 @@ export class LiveStore {
     const blocked = await this.#getBlockedUserIds();
     return (data || []).filter(row => !blocked.has(row.actor_id)).map(row => ({ ...row,
       actor_name: row.actor?.display_name || 'Participant', activity_title: row.activity?.title || 'Activity',
-      body: row.kind === 'activity_updated' ? row.summary || 'Activity details updated' : row.comment?.body || '' }));
+      body: row.kind === 'activity_updated' ? row.summary || 'Activity details updated'
+        : row.kind === 'activity_liked' ? row.summary || 'Liked your activity.'
+          : row.kind === 'activity_joined' ? row.summary || 'Joined your activity.'
+            : row.kind === 'activity_created' ? row.summary || 'Posted a new activity.'
+              : row.kind === 'post_published' ? row.summary || 'Shared a new post.' : row.comment?.body || '' }));
   }
 
   async markActivityCommentsRead(activityId, throughCreatedAt) {
@@ -478,6 +482,41 @@ export class LiveStore {
     if (!this.user || !throughUpdatedAt) return;
     const { error } = await this.supabase.rpc('mark_activity_updates_read', { p_activity_id: activityId, p_through_created_at: throughUpdatedAt });
     if (error) throw error;
+  }
+
+  async markActivityEngagementRead(activityId, throughCreatedAt) {
+    if (!this.user || !throughCreatedAt) return;
+    const { error } = await this.supabase.rpc('mark_activity_engagement_read', { p_activity_id: activityId, p_through_created_at: throughCreatedAt });
+    if (error) throw error;
+  }
+
+  async markActivityDiscoveryRead(activityId, throughCreatedAt) {
+    if (!this.user || !throughCreatedAt) return;
+    const { error } = await this.supabase.rpc('mark_activity_discovery_read', { p_activity_id: activityId, p_through_created_at: throughCreatedAt });
+    if (error) throw error;
+  }
+
+  async markPostNotificationsRead(postId, throughCreatedAt) {
+    if (!this.user || !throughCreatedAt) return;
+    const { error } = await this.supabase.rpc('mark_post_notifications_read', { p_post_id: postId, p_through_created_at: throughCreatedAt });
+    if (error) throw error;
+  }
+
+  async getNotificationPreferences() {
+    if (!this.user) throw new Error('Sign in to change notifications.');
+    const { data, error } = await this.supabase.rpc('get_notification_preferences');
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
+  }
+
+  async setNotificationPreferences(preferences) {
+    if (!this.user) throw new Error('Sign in to change notifications.');
+    const { data, error } = await this.supabase.rpc('set_notification_preferences', {
+      p_enabled: preferences.enabled, p_new_activities: preferences.new_activities,
+      p_new_posts: preferences.new_posts, p_activity_categories: preferences.activity_categories,
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
   }
 
   async getActivityMuted(activityId) {

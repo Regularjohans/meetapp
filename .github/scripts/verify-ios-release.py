@@ -27,7 +27,9 @@ with zipfile.ZipFile(ipas[0]) as archive:
         'public/js/app.js', 'public/js/constants.js', 'public/js/categories.js',
         'public/js/activity-data.js', 'public/js/live-store.js', 'public/js/demo-store.js',
         'public/js/ui/category-picker.js', 'public/js/ui/post.js', 'public/js/ui/explore.js',
-        'public/js/ui/me.js', 'public/styles.css', 'public/sw.js', 'public/legal/privacy.html',
+        'public/js/ui/me.js', 'public/js/ui/comments.js', 'public/js/ui/feed.js',
+        'public/js/notifications.js', 'public/js/comment-notifications.js', 'public/js/store.js',
+        'public/styles.css', 'public/sw.js', 'public/legal/privacy.html',
     ]:
         assert archive.read('Payload/App.app/' + relative) == (repo / relative).read_bytes(), f'Bundled release code differs: {relative}'
-print('Verified exported IPA: app privacy manifest includes linked, nontracking Device ID for app functionality; release version, categories, account deletion, service worker and privacy policy match source.')
+print('Verified exported IPA: app privacy manifest includes linked, nontracking Device ID for app functionality; release version, categories, notification settings and deep links, account deletion, service worker and privacy policy match source.')

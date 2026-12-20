@@ -7,6 +7,8 @@ let registrationTask = null;
 let refreshTask = null;
 let registrationGeneration = 0;
 let suspended = false;
+const NOTIFICATION_KINDS = new Set(['comment', 'activity_updated', 'activity_liked', 'activity_joined', 'activity_created', 'post_published']);
+const notificationId = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null;
 
 const plugin = () => globalThis.window?.Capacitor?.isNativePlatform?.()
   ? window.Capacitor.Plugins?.PushNotifications : null;
@@ -14,6 +16,19 @@ const platform = () => window.Capacitor.getPlatform();
 function savedToken() { try { return JSON.parse(localStorage.getItem(TOKEN_KEY) || 'null'); } catch { return null; } }
 function rememberToken(value) { try { localStorage.setItem(TOKEN_KEY, JSON.stringify(value)); } catch { /* Registration still works for this session. */ } }
 let currentToken = null;
+
+// Profile can show permission status without prompting or changing device registration.
+export async function getNativeNotificationStatus(store = configuredStore) {
+  const push = plugin();
+  if (!push || !store || store.isDemoMode?.()) return { status: 'unavailable' };
+  if (!(await store.getSessionUser())) return { status: 'signed-out' };
+  try {
+    const { receive } = await push.checkPermissions();
+    return { status: ['granted', 'prompt', 'prompt-with-rationale', 'denied'].includes(receive) ? receive : 'unavailable' };
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
 
 function bindToken(token) {
   if (suspended || !configuredStore) return Promise.resolve();
@@ -68,9 +83,12 @@ export async function initNativeNotifications({ store, onOpenActivity }) {
     push.addListener('pushNotificationReceived', () => { configuredStore?.notify?.(); }),
     push.addListener('pushNotificationActionPerformed', event => {
       const data = event?.notification?.data || {};
-      if (typeof data.activity_id === 'string' && /^[0-9a-f-]{36}$/i.test(data.activity_id)) {
-        openActivity(data.activity_id, { kind: data.notification_kind === 'activity_updated' ? 'activity_updated' : 'comment' });
-      }
+      const kind = NOTIFICATION_KINDS.has(data.notification_kind) ? data.notification_kind : 'comment';
+      const activityId = notificationId(data.activity_id);
+      const postId = notificationId(data.post_id);
+      if (kind === 'post_published') {
+        if (postId) openActivity(activityId, { kind, postId });
+      } else if (activityId) openActivity(activityId, { kind });
     }),
   ]);
   const app = window.Capacitor.Plugins?.App;
@@ -89,6 +107,15 @@ export async function registerPushAfterJoin(store = configuredStore) {
   const push = plugin();
   if (!push || !store || store.isDemoMode?.()) return { status: 'unavailable' };
   if (!(await store.getSessionUser())) return { status: 'signed-out' };
+  if (typeof store.getNotificationPreferences === 'function') {
+    try {
+      const preferences = await store.getNotificationPreferences();
+      if (typeof preferences?.enabled !== 'boolean') return { status: 'unavailable' };
+      if (!preferences.enabled) return { status: 'disabled' };
+    } catch {
+      return { status: 'unavailable' };
+    }
+  }
   if (!initialized) await initNativeNotifications({ store, onOpenActivity: openActivity });
   let permission = await push.checkPermissions();
   if (permission.receive === 'prompt' || permission.receive === 'prompt-with-rationale') {

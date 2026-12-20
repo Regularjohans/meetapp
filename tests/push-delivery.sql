@@ -1,4 +1,5 @@
 begin;
+alter table public.activity_notifications disable trigger dispatch_activity_push;
 -- Entire fixture rolls back. Fake device tokens never reach a provider.
 insert into auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data)
 select ('98762000-0000-4000-8000-00000000000'||n)::uuid,'authenticated','authenticated','push-check-'||n||'@example.invalid','{"provider":"google","providers":["google"]}'::jsonb,'{}'::jsonb from generate_series(1,8)n;
@@ -21,7 +22,7 @@ select set_config('request.jwt.claims','{"sub":"98762000-0000-4000-8000-00000000
 insert into public.activity_comments(id,activity_id,author_id,body) values('98762000-0000-4000-8000-000000000011','98762000-0000-4000-8000-000000000010','98762000-0000-4000-8000-000000000002','Meet by the entrance.');
 reset role;
 do $$begin
- if (select count(*) from private.activity_push_outbox q join public.activity_notifications n on n.id=q.notification_id where n.activity_id='98762000-0000-4000-8000-000000000010')<>6 then raise exception 'Device fanout mismatch';end if;
+ if (select count(*) from private.activity_push_outbox q join public.activity_notifications n on n.id=q.notification_id where n.activity_id='98762000-0000-4000-8000-000000000010' and n.kind='comment')<>6 then raise exception 'Device fanout mismatch';end if;
 end $$;
 -- A phone changes accounts while the old user's notification is pending.
 set local role authenticated;
@@ -40,12 +41,13 @@ create temp table push_test_claim(data jsonb);
 grant all on push_test_claim to service_role;
 set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
-insert into push_test_claim select public.claim_activity_push(array['android'],50);
+insert into push_test_claim select coalesce(jsonb_agg(x),'[]'::jsonb) from jsonb_array_elements(public.claim_activity_push(array['android'],50))x
+where x->>'activity_id'='98762000-0000-4000-8000-000000000010' and x->>'kind'='comment';
 do $$declare claim jsonb;begin
  select data into claim from push_test_claim;
  if jsonb_array_length(claim)<>1 then raise exception 'Claim failed read/mute/block/leave filtering';end if;
  if claim->0->>'token'<>repeat('8',64) then raise exception 'Claim returned wrong recipient';end if;
- if jsonb_array_length(public.claim_activity_push(array['android'],50))<>0 then raise exception 'Same delivery claimed twice';end if;
+ if exists(select 1 from jsonb_array_elements(public.claim_activity_push(array['android'],50))x where x->>'activity_id'='98762000-0000-4000-8000-000000000010' and x->>'kind'='comment') then raise exception 'Same delivery claimed twice';end if;
  perform public.finish_activity_push((claim->0->>'delivery_id')::uuid,gen_random_uuid(),'sent');
 end $$;
 reset role;
@@ -61,7 +63,8 @@ reset role;
 update private.activity_push_outbox set available_at=now() where recipient_id='98762000-0000-4000-8000-000000000008';
 truncate push_test_claim;
 set local role service_role;
-insert into push_test_claim select public.claim_activity_push(array['android'],50);
+insert into push_test_claim select coalesce(jsonb_agg(x),'[]'::jsonb) from jsonb_array_elements(public.claim_activity_push(array['android'],50))x
+where x->>'activity_id'='98762000-0000-4000-8000-000000000010' and x->>'kind'='comment';
 do $$declare claim jsonb;begin
  select data into claim from push_test_claim;
  if jsonb_array_length(claim)<>1 then raise exception 'Retry was not available';end if;

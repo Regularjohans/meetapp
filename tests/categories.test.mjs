@@ -83,13 +83,14 @@ test('editing preserves expanded tags and same-primary legacy edits; reorder sav
   store.state.activity_likes = [{ activity_id: created.id, user_id: 'interested' }];
   const unchanged = await store.updateActivity(created.id, { categories: ['One on one', 'Beginner', 'Free', 'Tennis'] }, created.updated_at);
   assert.equal(unchanged.changed, false); assert.equal(unchanged.updated_at, created.updated_at);
-  assert.equal(store.state.activity_notifications.length, 0);
+  assert.equal(store.state.activity_notifications.filter(note => note.kind === 'activity_updated').length, 0);
   const samePrimary = await store.updateActivity(created.id, { category: created.category }, created.updated_at);
   assert.equal(samePrimary.changed, false); assert.deepEqual(samePrimary.categories, created.categories);
   const edited = await store.updateActivity(created.id, { description: 'Bring two rackets' }, created.updated_at);
   assert.deepEqual(edited.categories, created.categories); assert.equal(edited.is_phone_call, false);
-  assert.equal(store.state.activity_notifications.length, 1);
-  assert.deepEqual(store.state.activity_notifications[0].change_fields, ['description']);
+  const updates = store.state.activity_notifications.filter(note => note.kind === 'activity_updated');
+  assert.equal(updates.length, 1);
+  assert.deepEqual(updates[0].change_fields, ['description']);
 });
 
 test('new tags cannot change checked-in meetup type through a pure Phone Call selection', async () => {

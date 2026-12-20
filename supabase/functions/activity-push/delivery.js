@@ -1,12 +1,25 @@
 const result = (outcome, error = null) => ({ outcome, error });
+const FALLBACK_BODIES = {
+  comment: 'New activity comment',
+  activity_updated: 'Activity details changed',
+  activity_liked: 'Someone liked your activity',
+  activity_joined: 'Someone joined your activity',
+  activity_created: 'New activity to join',
+  post_published: 'New post from an activity',
+};
+const textId = value => typeof value === 'string' && value.length > 0 ? value : null;
 
 export function createPushSender({ fcmProject, apnsTopic, apnsEnvironment = 'production', getFcmAccessToken, getApnsAccessToken, fetchImpl = fetch }) {
   return async row => {
     try {
       let response;
       const title = String(row.title || 'Wanna Join?').slice(0, 90);
-      const kind = row.kind === 'activity_updated' ? 'activity_updated' : 'comment';
-      const body = String(row.body || (kind === 'activity_updated' ? 'Activity details changed' : 'New activity comment')).slice(0, 200);
+      const kind = Object.hasOwn(FALLBACK_BODIES, row.kind) ? row.kind : 'comment';
+      const body = String(row.body || FALLBACK_BODIES[kind]).slice(0, 200);
+      const activityId = textId(row.activity_id), postId = textId(row.post_id);
+      if (kind === 'post_published' ? !postId : !activityId) return result('retry', 'INVALID_DESTINATION');
+      const payloadData = { notification_id: String(row.notification_id), notification_kind: kind,
+        ...(activityId ? { activity_id: activityId } : {}), ...(kind === 'post_published' ? { post_id: postId } : {}) };
       if (row.platform === 'android') {
         const token = await getFcmAccessToken();
         response = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(fcmProject)}/messages:send`, {
@@ -15,7 +28,7 @@ export function createPushSender({ fcmProject, apnsTopic, apnsEnvironment = 'pro
           body: JSON.stringify({ message: {
             token: row.token,
             notification: { title, body },
-            data: { activity_id: row.activity_id, notification_id: row.notification_id, notification_kind: kind },
+            data: payloadData,
             android: { priority: 'high', ttl: '86400s', notification: { channel_id: 'activity-comments', tag: row.notification_id, icon: 'ic_notification' } },
           } }),
         });
@@ -33,7 +46,7 @@ export function createPushSender({ fcmProject, apnsTopic, apnsEnvironment = 'pro
             'apns-id': row.notification_id, 'apns-collapse-id': row.notification_id,
             'apns-expiration': String(Math.floor(Date.now() / 1000) + 86400),
           }, signal: AbortSignal.timeout(8000),
-          body: JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': row.activity_id }, activity_id: row.activity_id, notification_id: row.notification_id, notification_kind: kind }),
+          body: JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': kind === 'post_published' ? postId : activityId }, ...payloadData }),
         });
         if (response.ok) return result('sent');
         const data = await response.json().catch(() => ({}));

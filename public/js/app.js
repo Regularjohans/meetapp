@@ -118,6 +118,10 @@ async function renderRoute(tab, params = {}) {
     await ROUTES[tab](viewEl, ctx);
     if (tab === 'comments' && params.focusComments) {
       viewEl.querySelector('#comment-body')?.scrollIntoView({ block: 'end' });
+    } else if (tab === 'feed' && params.postId) {
+      const post = [...viewEl.querySelectorAll('[data-post-id]')].find(el => el.dataset.postId === params.postId);
+      if (post) post.scrollIntoView({ block: 'start' });
+      else window.scrollTo(0, 0);
     } else window.scrollTo(0, 0);
     commentNotifications.paint();
   } catch (err) {
@@ -219,8 +223,10 @@ async function bootstrap() {
   profileButton.disabled = false;
   registerServiceWorker();
   initNativeShell();
-  await initNativeNotifications({ store, onOpenActivity: (activityId, { kind } = {}) => {
-    const target = { tab: 'comments', params: { activityId, from: 'active', focusComments: kind !== 'activity_updated' } };
+  await initNativeNotifications({ store, onOpenActivity: (activityId, { kind, postId } = {}) => {
+    const target = kind === 'post_published'
+      ? { tab: 'feed', params: { postId } }
+      : { tab: 'comments', params: { activityId, from: kind === 'activity_created' ? 'explore' : 'active', focusComments: !kind || kind === 'comment' } };
     if (booting) bootTarget = target;
     else navigate(target.tab, target.params);
   } }).catch(() => {});

@@ -1,5 +1,6 @@
 -- Integration checks against the real schema, with every fixture rolled back.
 begin;
+alter table public.activity_notifications disable trigger dispatch_activity_push;
 select set_config('test.host',gen_random_uuid()::text,true);
 select set_config('test.guest',gen_random_uuid()::text,true);
 select set_config('test.outsider',gen_random_uuid()::text,true);

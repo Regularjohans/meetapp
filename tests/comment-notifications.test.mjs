@@ -38,6 +38,36 @@ test('activity update notices show the changed details and open the activity wit
  f.controller.destroy();
 });
 
+test('host like and join notices name the action and open activity details without scrolling to comments',async()=>{
+ for(const [kind,verb] of [['activity_liked','liked'],['activity_joined','joined']]) {
+  const f=fixture();await f.controller.start();
+  f.store.listNotifications=async()=>[{...note(kind),kind,summary:`${verb} your activity.`}];
+  await f.controller.refresh();
+  assert.equal(f.badge.textContent,'1');
+  assert.ok(f.list.innerHTML.includes(`Julie ${verb} your activity.`));
+  assert.equal(f.toasts[0][0],`Julie ${verb} River walk`);
+  assert.ok(!f.toasts[0][0].includes('commented'));
+  f.toasts[0][2]();f.list.buttons[0].onclick();
+  assert.ok(f.navigations.every(([,params])=>params.activityId==='activity-a' && params.focusComments===false));
+  await f.controller.refresh();assert.equal(f.toasts.length,1);
+  f.controller.destroy();
+ }
+});
+
+test('new activity and post notices keep distinct destinations even when they share an activity',async()=>{
+ const f=fixture();await f.controller.start();
+ const activity={...note('created'),kind:'activity_created'};
+ const post={...note('published'),kind:'post_published',post_id:'post-a'};
+ f.store.listNotifications=async()=>[post,activity];
+ await f.controller.refresh();
+ assert.equal(f.badge.textContent,'2');assert.equal(f.list.buttons.length,2);
+ assert.match(f.list.innerHTML,/shared a new post/);assert.match(f.list.innerHTML,/posted a new activity/);
+ f.list.buttons[0].onclick();assert.deepEqual(f.navigations[0][0],'feed');assert.equal(f.navigations[0][1].postId,'post-a');
+ f.list.buttons[1].onclick();assert.equal(f.navigations[1][0],'comments');assert.equal(f.navigations[1][1].focusComments,false);
+ assert.equal(f.toasts[0][0],'Julie shared a new post');f.toasts[0][2]();assert.equal(f.navigations[2][0],'feed');
+ f.controller.destroy();
+});
+
 test('startup groups unread counts, escapes content, and opens the correct activity without replaying old toasts',async()=>{
  const f=fixture();f.store.listNotifications=async()=>[{...note('2'),body:'<img src=x onerror=alert(1)>'},note('1'),note('0','activity-b','read')];
  await f.controller.start();

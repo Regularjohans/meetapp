@@ -1,18 +1,18 @@
-name: Prepare Wanna Join App Store Draft Build 11
+name: Prepare Wanna Join App Store Draft Build 12
 
 on:
   workflow_dispatch:
   push:
     branches: [codex/launch-readiness]
     paths:
-      - .github/workflows/prepare-appstore-build11.yml
-      - .github/scripts/prepare-appstore-build11.mjs
+      - .github/workflows/prepare-appstore-build12.yml
+      - .github/scripts/prepare-appstore-build12.mjs
 
 permissions:
   contents: read
 
 concurrency:
-  group: wannajoin-store-draft11
+  group: wannajoin-store-draft12
   cancel-in-progress: false
 
 jobs:
@@ -28,16 +28,16 @@ jobs:
           node-version: '22'
       - name: Install Apple token signing library
         run: npm install --no-save --package-lock=false jose@6.3.1
-      - name: Exclude only China mainland and select valid build 11 for existing manual-release draft
+      - name: Exclude only China mainland and select valid build 12 for existing manual-release draft
         env:
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-        run: node .github/scripts/prepare-appstore-build11.mjs
+        run: node .github/scripts/prepare-appstore-build12.mjs
       - name: Save verified draft changes
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wannajoin-appstore-draft11
+          name: wannajoin-appstore-draft12
           retention-days: 7
-          path: work/appstore-draft11/*.json
+          path: work/appstore-draft12/*.json

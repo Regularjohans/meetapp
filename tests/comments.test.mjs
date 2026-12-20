@@ -72,6 +72,15 @@ test('live read cutoff and push registration call scoped RPCs',async()=>{
  ]);
 });
 
+test('host engagement read acknowledgements keep their exact fetched cutoff and separate RPC',async()=>{
+ const s=new LiveStore();s.user={id:'host'};const calls=[];
+ s.supabase={rpc:async(name,args)=>{calls.push({name,args});return {error:null};}};
+ await s.markActivityEngagementRead('activity','2026-12-20T12:00:00.123456+00:00');
+ assert.deepEqual(calls,[{name:'mark_activity_engagement_read',args:{p_activity_id:'activity',p_through_created_at:'2026-12-20T12:00:00.123456+00:00'}}]);
+ s.user=null;await s.markActivityEngagementRead('activity','2026-12-20T12:01:00Z');
+ assert.equal(calls.length,1);
+});
+
 test('read notifications never hide older unread comments from another activity',async()=>{
  const s=await fixture();const uid=s.state.profile.id;
  s.state.activity_notifications=Array.from({length:120},(_,i)=>({id:`read-${i}`,user_id:uid,activity_id:activity,created_at:'2026-12-20T12:00:00Z',read_at:'2026-12-20T12:01:00Z'}));

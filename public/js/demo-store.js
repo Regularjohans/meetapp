@@ -1,4 +1,4 @@
-import { localDateISO, uuid } from './constants.js';
+import { CATEGORIES, localDateISO, uuid } from './constants.js';
 import { activityChanges, normalizeActivity, normalizeNewActivity, changedActivityFields, activityChangeSummary } from './activity-data.js';
 
 const STORAGE_KEY = 'wannajoin_demo_state_v2';
@@ -412,6 +412,7 @@ export class DemoStore {
       checked_in_at: null,
       vault_receipt: null,
     });
+    this.#notifyDiscovery('activity_created', activity);
     this.save();
     return activity;
   }
@@ -446,7 +447,7 @@ export class DemoStore {
     ]);
     const eventId = uuid(), summary = activityChangeSummary(fields);
     for (const recipient of interested) {
-      if (recipient === uid || this.state.activity_comment_preferences.some(p => p.activity_id === activityId && p.user_id === recipient && p.muted)) continue;
+      if (recipient === uid || !this.#notificationPreferences(recipient).enabled || this.state.activity_comment_preferences.some(p => p.activity_id === activityId && p.user_id === recipient && p.muted)) continue;
       if (this.state.blocked_users.some(b => ((b.blocker_id || uid) === recipient && b.blocked_id === uid) || ((b.blocker_id || uid) === uid && b.blocked_id === recipient))) continue;
       this.state.activity_notifications.push({ id: uuid(), user_id: recipient, activity_id: activityId, comment_id: null, actor_id: uid,
         actor_name: this.state.profile.display_name, activity_title: activity.title, kind: 'activity_updated', change_fields: fields,
@@ -462,14 +463,20 @@ export class DemoStore {
     if (!uid) throw new Error('Sign in to like an activity.');
     if (!this.state.activities.some(activity => activity.id === activityId)) throw new Error('Activity not found.');
     const existing = this.state.activity_likes.some(like => like.activity_id === activityId && like.user_id === uid);
-    if (liked && !existing) this.state.activity_likes.push({ activity_id: activityId, user_id: uid, created_at: new Date().toISOString() });
-    else if (!liked && existing) this.state.activity_likes = this.state.activity_likes.filter(like => like.activity_id !== activityId || like.user_id !== uid);
+    if (liked && !existing) {
+      this.state.activity_likes.push({ activity_id: activityId, user_id: uid, created_at: new Date().toISOString() });
+      this.#notifyHost(activityId, 'activity_liked');
+    } else if (!liked && existing) {
+      this.state.activity_likes = this.state.activity_likes.filter(like => like.activity_id !== activityId || like.user_id !== uid);
+      this.#retireEngagement(activityId, uid, 'activity_liked');
+    }
     this.#pruneNotifications(activityId, uid);
     this.save(); this.#commentNotify(activityId);
     return { liked_by_me: Boolean(liked), like_count: this.state.activity_likes.filter(like => like.activity_id === activityId).length };
   }
 
   async joinActivity(activityId) {
+    this.#commentData();
     const uid = this.state.profile.id;
     const act = this.state.activities.find((a) => a.id === activityId);
     if (!act) throw new Error('Activity not found');
@@ -505,7 +512,8 @@ export class DemoStore {
         vault_receipt: null,
       });
     }
-    this.save();
+    this.#notifyHost(activityId, 'activity_joined');
+    this.save(); this.#commentNotify(activityId);
     return true;
   }
 
@@ -516,6 +524,7 @@ export class DemoStore {
     );
     if (row) {
       row.status = 'left';
+      this.#retireEngagement(activityId, uid, 'activity_joined');
       this.#pruneNotifications(activityId, uid);
       this.save();
     }
@@ -619,10 +628,13 @@ export class DemoStore {
     this.state.activity_comments ||= [];
     this.state.activity_notifications ||= [];
     this.state.activity_comment_preferences ||= [];
+    this.state.notification_preferences ||= [];
     this.commentListeners ||= new Set();
   }
 
   #hasActivityInterest(activityId, userId, kind) {
+    if (['activity_liked', 'activity_joined'].includes(kind)) return this.state.activities.some(activity => activity.id === activityId && activity.creator_id === userId);
+    if (['activity_created', 'post_published'].includes(kind)) return true;
     return this.state.participants.some(p => p.activity_id === activityId && p.user_id === userId && ['joined', 'checked_in'].includes(p.status)) ||
       (kind === 'activity_updated' && (this.state.activity_likes.some(like => like.activity_id === activityId && like.user_id === userId) ||
         this.state.activity_comments.some(comment => comment.activity_id === activityId && comment.author_id === userId)));
@@ -638,6 +650,65 @@ export class DemoStore {
     for (const listener of this.commentListeners || []) {
       if (!listener.activityId || listener.activityId === activityId) listener.callback();
     }
+  }
+
+  #notificationPreferences(userId) {
+    this.#commentData();
+    const row = this.state.notification_preferences.find(item => item.user_id === userId);
+    return { enabled: true, new_activities: true, new_posts: true, activity_categories: [], ...row };
+  }
+
+  #allowsNotification(note) {
+    const prefs = this.#notificationPreferences(note.user_id);
+    if (!prefs.enabled || this.state.activity_comment_preferences.some(item => item.activity_id === note.activity_id && item.user_id === note.user_id && item.muted)) return false;
+    if (this.state.blocked_users.some(item => {
+      const blocker = item.blocker_id || this.state.profile.id;
+      return (blocker === note.user_id && item.blocked_id === note.actor_id) || (blocker === note.actor_id && item.blocked_id === note.user_id);
+    })) return false;
+    const activity = this.state.activities.find(item => item.id === note.activity_id);
+    if (!activity || activity.status === 'cancelled') return false;
+    if (note.kind === 'activity_created') return prefs.new_activities && ['open', 'active'].includes(activity.status) &&
+      (!prefs.activity_categories.length || prefs.activity_categories.some(category => (activity.categories || [activity.category]).includes(category)));
+    if (note.kind === 'post_published') return prefs.new_posts && this.state.public_moments.some(post => post.id === note.post_id && post.is_published);
+    if (note.kind === 'activity_liked') return activity.creator_id === note.user_id && ['open', 'active'].includes(activity.status) &&
+      this.state.activity_likes.some(like => like.activity_id === note.activity_id && like.user_id === note.actor_id);
+    if (note.kind === 'activity_joined') return activity.creator_id === note.user_id && ['open', 'active'].includes(activity.status) &&
+      this.state.participants.some(participant => participant.activity_id === note.activity_id && participant.user_id === note.actor_id && ['joined', 'checked_in'].includes(participant.status));
+    return this.#hasActivityInterest(note.activity_id, note.user_id, note.kind || 'comment');
+  }
+
+  #retireEngagement(activityId, actorId, kind) {
+    this.#commentData();
+    for (const note of this.state.activity_notifications) if (note.activity_id === activityId && note.actor_id === actorId && note.kind === kind && !note.read_at) note.read_at = new Date().toISOString();
+  }
+
+  #notifyHost(activityId, kind) {
+    const activity = this.state.activities.find(item => item.id === activityId);
+    const actor = this.state.profile;
+    if (!activity || !actor?.id || activity.creator_id === actor.id || this.state.activity_notifications.some(note => note.activity_id === activityId && note.actor_id === actor.id && note.kind === kind)) return;
+    const summary = kind === 'activity_liked' ? 'Liked your activity.' : 'Joined your activity.';
+    const note = { id: uuid(), user_id: activity.creator_id, activity_id: activityId, post_id: null, comment_id: null,
+      actor_id: actor.id, actor_name: actor.display_name, activity_title: activity.title, kind, summary, body: summary,
+      change_fields: [], event_id: uuid(), created_at: new Date().toISOString(), read_at: null };
+    if (this.#allowsNotification(note)) this.state.activity_notifications.push(note);
+  }
+
+  #notifyDiscovery(kind, activity, post = null) {
+    this.#commentData();
+    const actorId = post?.author_id || activity.creator_id;
+    const knownUsers = new Set([this.state.profile.id, ...this.state.activities.map(item => item.creator_id),
+      ...this.state.participants.map(item => item.user_id), ...this.state.notification_preferences.map(item => item.user_id)]);
+    const eventId = uuid(), created = new Date().toISOString();
+    for (const recipient of knownUsers) {
+      if (recipient === actorId || this.state.activity_notifications.some(note => note.user_id === recipient && note.kind === kind &&
+        (post ? note.post_id === post.id : note.activity_id === activity.id))) continue;
+      const summary = post ? 'Shared a new post.' : 'Posted a new activity.';
+      const note = { id: uuid(), user_id: recipient, activity_id: activity.id, post_id: post?.id || null, comment_id: null,
+        actor_id: actorId, actor_name: actorId === this.state.profile.id ? this.state.profile.display_name : post?.participant_names?.[0] || activity.host_name,
+        activity_title: activity.title, kind, summary, body: summary, change_fields: [], event_id: eventId, created_at: created, read_at: null };
+      if (this.#allowsNotification(note)) this.state.activity_notifications.push(note);
+    }
+    this.#commentNotify(activity.id);
   }
 
   async listActivityComments(activityId, { before, limit = 50 } = {}) {
@@ -666,7 +737,7 @@ export class DemoStore {
       body: text, created_at: created, updated_at: created };
     this.state.activity_comments.push(comment);
     for (const p of this.state.participants.filter(p => p.activity_id === activityId && ['joined','checked_in'].includes(p.status) && p.user_id !== uid)) {
-      if (this.state.activity_comment_preferences.some(pref => pref.activity_id === activityId && pref.user_id === p.user_id && pref.muted)) continue;
+      if (!this.#notificationPreferences(p.user_id).enabled || this.state.activity_comment_preferences.some(pref => pref.activity_id === activityId && pref.user_id === p.user_id && pref.muted)) continue;
       if (this.state.blocked_users.some(b => ((b.blocker_id || uid) === p.user_id && b.blocked_id === uid) || ((b.blocker_id || uid) === uid && b.blocked_id === p.user_id))) continue;
       this.state.activity_notifications.push({id:uuid(),user_id:p.user_id,activity_id:activityId,comment_id:clientId,actor_id:uid,kind:'comment',change_fields:[],summary:'',event_id:null,
         actor_name:comment.display_name,activity_title:act.title,body:text,created_at:created,read_at:null});
@@ -700,7 +771,7 @@ export class DemoStore {
     const uid = this.state.profile.id;
     const blocked = new Set(this.state.blocked_users.filter(b => !b.blocker_id || b.blocker_id === uid).map(b => b.blocked_id));
     return this.state.activity_notifications.filter(n=>n.user_id === uid && !n.read_at &&
-      !blocked.has(n.actor_id) && this.#hasActivityInterest(n.activity_id, uid, n.kind || 'comment'))
+      !blocked.has(n.actor_id) && this.#allowsNotification(n))
       .sort((a,b)=>b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)).map(n=>({...n}));
   }
 
@@ -725,6 +796,45 @@ export class DemoStore {
     return Boolean(this.state.activity_comment_preferences.find(p=>p.activity_id===activityId && p.user_id===this.state.profile.id)?.muted);
   }
 
+  async markActivityEngagementRead(activityId, throughCreatedAt) {
+    this.#markNotificationRead(note => note.activity_id === activityId && ['activity_liked', 'activity_joined'].includes(note.kind), throughCreatedAt);
+  }
+
+  async markActivityDiscoveryRead(activityId, throughCreatedAt) {
+    this.#markNotificationRead(note => note.activity_id === activityId && note.kind === 'activity_created', throughCreatedAt);
+  }
+
+  async markPostNotificationsRead(postId, throughCreatedAt) {
+    this.#markNotificationRead(note => note.post_id === postId && note.kind === 'post_published', throughCreatedAt);
+  }
+
+  #markNotificationRead(matches, throughCreatedAt) {
+    this.#commentData();
+    for (const note of this.state.activity_notifications) if (matches(note) && note.user_id === this.state.profile.id && !note.read_at && new Date(note.created_at) <= new Date(throughCreatedAt)) note.read_at = new Date().toISOString();
+    this.save();
+    for (const listener of this.commentListeners) if (!listener.activityId) listener.callback();
+  }
+
+  async getNotificationPreferences() {
+    const { user_id, ...preferences } = this.#notificationPreferences(this.state.profile.id);
+    return { ...preferences, activity_categories: [...preferences.activity_categories] };
+  }
+
+  async setNotificationPreferences(preferences) {
+    this.#commentData();
+    if (!this.state.profile?.id) throw new Error('Sign in to change notifications.');
+    if (['enabled', 'new_activities', 'new_posts'].some(key => typeof preferences[key] !== 'boolean') ||
+      !Array.isArray(preferences.activity_categories) || preferences.activity_categories.length > CATEGORIES.length ||
+      preferences.activity_categories.some(category => !CATEGORIES.includes(category))) throw new Error('Choose valid notification preferences.');
+    const saved = { user_id: this.state.profile.id, enabled: preferences.enabled, new_activities: preferences.new_activities,
+      new_posts: preferences.new_posts, activity_categories: CATEGORIES.filter(category => preferences.activity_categories.includes(category)) };
+    this.state.notification_preferences = this.state.notification_preferences.filter(item => item.user_id !== saved.user_id);
+    this.state.notification_preferences.push(saved);
+    for (const note of this.state.activity_notifications) if (note.user_id === saved.user_id && !note.read_at && !this.#allowsNotification(note)) note.read_at = new Date().toISOString();
+    this.save(); this.#commentNotify(null);
+    return this.getNotificationPreferences();
+  }
+
   async setActivityMuted(activityId, muted) {
     this.#commentData(); const uid=this.state.profile.id;
     if (!uid) throw new Error('Sign in to change notifications.');
@@ -732,6 +842,7 @@ export class DemoStore {
     const row=this.state.activity_comment_preferences.find(p=>p.activity_id===activityId && p.user_id===uid);
     if (row) row.muted=Boolean(muted);
     else this.state.activity_comment_preferences.push({activity_id:activityId,user_id:uid,muted:Boolean(muted)});
+    if (muted) for (const note of this.state.activity_notifications) if (note.activity_id === activityId && note.user_id === uid && !note.read_at) note.read_at = new Date().toISOString();
     this.save();
   }
 
@@ -769,10 +880,13 @@ export class DemoStore {
     if (!this.state.blocked_users.some((b) => b.blocked_id === blockedId)) {
       this.state.blocked_users.push({
         id: uuid(),
+        blocker_id: uid,
         blocked_id: blockedId,
         display_name: displayName,
         created_at: new Date().toISOString(),
       });
+      this.#commentData();
+      for (const note of this.state.activity_notifications) if (!note.read_at && ((note.user_id === uid && note.actor_id === blockedId) || (note.user_id === blockedId && note.actor_id === uid))) note.read_at = new Date().toISOString();
       this.save();
     }
     return true;
@@ -888,12 +1002,21 @@ export class DemoStore {
   }
 
   #syncMomentPublication(moment) {
+    const wasPublished = moment.is_published;
     const required = moment.participant_ids.length >= 2 ? moment.participant_ids : [];
     const allApproved =
       required.length >= 2 && required.every((pid) => moment.approved_by.includes(pid));
     moment.is_published = allApproved;
+    if (wasPublished && !allApproved) {
+      this.#commentData();
+      for (const note of this.state.activity_notifications) if (note.kind === 'post_published' && note.post_id === moment.id && !note.read_at) note.read_at = new Date().toISOString();
+    }
     if (allApproved) {
       moment.published_at = moment.published_at || new Date().toISOString();
+      if (!wasPublished) {
+        const activity = this.state.activities.find(item => item.id === moment.activity_id);
+        if (activity) this.#notifyDiscovery('post_published', activity, moment);
+      }
     }
   }
 }

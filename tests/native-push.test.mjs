@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initNativeNotifications, registerPushAfterJoin, unregisterNativeNotifications, cleanupNativeNotifications } from '../public/js/notifications.js';
+import { initNativeNotifications, getNativeNotificationStatus, registerPushAfterJoin, unregisterNativeNotifications, cleanupNativeNotifications } from '../public/js/notifications.js';
 
 test('native push prompts only following Join and removes device binding before unregistering', async()=>{
  const listeners={},calls=[],data=new Map();let permission='prompt';
  globalThis.localStorage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
  const push={addListener:async(name,fn)=>{listeners[name]=fn;return {remove:async()=>{}};},createChannel:async()=>{},checkPermissions:async()=>({receive:permission}),requestPermissions:async()=>{calls.push('prompt');permission='granted';return {receive:permission};},register:async()=>{calls.push('register');listeners.registration({value:'x'.repeat(60)});},unregister:async()=>{calls.push('unregister');},removeAllDeliveredNotifications:async()=>{}};
  globalThis.window={Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{PushNotifications:push}}};
- const store={getSessionUser:async()=>({id:'me'}),isDemoMode:()=>false,registerPushDevice:async d=>{assert.equal(d.platform,'android');calls.push('bind');},unregisterPushDevice:async()=>{calls.push('unbind');},notify:()=>{}};
+ const store={getSessionUser:async()=>({id:'me'}),isDemoMode:()=>false,getNotificationPreferences:async()=>({enabled:true}),registerPushDevice:async d=>{assert.equal(d.platform,'android');calls.push('bind');},unregisterPushDevice:async()=>{calls.push('unbind');},notify:()=>{}};
  let opened, openedOptions;
  try {
   await initNativeNotifications({store,onOpenActivity:(id,options)=>{opened=id;openedOptions=options;}});
@@ -20,6 +20,10 @@ test('native push prompts only following Join and removes device binding before 
   assert.equal(openedOptions.kind,'comment');
   listeners.pushNotificationActionPerformed({notification:{data:{activity_id:activity,notification_kind:'activity_updated'}}});
   assert.equal(openedOptions.kind,'activity_updated');
+  for(const kind of ['activity_liked','activity_joined','activity_created']) {
+   listeners.pushNotificationActionPerformed({notification:{data:{activity_id:activity,notification_kind:kind}}});
+   assert.equal(openedOptions.kind,kind);
+  }
   listeners.pushNotificationActionPerformed({notification:{data:{activity_id:activity,notification_kind:'unknown'}}});
   assert.equal(openedOptions.kind,'comment');
   await unregisterNativeNotifications(store);
@@ -30,6 +34,7 @@ test('native push prompts only following Join and removes device binding before 
 
 test('web environments never request native permissions',async()=>{
  assert.deepEqual(await registerPushAfterJoin({}),{status:'unavailable'});
+ assert.deepEqual(await getNativeNotificationStatus({}),{status:'unavailable'});
 });
 
 function lifecycleFixture({ signedIn = false, permission = 'granted' } = {}) {
@@ -99,6 +104,71 @@ test('sign-in and foreground preserve a not-yet-granted notification permission'
   await refreshNativeNotifications(f.store,{resume:true});
   f.appListeners.appStateChange({isActive:true});
   await refreshNativeNotifications(f.store);
+  assert.deepEqual(f.calls,[]);
+ } finally {await cleanupNativeNotifications();delete globalThis.window;delete globalThis.localStorage;}
+});
+
+test('Profile permission checks never prompt, register or bind a device',async()=>{
+ const f=lifecycleFixture({signedIn:true,permission:'prompt'});
+ try {
+  for(const status of ['prompt','prompt-with-rationale','denied','granted']) {
+   f.state.permission=status;
+   assert.deepEqual(await getNativeNotificationStatus(f.store),{status});
+  }
+  assert.deepEqual(f.calls,[]);
+  f.state.signedIn=false;
+  assert.deepEqual(await getNativeNotificationStatus(f.store),{status:'signed-out'});
+  f.state.signedIn=true;
+  globalThis.window.Capacitor.Plugins.PushNotifications.checkPermissions=async()=>{throw new Error('OS unavailable');};
+  assert.deepEqual(await getNativeNotificationStatus(f.store),{status:'unavailable'});
+  assert.deepEqual(f.calls,[]);
+ } finally {await cleanupNativeNotifications();delete globalThis.window;delete globalThis.localStorage;}
+});
+
+test('an OS-denied enable attempt does not re-prompt, register or bind',async()=>{
+ const f=lifecycleFixture({signedIn:true,permission:'denied'});
+ try {
+  assert.deepEqual(await registerPushAfterJoin(f.store),{status:'denied'});
+  assert.deepEqual(f.calls,[]);
+ } finally {await cleanupNativeNotifications();delete globalThis.window;delete globalThis.localStorage;}
+});
+
+test('master notifications off prevents action-triggered permission prompts and registration',async()=>{
+ const f=lifecycleFixture({signedIn:true,permission:'prompt'});
+ f.store.getNotificationPreferences=async()=>({enabled:false});
+ try {
+  assert.deepEqual(await registerPushAfterJoin(f.store),{status:'disabled'});
+  assert.deepEqual(f.calls,[]);
+ } finally {await cleanupNativeNotifications();delete globalThis.window;delete globalThis.localStorage;}
+});
+
+test('unavailable preferences do not interrupt the action or blindly request permission',async()=>{
+ const f=lifecycleFixture({signedIn:true,permission:'prompt'});
+ try {
+  f.store.getNotificationPreferences=async()=>{throw new Error('Offline');};
+  assert.deepEqual(await registerPushAfterJoin(f.store),{status:'unavailable'});
+  f.store.getNotificationPreferences=async()=>null;
+  assert.deepEqual(await registerPushAfterJoin(f.store),{status:'unavailable'});
+  assert.deepEqual(f.calls,[]);
+ } finally {await cleanupNativeNotifications();delete globalThis.window;delete globalThis.localStorage;}
+});
+
+test('published-post taps route to the post and ignore malformed destinations',async()=>{
+ const f=lifecycleFixture({signedIn:true,permission:'prompt'});
+ const opened=[];
+ const activity='00000000-0000-0000-0000-000000000001',post='00000000-0000-0000-0000-000000000002';
+ try {
+  await initNativeNotifications({store:f.store,onOpenActivity:(id,options)=>opened.push({id,...options})});
+  const tap=data=>f.listeners.pushNotificationActionPerformed({notification:{data}});
+  tap({activity_id:activity,post_id:post,notification_kind:'post_published'});
+  tap({post_id:post,notification_kind:'post_published'});
+  assert.deepEqual(opened,[{id:activity,kind:'post_published',postId:post},{id:null,kind:'post_published',postId:post}]);
+  tap({activity_id:activity,post_id:'not-a-uuid',notification_kind:'post_published'});
+  tap({activity_id:activity,notification_kind:'post_published'});
+  tap({activity_id:'-'.repeat(36),notification_kind:'activity_created'});
+  assert.equal(opened.length,2);
+  tap({activity_id:activity,post_id:post,notification_kind:'activity_created'});
+  assert.deepEqual(opened.at(-1),{id:activity,kind:'activity_created'});
   assert.deepEqual(f.calls,[]);
  } finally {await cleanupNativeNotifications();delete globalThis.window;delete globalThis.localStorage;}
 });

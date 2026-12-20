@@ -36,6 +36,46 @@ test('activity edits preserve their summary and details destination on both phon
   assert.equal(alert.body,'Changed date, time and location');
  }
 });
+test('every activity event preserves its kind, supplied body and activity destination on both providers',async()=>{
+ for(const platform of ['android','ios']) for(const kind of ['comment','activity_updated','activity_liked','activity_joined','activity_created']) {
+  let payload;
+  const result=await sender(async(_url,options)=>{payload=JSON.parse(options.body);return new Response('{}',{status:200});})({...row,platform,kind,post_id:'unrelated-post'});
+  assert.equal(result.outcome,'sent');
+  const data=platform==='android'?payload.message.data:payload;
+  const alert=platform==='android'?payload.message.notification:payload.aps.alert;
+  assert.equal(data.notification_kind,kind);
+  assert.equal(data.activity_id,row.activity_id);
+  assert.equal(data.post_id,undefined);
+  assert.equal(alert.body,row.body);
+ }
+});
+test('published posts carry their post destination without null FCM data, with or without an activity',async()=>{
+ for(const platform of ['android','ios']) for(const activity_id of ['activity',null]) {
+  let payload;
+  await sender(async(_url,options)=>{payload=JSON.parse(options.body);return new Response('{}',{status:200});})({...row,platform,kind:'post_published',post_id:'published-post',activity_id});
+  const data=platform==='android'?payload.message.data:payload;
+  assert.equal(data.notification_kind,'post_published');
+  assert.equal(data.post_id,'published-post');
+  assert.equal(data.activity_id,activity_id||undefined);
+  assert.equal(data.notification_id,row.notification_id);
+  if(platform==='android') assert.ok(Object.values(data).every(value=>typeof value==='string'));
+  else assert.equal(payload.aps['thread-id'],'published-post');
+ }
+});
+test('missing message bodies use event-specific fallback text on both providers',async()=>{
+ const expected={comment:'New activity comment',activity_updated:'Activity details changed',activity_liked:'Someone liked your activity',activity_joined:'Someone joined your activity',activity_created:'New activity to join',post_published:'New post from an activity'};
+ for(const platform of ['android','ios']) for(const [kind,body] of Object.entries(expected)) {
+  let payload;
+  await sender(async(_url,options)=>{payload=JSON.parse(options.body);return new Response('{}',{status:200});})({...row,platform,kind,post_id:'published-post',body:''});
+  assert.equal((platform==='android'?payload.message.notification:payload.aps.alert).body,body);
+ }
+});
+test('missing destinations are retried without sending an unopenable alert',async()=>{
+ for(const invalid of [{kind:'post_published',post_id:null},{kind:'activity_created',activity_id:null}]) {
+  const result=await sender(async()=>{throw new Error('Provider must not be called');})({...row,...invalid});
+  assert.deepEqual(result,{outcome:'retry',error:'INVALID_DESTINATION'});
+ }
+});
 test('unregistered devices are pruned but temporary provider errors are retried',async()=>{
  const unregistered=sender(async()=>new Response(JSON.stringify({error:{details:[{'@type':'type.googleapis.com/google.firebase.fcm.v1.FcmError',errorCode:'UNREGISTERED'}]}}),{status:404}));
  assert.equal((await unregistered(row)).outcome,'invalid');

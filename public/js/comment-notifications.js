@@ -5,8 +5,16 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
   let notifications = [], known = null, userId = null, stopped = true, loading = false;
   let unsubscribe = () => {}, interval = null, generation = 0, pending = false;
   let startRequest = 0, destroyed = false;
-  const open = (id, kind) => navigate('comments', { activityId: id, from: 'active', focusComments: kind !== 'activity_updated' });
+  const open = note => note.kind === 'post_published'
+    ? navigate('feed', { postId: note.post_id })
+    : navigate('comments', { activityId: note.activity_id, from: 'active', focusComments: !note.kind || note.kind === 'comment' });
+  const engagement = note => note.kind === 'activity_liked' ? 'liked' : note.kind === 'activity_joined' ? 'joined' : null;
   const body = note => note.kind === 'activity_updated' ? (note.summary || note.body || 'Activity details updated') : (note.body || 'New comment');
+  const line = note => engagement(note)
+    ? `${note.actor_name || 'Someone'} ${engagement(note)} your activity.`
+    : note.kind === 'activity_created' ? `${note.actor_name || 'Someone'} posted a new activity.`
+      : note.kind === 'post_published' ? `${note.actor_name || 'Someone'} shared a new post.`
+    : `${note.actor_name || 'Someone'}: ${body(note)}`;
 
   function paint() {
     const unread = notifications.filter(n => !n.read_at);
@@ -18,9 +26,10 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
     }
     const byActivity = new Map();
     for (const note of unread) {
-      const group = byActivity.get(note.activity_id) || { latest: note, count: 0 };
+      const key = note.kind === 'post_published' ? `post:${note.post_id}` : note.activity_id;
+      const group = byActivity.get(key) || { latest: note, count: 0 };
       group.count++;
-      byActivity.set(note.activity_id, group);
+      byActivity.set(key, group);
     }
     document.querySelectorAll('[data-comment-count]').forEach(el => {
       const count = byActivity.get(el.dataset.commentCount)?.count || 0;
@@ -32,10 +41,10 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
       list.innerHTML = [...byActivity].map(([id, { latest, count }]) => `
         <button type="button" class="card-soft notification-row" data-notification-activity="${escapeHtml(id)}">
           <strong>${escapeHtml(latest.activity_title || 'Activity')} · ${count} new</strong>
-          <span>${escapeHtml(latest.actor_name || 'Someone')}: ${escapeHtml(body(latest))}</span>
+          <span>${escapeHtml(line(latest))}</span>
         </button>`).join('');
       list.querySelectorAll('[data-notification-activity]').forEach(button => {
-        button.onclick = () => open(button.dataset.notificationActivity, byActivity.get(button.dataset.notificationActivity)?.latest.kind);
+        button.onclick = () => open(byActivity.get(button.dataset.notificationActivity).latest);
       });
     }
   }
@@ -52,12 +61,15 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
       notifications = next;
       known = new Set(next.map(n => n.id));
       paint();
-      const notice = fresh.find(n => n.activity_id !== currentActivity());
+      const notice = fresh.find(n => n.kind === 'post_published' || n.activity_id !== currentActivity());
       if (notice && !document.hidden) {
         const message = notice.kind === 'activity_updated'
           ? `${notice.activity_title || 'Your activity'}: ${body(notice)}`
+          : engagement(notice) ? `${notice.actor_name || 'Someone'} ${engagement(notice)} ${notice.activity_title || 'your activity'}`
+            : notice.kind === 'activity_created' ? `${notice.actor_name || 'Someone'} posted ${notice.activity_title || 'a new activity'}`
+              : notice.kind === 'post_published' ? `${notice.actor_name || 'Someone'} shared a new post`
           : `${notice.actor_name || 'Someone'} commented on ${notice.activity_title || 'your activity'}`;
-        showToast(message, false, () => open(notice.activity_id, notice.kind));
+        showToast(message, false, () => open(notice));
       }
     } catch { /* Saved notifications are fetched again when the connection returns. */ }
     finally {

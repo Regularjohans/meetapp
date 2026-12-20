@@ -1,15 +1,19 @@
-import { unregisterNativeNotifications } from '../notifications.js';
+import { unregisterNativeNotifications, getNativeNotificationStatus, registerPushAfterJoin } from '../notifications.js';
 import { escapeHtml } from '../constants.js';
 import { store } from '../store.js';
+import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 
 export async function renderMe(container, ctx) {
+  cleanupCategoryPickers();
   const user = await store.getSessionUser();
-  const [profile, blockedUsers, appInfo] = await Promise.all([
+  const [profile, blockedUsers, appInfo, preferences, phoneStatus] = await Promise.all([
     user ? store.getProfile() : Promise.resolve(null),
     user ? store.listBlockedUsers() : Promise.resolve([]),
     window.Capacitor?.isNativePlatform?.()
       ? window.Capacitor.Plugins.App.getInfo().catch(() => null)
       : Promise.resolve(null),
+    user ? store.getNotificationPreferences().catch(() => null) : null,
+    user ? getNativeNotificationStatus(store).catch(() => ({ status: 'unavailable' })) : { status: 'unavailable' },
   ]);
   const isDemo = store.isDemoMode();
 
@@ -62,6 +66,30 @@ export async function renderMe(container, ctx) {
 
         <button type="submit" class="btn btn-primary btn-full">Save Profile</button>
       </form>
+      </details>
+      <details class="disclosure card" id="me-notifications">
+        <summary>Notifications</summary>
+        <div class="disclosure-body stack-md">
+          ${preferences ? `<form id="me-notification-form" class="stack-md">
+            <fieldset id="me-notification-fields" class="stack-md" style="border:0;padding:0;margin:0;min-width:0">
+              <label class="toggle-row" for="me-notification-enabled"><span class="label">All notifications</span><span class="switch"><input id="me-notification-enabled" type="checkbox" ${preferences.enabled ? 'checked' : ''} /><span class="slider" aria-hidden="true"></span></span></label>
+              <fieldset id="me-notification-options" class="stack-md" style="border:0;padding:0;margin:0;min-width:0" ${preferences.enabled ? '' : 'disabled'}>
+                <label class="toggle-row" for="me-notification-activities"><span class="label">New activities</span><span class="switch"><input id="me-notification-activities" type="checkbox" ${preferences.new_activities ? 'checked' : ''} /><span class="slider" aria-hidden="true"></span></span></label>
+                <fieldset id="me-notification-categories" class="stack-sm" style="border:0;padding:0;margin:0;min-width:0" ${preferences.new_activities ? '' : 'disabled'}>
+                  <div id="me-notification-category-picker"></div>
+                  <p id="me-notification-category-hint" class="hint compact-copy"></p>
+                </fieldset>
+                <label class="toggle-row" for="me-notification-posts"><span class="label">New posts</span><span class="switch"><input id="me-notification-posts" type="checkbox" ${preferences.new_posts ? 'checked' : ''} /><span class="slider" aria-hidden="true"></span></span></label>
+              </fieldset>
+            </fieldset>
+            <p id="me-notification-error" class="hint comments-error compact-copy hidden" role="alert"></p>
+            <button type="submit" id="me-notification-save" class="btn btn-primary btn-full">Save preferences</button>
+          </form>` : '<p class="hint compact-copy">Could not load notification settings.</p><button type="button" id="me-notification-retry" class="btn btn-outline btn-sm">Try again</button>'}
+          ${!['unavailable', 'signed-out', 'granted'].includes(phoneStatus.status) ? `<div class="stack-sm" id="me-phone-notifications">
+            <p id="me-phone-status" class="hint compact-copy">${phoneStatus.status === 'denied' ? 'Allow notifications for Wanna Join? in your phone’s settings.' : ''}</p>
+            ${phoneStatus.status === 'denied' ? '' : '<button type="button" id="me-enable-phone-notifications" class="btn btn-outline btn-sm">Enable phone notifications</button>'}
+          </div>` : ''}
+        </div>
       </details>
     `
     }
@@ -151,6 +179,55 @@ export async function renderMe(container, ctx) {
 
   const meetupsBtn = container.querySelector('#me-meetups');
   if (meetupsBtn) meetupsBtn.onclick = () => ctx.navigate('active');
+
+  const notificationForm = container.querySelector('#me-notification-form');
+  if (notificationForm) {
+    const categories = new Set(preferences.activity_categories || []);
+    const enabled = container.querySelector('#me-notification-enabled');
+    const activities = container.querySelector('#me-notification-activities');
+    const posts = container.querySelector('#me-notification-posts');
+    const options = container.querySelector('#me-notification-options');
+    const categoryFields = container.querySelector('#me-notification-categories');
+    const hint = container.querySelector('#me-notification-category-hint');
+    const updateHint = () => { hint.textContent = categories.size ? 'Any selected category.' : 'All categories.'; };
+    mountCategoryPicker(container.querySelector('#me-notification-category-picker'), {
+      id: 'me-notification-category', selected: categories, label: 'Choose categories', clearable: true, onChange: updateHint,
+    });
+    const updateEnabled = () => { options.disabled = !enabled.checked; categoryFields.disabled = !activities.checked; };
+    enabled.onchange = updateEnabled; activities.onchange = updateEnabled; updateHint();
+    notificationForm.onsubmit = async event => {
+      event.preventDefault();
+      const button = container.querySelector('#me-notification-save');
+      if (button.disabled) return;
+      const fields = container.querySelector('#me-notification-fields');
+      const error = container.querySelector('#me-notification-error');
+      button.disabled = true; fields.disabled = true; error.classList.add('hidden');
+      try {
+        await store.setNotificationPreferences({ enabled: enabled.checked, new_activities: activities.checked,
+          new_posts: posts.checked, activity_categories: [...categories] });
+        ctx.showToast('Notification preferences saved.');
+      } catch (err) {
+        error.textContent = err.message || 'Could not save notification preferences. Try again.';
+        error.classList.remove('hidden');
+      } finally { button.disabled = false; fields.disabled = false; updateEnabled(); }
+    };
+  }
+  const retryNotifications = container.querySelector('#me-notification-retry');
+  if (retryNotifications) retryNotifications.onclick = () => renderMe(container, ctx);
+  const enablePhone = container.querySelector('#me-enable-phone-notifications');
+  if (enablePhone) enablePhone.onclick = async () => {
+    enablePhone.disabled = true;
+    const status = container.querySelector('#me-phone-status');
+    try {
+      const result = await registerPushAfterJoin(store);
+      if (result.status === 'registered') {
+        container.querySelector('#me-phone-notifications').classList.add('hidden');
+      } else if (result.status === 'disabled') status.textContent = 'Turn on notifications above and save first.';
+      else if (result.status === 'denied') status.textContent = 'Allow notifications for Wanna Join? in your phone’s settings.';
+      else status.textContent = 'Could not enable phone notifications. Try again.';
+    } catch { status.textContent = 'Could not enable phone notifications. Try again.'; }
+    finally { enablePhone.disabled = false; }
+  };
 
   const profileForm = container.querySelector('#me-profile-form');
   if (profileForm) {

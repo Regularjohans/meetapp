@@ -130,6 +130,19 @@ class StoreFacade {
   async markActivityUpdatesRead(activityId, throughUpdatedAt) {
     await this.impl.markActivityUpdatesRead(activityId, throughUpdatedAt); this.notify();
   }
+  async markActivityEngagementRead(activityId, throughCreatedAt) {
+    await this.impl.markActivityEngagementRead(activityId, throughCreatedAt); this.notify();
+  }
+  async markActivityDiscoveryRead(activityId, throughCreatedAt) {
+    await this.impl.markActivityDiscoveryRead(activityId, throughCreatedAt); this.notify();
+  }
+  async markPostNotificationsRead(postId, throughCreatedAt) {
+    await this.impl.markPostNotificationsRead(postId, throughCreatedAt); this.notify();
+  }
+  async getNotificationPreferences() { return this.impl.getNotificationPreferences(); }
+  async setNotificationPreferences(preferences) {
+    const result = await this.impl.setNotificationPreferences(preferences); this.notify(); return result;
+  }
   async getActivityMuted(activityId) { return this.impl.getActivityMuted(activityId); }
   async setActivityMuted(activityId, muted) { return this.impl.setActivityMuted(activityId, muted); }
   subscribeActivityComments(activityId, callback) { return this.impl.subscribeActivityComments(activityId, callback); }

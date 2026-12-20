@@ -133,11 +133,13 @@ set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 insert into edit_test_state values('claims',public.claim_activity_push(array['ios'],100));
 do $$ declare claims jsonb; begin
-  select value into claims from edit_test_state where name='claims';
+  select coalesce(jsonb_agg(x),'[]'::jsonb) into claims from edit_test_state s, jsonb_array_elements(s.value)x
+    where s.name='claims' and x->>'activity_id'=pg_temp.fixture_id(1000)::text and x->>'kind'='activity_updated';
   perform pg_temp.assert_true(jsonb_array_length(claims)=1,'Push claim did not recheck all interests/read/mute/block');
   perform pg_temp.assert_true(claims->0->>'token'='fixture-edit-'||lpad('5',51,'0'),'Push claim lost nonjoined recipient with remaining interests');
   perform pg_temp.assert_true(claims->0->>'kind'='activity_updated' and claims->0->>'body' like '%Updated description.%','Push edit payload missing kind/summary');
-  perform pg_temp.assert_true(jsonb_array_length(public.claim_activity_push(array['ios'],100))=0,'Push edit claimed twice');
+  perform pg_temp.assert_true(not exists(select 1 from jsonb_array_elements(public.claim_activity_push(array['ios'],100))x
+    where x->>'activity_id'=pg_temp.fixture_id(1000)::text and x->>'kind'='activity_updated'),'Push edit claimed twice');
 end $$;
 reset role;
 select set_config('request.jwt.claims','{}',true);
@@ -185,10 +187,13 @@ select public.update_activity(pg_temp.fixture_id(1000),'{"meeting_lat":null,"mee
 select pg_temp.assert_true((select meeting_lat is null and meeting_lng is null and city='Bergen' and meeting_spot='Park gate' from public.activities where id=pg_temp.fixture_id(1000)),'Clearing pin removed text location');
 reset role;
 select pg_temp.assert_true((select bool_and(change_fields=array['meeting_lat','meeting_lng'] and summary='Updated location.') from public.activity_notifications where activity_id=pg_temp.fixture_id(1000) and kind='activity_updated' and created_at=(select updated_at from public.activities where id=pg_temp.fixture_id(1000))),'Pin-only change did not notify as location');
+insert into edit_test_state values('deleted_activity_jobs',(select coalesce(jsonb_agg(q.id),'[]'::jsonb)
+  from private.activity_push_outbox q join public.activity_notifications n on n.id=q.notification_id where n.activity_id=pg_temp.fixture_id(1000)));
 delete from public.activities where id=pg_temp.fixture_id(1000);
 select pg_temp.assert_true(not exists(select 1 from public.activity_likes where activity_id=pg_temp.fixture_id(1000)),'Activity deletion retained likes');
 select pg_temp.assert_true(not exists(select 1 from public.activity_notifications where activity_id=pg_temp.fixture_id(1000)),'Activity deletion retained notifications');
-select pg_temp.assert_true(not exists(select 1 from private.activity_push_outbox where recipient_id in(select pg_temp.fixture_id(n) from generate_series(3,12)n)),'Activity deletion retained delivery jobs');
+select pg_temp.assert_true(not exists(select 1 from private.activity_push_outbox q where q.id::text in
+  (select jsonb_array_elements_text(value) from edit_test_state where name='deleted_activity_jobs')),'Activity deletion retained delivery jobs');
 set local role anon;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 do $$ begin

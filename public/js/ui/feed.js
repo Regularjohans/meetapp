@@ -3,6 +3,8 @@ import { store } from '../store.js';
 import { openModerationModal } from './moderation-modal.js';
 
 export async function renderFeed(container, ctx) {
+  // Capture the read cutoff before loading the posts; a later publication stays unread.
+  const notices = await store.listNotifications().catch(() => []);
   const [moments, user] = await Promise.all([
     store.listPublicMoments(),
     store.getSessionUser(),
@@ -91,6 +93,19 @@ export async function renderFeed(container, ctx) {
       });
     });
   });
+
+  if (user && !document.hidden) {
+    const displayed = new Set(published.map(post => post.id));
+    const cutoffs = new Map();
+    for (const notice of notices) {
+      if (notice.kind !== 'post_published' || notice.read_at || !displayed.has(notice.post_id)) continue;
+      if ((notice.created_at || '') > (cutoffs.get(notice.post_id) || '')) cutoffs.set(notice.post_id, notice.created_at);
+    }
+    if (cutoffs.size) {
+      await Promise.allSettled([...cutoffs].map(([postId, through]) => store.markPostNotificationsRead(postId, through)));
+      ctx.refreshNotifications?.();
+    }
+  }
 }
 
 function renderPendingMoment(m, userId) {
@@ -126,7 +141,7 @@ function renderPublishedMoment(m, currentUserId) {
   const names = (m.participant_names || []).filter(Boolean);
   const isOwner = currentUserId && m.author_id === currentUserId;
   return `
-    <article class="card stack-sm">
+    <article class="card stack-sm" data-post-id="${escapeHtml(m.id)}">
       <div class="row-between">
         <span class="pill">${escapeHtml(m.category)}</span>
         <span class="hint">${escapeHtml(m.city || 'Any city')} · ${escapeHtml(formatFriendlyDate(m.activity_date))}</span>
