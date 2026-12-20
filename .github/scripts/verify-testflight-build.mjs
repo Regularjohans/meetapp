@@ -13,7 +13,7 @@ const required = name => {
 const key = await importPKCS8(Buffer.from(required('APP_STORE_CONNECT_API_KEY_BASE64'), 'base64').toString(), 'ES256');
 let token;
 let tokenExpires = 0;
-async function api(path, body) {
+async function api(path) {
   const url = new URL(path, 'https://api.appstoreconnect.apple.com');
   if (url.origin !== 'https://api.appstoreconnect.apple.com') throw new Error('Unexpected Apple API pagination origin');
   if (Date.now() >= tokenExpires) {
@@ -22,8 +22,7 @@ async function api(path, body) {
     tokenExpires = Date.now() + 10 * 60_000;
   }
   const response = await fetch(url, {
-    method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(30_000),
+    method: 'GET', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000),
   });
   if (response.status === 204) return {};
   const data = await response.json();
@@ -57,7 +56,7 @@ const deadline = Date.now() + 40 * 60_000;
 let build;
 let detail;
 let linked = false;
-let assigned = false;
+const assigned = false;
 let lastState;
 while (Date.now() < deadline) {
   const builds = await all(`/v1/builds?${query}`);
@@ -76,12 +75,7 @@ while (Date.now() < deadline) {
       // Apple's automatic internal group rejects manual build assignments.
       // Its explicit all-builds access plus IN_BETA_TESTING verifies availability.
       linked = automaticAccess || (await all(`/v1/betaGroups/${group.id}/relationships/builds?limit=200`)).some(b => b.id === build.id);
-      if (!linked) {
-        await api(`/v1/betaGroups/${group.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
-        assigned = true;
-        linked = (await all(`/v1/betaGroups/${group.id}/relationships/builds?limit=200`)).some(b => b.id === build.id);
-      }
-      if (!linked) throw new Error('Apple did not confirm the build in the existing tester group');
+      if (!linked) throw new Error('The existing tester group does not have this build; read-only verification made no changes');
       detail = (await api(`/v1/builds/${build.id}/buildBetaDetail`)).data.attributes;
       if (detail.internalBuildState === 'IN_BETA_TESTING') break;
     }
@@ -92,10 +86,14 @@ while (Date.now() < deadline) {
   await new Promise(resolve => setTimeout(resolve, 30_000));
 }
 if (!linked || detail?.internalBuildState !== 'IN_BETA_TESTING') throw new Error('Timed out waiting for TestFlight internal testing availability');
+// Request only first names and retain only the match count, never tester emails or identifiers.
+const existingTesters = await all(`/v1/betaGroups/${group.id}/betaTesters?${new URLSearchParams({ 'fields[betaTesters]': 'firstName', limit: '200' })}`);
+const julieMatches = existingTesters.filter(tester => String(tester.attributes?.firstName || '').trim().toLowerCase() === 'julie').length;
 await mkdir('work/testflight-status', { recursive: true });
 await writeFile('work/testflight-status/build11.json', JSON.stringify({
   bundleIdentifier, version, buildNumber, appId, buildId: build.id,
   processingState: build.attributes.processingState, internalBuildState: detail.internalBuildState,
   groupName, groupId: group.id, automaticAccess, linked, assigned, checkedAt: new Date().toISOString(),
+  namedTester: { firstName: 'Julie', matchingExistingTesters: julieMatches, hasBuildAccess: julieMatches === 1 && linked },
 }, null, 2) + '\n');
 console.log(`Verified Wanna Join ${version} (${buildNumber}) is in beta testing and assigned to existing ${groupName}.`);

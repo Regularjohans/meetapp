@@ -1,6 +1,6 @@
-# Wanna Join? — build 10 delivered to testers and public release handoff
+# Wanna Join? — build 11 delivered to testers and public release handoff
 
-Status: **20 December 2026, build 10 delivered to internal testers**. Android **1.0.9 (10)** is available in Google Play internal testing (release 5, verified 17:06). iOS **1.0 (10)** is valid and in TestFlight beta testing; App Store version 1.0 selects build 10 in its manual-release draft. No new store review has been submitted and neither store is verified as publicly released.
+Status: **20 December 2026, build 11 delivered to internal testers**. Android **1.0.10 (11)** is available in Google Play internal testing (release 6, verified 18:49 Oslo). iOS **1.0 (11)** is valid and in TestFlight beta testing for the existing Internal Testers group (verified 18:50 Oslo); App Store version 1.0 selects build 11 in its manual-release draft. No new store review has been submitted and neither store is verified as publicly released.
 
 **Purpose:** Post activities you’re about to start, so people nearby can join if they want to. The audience is adults 18+ looking for spontaneous activities nearby.
 
@@ -10,8 +10,8 @@ Canonical project: `/home/johan/meetapp`, branch `codex/launch-readiness` in `Re
 
 | Store | Verified state | Next action |
 | --- | --- | --- |
-| Google Play | Production access remains unavailable. The latest verified closed-test count is **0 opt-ins**, with **2 people** on the selected list. Build 10 is available to internal testers. Closed build 10 / Alpha `1.0.9 (10)` is saved for full rollout and replaces the prior build 9 draft. Publishing overview shows six changes **not submitted for review**; closed build 6 remains active until review. The saved package includes the release, one-country removal, listing copy/screenshots and Data Safety; the location declaration is saved as additional review information. | After phone testing and reviewer-access readiness, submit the saved closed-test package and enroll at least **12 testers continuously for 14 days**, then apply for production access. Being on the email list is not an opt-in. |
-| App Store Connect | App `6849314407`, version `1.0`, is `PREPARE_FOR_SUBMISSION` with build 10 selected and `MANUAL` release mode and a known physical-iPhone recording request from the earlier unresolved review. App Privacy now publishes eight collected data types, including account-linked Device ID for app functionality with no tracking. | Complete the physical-iPhone checks/recording and verified reviewer access, then submit the prepared version. No public submission has been sent. |
+| Google Play | Production access remains unavailable. The latest verified closed-test count is **0 opt-ins**, with **2 people** on the selected list. Build 11 is available to internal testers. Closed build 11 / Alpha `1.0.10 (11)` is saved for full rollout and replaces the prior build 10 draft. Publishing overview shows six changes **not submitted for review**; closed build 6 remains active until review. The saved package includes the release, one-country removal, listing copy/screenshots and Data Safety; the location declaration is saved as additional review information. | After phone testing and reviewer-access readiness, submit the saved closed-test package and enroll at least **12 testers continuously for 14 days**, then apply for production access. Being on the email list is not an opt-in. |
+| App Store Connect | App `6849314407`, version `1.0`, is `PREPARE_FOR_SUBMISSION` with build 11 selected and `MANUAL` release mode and a known physical-iPhone recording request from the earlier unresolved review. App Privacy now publishes eight collected data types, including account-linked Device ID for app functionality with no tracking. | Complete the physical-iPhone checks/recording and verified reviewer access, then submit the prepared version. No public submission has been sent. |
 
 Google’s automated pre-review checks started normally (the console allows up to 14 minutes). Starting these checks did not submit the package for review. No further store action was taken.
 
@@ -19,14 +19,22 @@ Closed-test opt-in: **https://play.google.com/apps/testing/app.meetapp.mobile** 
 
 Two review items remain unresolved: a tested dedicated Google reviewer account and Apple’s requested physical-iPhone recording. No recording was found in the local release assets. The old app email/password review credentials do not work in the current social-login interface. The attempted Antigravity CLI inquiry failed before delivering a message; no Google reviewer account was verified through it. See `SOCIAL_SIGNIN_SETUP.md`.
 
+## Category update — build 11
+
+Source `4511be6` adds 80 predefined categories, searchable create/edit selection, removable pills and Activities filters that require every selected category and combine with text/day filters. Up to 12 categories can be saved; Phone Call counts toward that total. Aliases such as `2on2` and `two on two` find the canonical **2 on 2** category. Free/Fee are descriptive tags; no payment processing was added.
+
+Migration `20261220173940_expand_activity_categories.sql` is applied. The full 135-test unit suite (including three added service-worker tests), category and existing activity-edit browser suites, and category/activity-editing/handshake rollback SQL fixtures passed. Mobile layouts were checked at 320, 390 and 430 pixels. The update retains the existing categories, host permissions, notification fanout and meetup guards. The v18 cache installer now consumes response bodies as downloads arrive and discards incomplete installations; a controlled previously cached v17 → v18 browser check passed.
+
+Johan reports build 10’s three tabs, comments and likes working on Android. Build 11 physical-phone category testing remains outstanding. Canonical web `c505f09` is live through Pages run `50658572025` attempt 2. Fresh-browser checks verified all 38 v18 assets cached, the new category modules, dropdown selection/removal and the three-tab/social-login flow without runtime errors. Android internal availability and iOS TestFlight availability are now verified as described above. Closed Alpha build 11 is saved but not submitted for review; the saved mainland-China removal and other pending listing/privacy changes remain in the six-change review package.
+
 ## Release identity and implemented behavior
 
-Both exported build 10 artifacts passed checks against 15 packaged app source files, including Google deletion, updated legal pages and service worker v17. The iOS app privacy manifest is present in the exported IPA. Android internal availability and iOS TestFlight status are verified; this is test distribution.
+Both exported build 11 artifacts passed checks against all 39 tracked public app files from source `4511be6`, including the new category controls, Google deletion, legal pages and service worker v18. The iOS app privacy manifest is present in the exported IPA. Android internal availability and iOS TestFlight status are verified; this is test distribution.
 
-| Platform | Identifier | Build 10 version |
+| Platform | Identifier | Build 11 version |
 | --- | --- | --- |
-| Android | `app.meetapp.mobile` — preserve the existing Play listing | versionCode `10`, versionName `1.0.9` |
-| iOS | `app.wannajoin.mobile`; App Store Connect app `6849314407` | version `1.0`, build `10` |
+| Android | `app.meetapp.mobile` — preserve the existing Play listing | versionCode `11`, versionName `1.0.10` |
+| iOS | `app.wannajoin.mobile`; App Store Connect app `6849314407` | version `1.0`, build `11` |
 
 `android-release.yml` produces a signed AAB artifact. `ios-release.yml` produces a signed IPA and, when enabled, uploads it to App Store Connect. Neither workflow submits or publishes a public store release.
 
@@ -54,7 +62,7 @@ For adults 18 and over. Support: regularjohans@gmail.com
 
 **iOS keywords:** meetup,walk,friends,local,coffee,community,activities,gym,music
 
-**What's new:** Three simple tabs, shared activity comments, likes, editable plans, optional meetup pins and activity notifications.
+**What's new:** 80 searchable categories, multiple category pills and combined category filters, alongside the existing three tabs, shared comments, likes, editable plans, optional meetup pins and activity notifications.
 
 Current listing screenshots show the three-tab social-login interface. Apple metadata and all four current screenshots were verified in run `50647130423`. Updated purpose wording is saved in both stores; Google listing changes and refreshed screenshots are saved pending review. Older build 6 assets remain historical references only. Apple mainland China is excluded and verified. Google’s closed-track “Kina” territory was removed, reducing selected territories from 178 to 177; that change is saved pending review. Hong Kong, Macao and Taiwan are unchanged.
 
@@ -97,7 +105,7 @@ Supply tested dedicated Google review credentials only in each store's private a
 6. Complete the meetup and add an optional text story. It appears publicly in **Posts** only after all included participants approve. Report/block controls remain on activities, comments, posts and meetup participants; meetup controls include reporting and ending the meetup.
 7. On a disposable app account, use **Profile → Delete account → Delete My Account**, personally complete permanent deletion and show the successful signed-out result plus any provider-disconnection instructions. Verify the deleted account’s own content is gone from the other phone. Keep reviewer credentials separate from this disposable account. The privacy page also accepts deletion requests without installing the app.
 
-Apple’s recording request covers launch, login, browsing/posting, report/block controls and successful account deletion on a physical iPhone. Record those actions with the final build 10 candidate and attach the recording privately before resubmission. A browser demo or simulator recording does not establish physical-device testing.
+Apple’s recording request covers launch, login, browsing/posting, report/block controls and successful account deletion on a physical iPhone. Record those actions with the final build 11 candidate and attach the recording privately before resubmission. A browser demo or simulator recording does not establish physical-device testing.
 
 ## Release audit fixes and ongoing responsibilities
 
@@ -111,12 +119,17 @@ Still outstanding: tested private Google reviewer access, Apple’s requested ph
 
 ## Verification and historical evidence
 
-- **Build 10 Android delivery, 20 December:** run `50647541620`, source `66f69c8`, produced verified Android `1.0.9 (10)`. Google Play internal release 5 is available to testers, verified at 17:06. Closed-track draft replacement is tracked separately above.
-- **Build 10 iOS delivery, 20 December:** run `50647078664`, source `a3aaa66`, produced and uploaded verified iOS `1.0 (10)`. Build `2b55ba73-3354-441a-bcee-52f4c2a30a54` is `VALID` / `IN_BETA_TESTING`; version 1.0 selects it in a `PREPARE_FOR_SUBMISSION`, `MANUAL` draft. TestFlight verification run `50646944872` attempt 2 and metadata/screenshot run `50647130423` passed.
-- **Canonical web:** deployment `0daf3fc` is live with service worker v17; a persistent browser upgraded from cache v16 and the legal pages matched current source.
+- **Build 11 Android delivery, 20 December:** run `50658554668`, source `4511be6`, produced verified Android `1.0.10 (11)`. Play internal release 6 is available to testers, verified at 18:49 Oslo. Closed Alpha release 6 is saved with build 11 and six pending changes, not submitted for review.
+- **Build 11 iOS delivery, 20 December:** run `50658557992`, source `4511be6`, produced verified iOS `1.0 (11)`. Build `75348a4a-7890-49f1-a983-668e41038a5e` is `VALID` / `IN_BETA_TESTING` for the existing Internal Testers group. Verification run `50659062620` and draft-selection run `50659065587` succeeded. Draft remains `PREPARE_FOR_SUBMISSION` / `MANUAL`; China mainland is excluded, all other territories unchanged.
+- **Build 11 canonical web:** public commit `c505f098de16881010ebd119a2b0cb42552b3bbd`, Pages run `50658572025` attempt 2, is live with v18 and all 38 cache entries verified. First deployment attempt failed at GitHub hosting and the retry succeeded without app changes.
+- **Cancelled preliminary build 11 runs:** Android `50658187676` and iOS `50658191027` stopped before artifact/App Store upload while the CSS fallback and cache-download fix were completed. They distributed no build.
+
+- **Build 10 Android delivery, 20 December:** run `50647541620`, source `66f69c8`, produced verified Android `1.0.9 (10)`. Google Play internal release 5 became available at 17:06 and was superseded by build 11.
+- **Build 10 iOS delivery, 20 December:** run `50647078664`, source `a3aaa66`, produced and uploaded verified iOS `1.0 (10)`. Build `2b55ba73-3354-441a-bcee-52f4c2a30a54` is `VALID` / `IN_BETA_TESTING`; version 1.0 previously selected it in a manual draft, now superseded by build 11. TestFlight verification run `50646944872` attempt 2 and metadata/screenshot run `50647130423` passed.
+- **Previous canonical web:** deployment `0daf3fc` delivered service worker v17; a persistent browser upgraded from cache v16 and the legal pages matched current source.
 
 - **Build 9 backend:** rollback-only activity-editing, comments-permissions, push-delivery and meetup-handshake SQL fixtures all passed on 20 December. Temporary accounts, activities and device tokens were removed by rollback. These tests do not establish physical-phone behavior.
-- **Build 7 physical sign-in, user-reported on 20 December:** the owner signed in with Google and posted on Android; Julie signed in with Apple on iPhone, saw the post and joined. This evidence applies to those build 7 flows; build 10 phone testing remains outstanding. Physical meetup completion, disposable-account deletion and native background alerts remain unverified in this handoff.
+- **Build 7 physical sign-in, user-reported on 20 December:** the owner signed in with Google and posted on Android; Julie signed in with Apple on iPhone, saw the post and joined. This evidence applies to those build 7 flows. Johan later reported build 10’s three tabs, comments and likes working on Android; remaining phone checks are still outstanding. Physical meetup completion, disposable-account deletion and native background alerts remain unverified in this handoff.
 - **Build 7 delivery, 19 December:** Android run `50534919230` produced `1.0.6 (7)`; iOS run `50540464422` uploaded `1.0 (7)`. Both became available to their internal groups. Julie's iPhone 13 mini installation was recorded. These were test releases.
 - **Build 6 delivery, 19 December:** Android run `50499715583` and iOS run `50501493264` succeeded. Build 6 was made available to internal testing and uploaded to the closed Play track. It was not a public App Store release. Earlier email/password reviewer access was tested for that build only.
 - **Historical Apple upload warning:** the accepted build 6 upload warned of an April 2027 minimum iOS 15 deployment target and iOS 27 SDK/Xcode 27 requirement. Those were future requirements at the December 2026 upload, not a rejection of that build.

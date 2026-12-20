@@ -5,9 +5,8 @@ import { runInNewContext } from 'node:vm';
 
 const source = (await readFile(new URL('../.github/scripts/verify-testflight-build.mjs', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/gm, '');
-async function verify({ automatic = true, state = 'IN_BETA_TESTING', wrongApp = false } = {}) {
+async function verify({ automatic = true, state = 'IN_BETA_TESTING', wrongApp = false, alreadyLinked = false, firstNames = ['Julie'] } = {}) {
   const requests = [];
-  let assigned = false;
   let saved;
   class SignJWT {
     setProtectedHeader() { return this; }
@@ -18,6 +17,7 @@ async function verify({ automatic = true, state = 'IN_BETA_TESTING', wrongApp = 
     async sign() { return 'fixture-token'; }
   }
   const fetch = async (url, options) => {
+    assert.equal(options.method, 'GET', 'Availability verification must never change Apple data');
     requests.push({ url: String(url), method: options.method, body: options.body });
     let data;
     if (url.pathname === '/v1/apps') {
@@ -33,13 +33,12 @@ async function verify({ automatic = true, state = 'IN_BETA_TESTING', wrongApp = 
       data = [{ id: 'build11', attributes: { version: '11', processingState: 'VALID', expired: false } }];
     } else if (url.pathname === '/v1/builds/build11/buildBetaDetail') {
       data = { attributes: { internalBuildState: state } };
+    } else if (url.pathname === '/v1/betaGroups/internal-group/betaTesters') {
+      assert.equal(url.searchParams.get('fields[betaTesters]'), 'firstName');
+      data = firstNames.map((firstName, index) => ({ id: `private-tester-${index}`, attributes: { firstName } }));
     } else if (url.pathname === '/v1/betaGroups/internal-group/relationships/builds') {
       assert.equal(automatic, false, 'Automatic internal groups must never receive manual assignment requests');
-      if (options.method === 'POST') {
-        assert.deepEqual(JSON.parse(options.body), { data: [{ type: 'builds', id: 'build11' }] });
-        assigned = true;
-      }
-      data = assigned ? [{ type: 'builds', id: 'build11' }] : [];
+      data = alreadyLinked ? [{ type: 'builds', id: 'build11' }] : [];
     } else {
       throw new Error(`Unexpected Apple API request: ${url.pathname}`);
     }
@@ -60,13 +59,27 @@ test('automatic internal groups verify eligibility without a manual assignment',
   assert.equal(saved.automaticAccess, true);
   assert.equal(saved.internalBuildState, 'IN_BETA_TESTING');
   assert.equal(saved.assigned, false);
+  assert.equal(saved.namedTester.hasBuildAccess, true);
+  assert.equal(saved.namedTester.matchingExistingTesters, 1);
+  assert.equal(JSON.stringify(saved).includes('private-tester'), false);
 });
 
-test('manual groups receive only the exact scoped build assignment', async () => {
-  const { requests, saved } = await verify({ automatic: false });
-  assert.equal(requests.filter(r => r.method === 'POST').length, 1);
+test('manual groups are verified only when the scoped build is already assigned', async () => {
+  const { requests, saved } = await verify({ automatic: false, alreadyLinked: true });
+  assert.equal(requests.filter(r => r.method !== 'GET').length, 0);
   assert.equal(saved.linked, true);
-  assert.equal(saved.assigned, true);
+  assert.equal(saved.assigned, false);
+});
+
+test('a missing assignment fails without changing the tester group', async () => {
+  await assert.rejects(verify({ automatic: false }), /read-only verification made no changes/);
+});
+
+test('missing or ambiguous first names do not claim individual tester access', async () => {
+  for (const firstNames of [['Alex'], ['Julie', 'Julie']]) {
+    const { saved } = await verify({ firstNames });
+    assert.equal(saved.namedTester.hasBuildAccess, false);
+  }
 });
 
 test('a different app cannot receive a tester release', async () => {
