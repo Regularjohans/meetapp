@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v15';
+const CACHE_NAME = 'wannajoin-shell-v16';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -43,7 +43,22 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_ASSETS))
+      .then(async (cache) => {
+        try {
+          const entries = await Promise.all(APP_SHELL_ASSETS.map(async (asset) => {
+            // A new URL bypasses both an older worker and the browser's HTTP cache.
+            const url = new URL(asset, self.location.href);
+            url.searchParams.set('__shell', CACHE_NAME);
+            const response = await fetch(url, { cache: 'no-store' });
+            if (!response.ok) throw new Error(`Could not cache ${asset}: ${response.status}`);
+            return [asset, response];
+          }));
+          await Promise.all(entries.map(([asset, response]) => cache.put(asset, response)));
+        } catch (error) {
+          await caches.delete(CACHE_NAME);
+          throw error;
+        }
+      })
       .then(() => self.skipWaiting())
   );
 });
