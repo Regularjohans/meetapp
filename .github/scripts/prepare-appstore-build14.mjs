@@ -65,26 +65,26 @@ const report = { bundleIdentifier, appId, chinaMainlandExcluded: true, chinaPrev
   availableInNewTerritories: availabilityAfter.attributes.availableInNewTerritories,
   preservedTerritories: ['HKG', 'MAC', 'TWN'].map(code => ({ code, available: afterByCode.get(code)?.attributes.available })),
   selectedBuild: null };
-await mkdir('work/appstore-draft13', { recursive: true });
-await writeFile('work/appstore-draft13/availability.json', JSON.stringify(report, null, 2) + '\n');
+await mkdir('work/appstore-draft14', { recursive: true });
+await writeFile('work/appstore-draft14/availability.json', JSON.stringify(report, null, 2) + '\n');
 console.log('Verified China mainland excluded; all other territories and future-territory preference unchanged.');
 
 const versions = await all(`/v1/apps/${appId}/appStoreVersions?${new URLSearchParams({ 'filter[platform]': 'IOS', 'filter[versionString]': '1.0' })}`);
 if (versions.length !== 1 || versions[0].attributes.versionString !== '1.0' || versions[0].attributes.platform !== 'IOS') throw new Error('Expected exactly one iOS 1.0 version');
 const version = versions[0];
 if (version.attributes.appStoreState !== 'PREPARE_FOR_SUBMISSION' || version.attributes.releaseType !== 'MANUAL') throw new Error('Draft state or manual release preference changed; build selection stopped');
-const query = new URLSearchParams({ 'filter[app]': appId, 'filter[version]': '13', 'filter[preReleaseVersion.version]': '1.0', 'filter[preReleaseVersion.platform]': 'IOS' });
+const query = new URLSearchParams({ 'filter[app]': appId, 'filter[version]': '14', 'filter[preReleaseVersion.version]': '1.0', 'filter[preReleaseVersion.platform]': 'IOS' });
 let build;
 const deadline = Date.now() + 40 * 60_000;
 while (Date.now() < deadline) {
   const builds = await all(`/v1/builds?${query}`);
-  if (builds.length > 1) throw new Error('Ambiguous build 13');
+  if (builds.length > 1) throw new Error('Ambiguous build 14');
   build = builds[0];
-  if (build?.attributes.expired || ['INVALID', 'FAILED'].includes(build?.attributes.processingState)) throw new Error('Build 13 is not eligible');
+  if (build?.attributes.expired || ['INVALID', 'FAILED'].includes(build?.attributes.processingState)) throw new Error('Build 14 is not eligible');
   if (build?.attributes.processingState === 'VALID') break;
   await new Promise(resolve => setTimeout(resolve, 30_000));
 }
-if (build?.attributes.processingState !== 'VALID' || build.attributes.version !== '13') throw new Error('Build 13 processing did not complete in time');
+if (build?.attributes.processingState !== 'VALID' || build.attributes.version !== '14') throw new Error('Build 14 processing did not complete in time');
 const current = (await api(`/v1/appStoreVersions/${version.id}`)).data;
 if (current.attributes.appStoreState !== 'PREPARE_FOR_SUBMISSION' || current.attributes.releaseType !== 'MANUAL') throw new Error('Draft changed before build selection; stopped');
 const previous = (await api(`/v1/appStoreVersions/${version.id}/relationships/build`)).data;
@@ -93,8 +93,8 @@ if (previous?.id !== build.id) {
 }
 const selected = (await api(`/v1/appStoreVersions/${version.id}/build`)).data;
 const verifiedVersion = (await api(`/v1/appStoreVersions/${version.id}`)).data;
-if (selected?.id !== build.id || selected.attributes.version !== '13' || verifiedVersion.attributes.releaseType !== 'MANUAL' || verifiedVersion.attributes.appStoreState !== 'PREPARE_FOR_SUBMISSION') throw new Error('Draft build selection could not be verified');
-report.selectedBuild = { id: build.id, number: '13', processingState: selected.attributes.processingState, versionId: version.id, version: '1.0', releaseType: verifiedVersion.attributes.releaseType, state: verifiedVersion.attributes.appStoreState };
+if (selected?.id !== build.id || selected.attributes.version !== '14' || verifiedVersion.attributes.releaseType !== 'MANUAL' || verifiedVersion.attributes.appStoreState !== 'PREPARE_FOR_SUBMISSION') throw new Error('Draft build selection could not be verified');
+report.selectedBuild = { id: build.id, number: '14', processingState: selected.attributes.processingState, versionId: version.id, version: '1.0', releaseType: verifiedVersion.attributes.releaseType, state: verifiedVersion.attributes.appStoreState };
 report.checkedAt = new Date().toISOString();
-await writeFile('work/appstore-draft13/draft.json', JSON.stringify(report, null, 2) + '\n');
+await writeFile('work/appstore-draft14/draft.json', JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));

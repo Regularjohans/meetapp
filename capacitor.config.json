@@ -3,7 +3,7 @@
   "appName": "Wanna Join?",
   "webDir": "public",
   "ios": {
-    "contentInset": "automatic",
+    "contentInset": "never",
     "backgroundColor": "#FAF8F5"
   },
   "android": {
@@ -17,6 +17,7 @@
       "backgroundColor": "#FAF8F5"
     },
     "StatusBar": {
+      "overlaysWebView": true,
       "style": "LIGHT",
       "backgroundColor": "#FAF8F5"
     }

@@ -58,25 +58,54 @@ export async function renderActive(container, ctx) {
 
   const perform = (selector, fn) => container.querySelectorAll(selector).forEach(button => {
     button.onclick = async () => {
+      if (busy) return;
       busy = true; button.disabled = true;
       try { await fn(button); if (currentRender()) await renderActive(container, ctx); }
       catch (err) { ctx.showToast(err.message || 'Please try again.', true); button.disabled = false; }
       finally { busy = false; }
     };
   });
-  perform('[data-confirm]', async button => {
-    const id = button.dataset.confirm;
-    const activity = current.find(a => a.id === id);
-    button.textContent = activity.is_phone_call ? 'Confirming…' : 'Checking location…';
-    try {
-      const gps = activity.is_phone_call ? {} : await requestLiveGPS();
-      const result = await store.submitCheckIn(id, gps);
-      errors.delete(id);
-      ctx.showToast(result?.confirmed ? 'Meetup confirmed together.' : 'Your confirmation is saved. Waiting for the other person.');
-    } catch (err) {
-      errors.set(id, err.recovery || err.message || 'Could not get your current location. Check permissions and try again.');
-      ctx.showToast(err.title || err.message || 'Check-in needs your current location.', true);
-    }
+  container.querySelectorAll('[data-confirm]').forEach(button => {
+    button.onclick = async () => {
+      if (busy) return;
+      const id = button.dataset.confirm;
+      const activity = current.find(a => a.id === id);
+      const errorBox = button.closest('[data-meetup]').querySelector('[data-checkin-error]');
+      const idleLabel = activity.my_participation.checked_in_at ? 'Check in again' : activity.is_phone_call ? "We're on the call" : "We've met";
+      let saved = false;
+      busy = true; button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      errors.delete(id); errorBox.textContent = ''; errorBox.classList.add('hidden');
+      button.textContent = activity.is_phone_call ? 'Confirming…' : 'Checking location…';
+      try {
+        const gps = activity.is_phone_call ? {} : await requestLiveGPS();
+        if (!currentRender()) return;
+        const result = await store.submitCheckIn(id, gps);
+        saved = true;
+        errors.delete(id);
+        if (currentRender()) {
+          ctx.showToast(result?.confirmed ? 'Meetup confirmed together.' : 'Your confirmation is saved. Waiting for the other person.');
+          button.textContent = 'Updating meetup…';
+          await renderActive(container, ctx);
+        }
+      } catch (err) {
+        if (button.isConnected) {
+          const message = saved ? 'Your confirmation is saved. Refresh the meetup to see its status.'
+            : err.recovery || err.message || 'Could not get your current location. Check permissions and try again.';
+          errors.set(id, message);
+          errorBox.textContent = message;
+          errorBox.classList.remove('hidden');
+          if (saved) button.onclick = () => { errors.delete(id); ctx.navigate('active'); };
+        }
+      } finally {
+        busy = false;
+        if (button.isConnected) {
+          button.disabled = false;
+          button.removeAttribute('aria-busy');
+          button.textContent = errors.has(id) ? saved ? 'Refresh meetup' : 'Try again' : saved ? 'Check in again' : idleLabel;
+        }
+      }
+    };
   });
   if (store.isDemoMode()) {
     perform('[data-demo-confirm]', async button => {
@@ -187,8 +216,8 @@ function meetupCard(a, uid, past = false) {
     <p class="meetup-next">${next}</p>
     ${!confirmed && others.length ? `
       ${!a.is_phone_call ? '<p class="hint compact-copy">Confirming uses your current location once to check that you’re nearby. It stays private.</p>' : ''}
-      <button class="btn ${mine.checked_in_at ? 'btn-outline' : 'btn-primary'} btn-full" data-confirm="${escapeHtml(a.id)}">${mine.checked_in_at ? 'Check in again' : a.is_phone_call ? "We're on the call" : "We've met"}</button>
-      ${errors.has(a.id) ? `<p class="card-danger">${escapeHtml(errors.get(a.id))}</p>` : ''}
+      <button class="btn ${mine.checked_in_at ? 'btn-outline' : 'btn-primary'} btn-full" data-confirm="${escapeHtml(a.id)}">${errors.has(a.id) ? 'Try again' : mine.checked_in_at ? 'Check in again' : a.is_phone_call ? "We're on the call" : "We've met"}</button>
+      <p class="card-danger compact-copy ${errors.has(a.id) ? '' : 'hidden'}" data-checkin-error="${escapeHtml(a.id)}" role="alert">${escapeHtml(errors.get(a.id) || '')}</p>
       ${store.isDemoMode() && !a.is_phone_call ? `<button class="btn btn-outline btn-sm" data-demo-confirm="${escapeHtml(a.id)}">Simulate My Location (Demo)</button>` : ''}` : ''}
     ${store.isDemoMode() && !confirmed && others.length ? `<button class="btn btn-outline btn-sm" data-demo-partner="${escapeHtml(a.id)}">Simulate Partner Confirmation (Demo)</button>` : ''}
     ${a.status === 'active' && confirmed ? `<button class="btn btn-primary btn-full" data-complete="${escapeHtml(a.id)}">Complete meetup</button>` : ''}

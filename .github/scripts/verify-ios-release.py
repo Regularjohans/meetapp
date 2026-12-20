@@ -1,4 +1,5 @@
 """Reject an exported IPA that omits the app's privacy disclosure or release code."""
+import json
 import plistlib
 import re
 import sys
@@ -15,6 +16,9 @@ with zipfile.ZipFile(ipas[0]) as archive:
     info = plistlib.loads(archive.read('Payload/App.app/Info.plist'))
     assert info['CFBundleIdentifier'] == 'app.wannajoin.mobile'
     assert info['CFBundleVersion'] == next(iter(versions))
+    config = json.loads(archive.read('Payload/App.app/capacitor.config.json'))
+    assert config['ios']['contentInset'] == 'never', 'iOS safe-area spacing must be owned by CSS'
+    assert config['plugins']['StatusBar']['overlaysWebView'] is True, 'Status bar overlay must match CSS safe-area layout'
     privacy = plistlib.loads(archive.read('Payload/App.app/PrivacyInfo.xcprivacy'))
     assert privacy == expected_privacy, 'Bundled privacy manifest differs from release source'
     device_ids = [item for item in privacy['NSPrivacyCollectedDataTypes'] if item['NSPrivacyCollectedDataType'] == 'NSPrivacyCollectedDataTypeDeviceID']
@@ -29,6 +33,7 @@ with zipfile.ZipFile(ipas[0]) as archive:
         'public/js/ui/category-picker.js', 'public/js/ui/post.js', 'public/js/ui/explore.js',
         'public/js/ui/me.js', 'public/js/ui/comments.js', 'public/js/ui/feed.js',
         'public/js/notifications.js', 'public/js/comment-notifications.js', 'public/js/store.js',
+        'public/js/safety.js', 'public/js/ui/active.js',
         'public/styles.css', 'public/sw.js', 'public/legal/privacy.html',
     ]:
         assert archive.read('Payload/App.app/' + relative) == (repo / relative).read_bytes(), f'Bundled release code differs: {relative}'

@@ -77,6 +77,9 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
   background: rgba(250, 248, 245, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
@@ -153,6 +156,8 @@ body {
 .app-view {
   flex: 1;
   padding: 20px 16px calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 24px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -671,6 +676,8 @@ button:focus-visible {
   max-width: 480px;
   height: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
@@ -1029,7 +1036,7 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outl
 
 .card > .pill { align-self: flex-start; }
 
-#meetup-history { scroll-margin-top: 76px; margin-top: 10px; }
+#meetup-history { scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px)); margin-top: 10px; }
 .history-entry { border-color: var(--border); }
 
 .header-right { display: flex; align-items: center; gap: 8px; }
@@ -1051,7 +1058,7 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .comment-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .comment-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .comment-composer{scroll-margin-bottom:calc(var(--nav-height) + 24px)}
-.comment-entry{scroll-margin-top:76px}
+.comment-entry{scroll-margin-top:calc(76px + env(safe-area-inset-top, 0px))}
 .comments-error{margin:0;color:var(--danger)}
 
 /* Activity likes stay separate from the card's open action. */
