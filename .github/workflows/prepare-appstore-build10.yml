@@ -1,25 +1,24 @@
-name: Update Wanna Join Build 9 Draft Listing
+name: Prepare Wanna Join App Store Draft Build 10
 
 on:
   workflow_dispatch:
   push:
     branches: [codex/launch-readiness]
     paths:
-      - .github/workflows/update-appstore-build9-listing.yml
-      - .github/scripts/update-appstore-build9-listing.mjs
-      - store-assets/screenshots/build9-apple/**
+      - .github/workflows/prepare-appstore-build10.yml
+      - .github/scripts/prepare-appstore-build10.mjs
 
 permissions:
   contents: read
 
 concurrency:
-  group: wannajoin-build9-listing
+  group: wannajoin-store-draft10
   cancel-in-progress: false
 
 jobs:
-  update-draft-listing:
+  prepare-draft:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,15 +26,16 @@ jobs:
           node-version: '22'
       - name: Install Apple token signing library
         run: npm install --no-save --package-lock=false jose@6.3.1
-      - name: Upload and verify current screenshots before replacing old assets
+      - name: Exclude only China mainland and select valid build 10 for existing manual-release draft
         env:
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-        run: node .github/scripts/update-appstore-build9-listing.mjs
-      - name: Save verified draft listing status
+        run: node .github/scripts/prepare-appstore-build10.mjs
+      - name: Save verified draft changes
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wannajoin-build9-listing
+          name: wannajoin-appstore-draft10
           retention-days: 7
-          path: work/appstore-build9-listing/verified.json
+          path: work/appstore-draft10/*.json

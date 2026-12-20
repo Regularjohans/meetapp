@@ -38,7 +38,7 @@ const versions = await all(`/v1/apps/${app.id}/appStoreVersions?${new URLSearchP
 const report = {
   bundleIdentifier, appId: app.id, appName: app.attributes.name, primaryLocale: app.attributes.primaryLocale,
   contentRightsDeclaration: app.attributes.contentRightsDeclaration, checkedAt: new Date().toISOString(),
-  versions: [], appInformation: [], submissions: [], build9: [], unavailable,
+  versions: [], appInformation: [], submissions: [], build10: [], unavailable,
   limitations: ['This read-only API report does not establish agreement, pricing, privacy-label publication, or App Review correspondence status.'],
 };
 for (const version of versions) {
@@ -88,7 +88,7 @@ for (const info of infos) {
 }
 report.submissions = await optional('reviewSubmissions', async () => (await all(`/v1/reviewSubmissions?${new URLSearchParams({ 'filter[app]': app.id, 'filter[platform]': 'IOS', limit: '200' })}`))
   .map(item => ({ id: item.id, ...item.attributes })), []);
-report.build9 = (await all(`/v1/builds?${new URLSearchParams({ 'filter[app]': app.id, 'filter[version]': '9', 'filter[preReleaseVersion.version]': '1.0', 'filter[preReleaseVersion.platform]': 'IOS' })}`))
+report.build10 = (await all(`/v1/builds?${new URLSearchParams({ 'filter[app]': app.id, 'filter[version]': '10', 'filter[preReleaseVersion.version]': '1.0', 'filter[preReleaseVersion.platform]': 'IOS' })}`))
   .map(build => ({ id: build.id, number: build.attributes.version, processingState: build.attributes.processingState, usesNonExemptEncryption: build.attributes.usesNonExemptEncryption }));
 await mkdir('work/appstore-readiness', { recursive: true });
 await writeFile('work/appstore-readiness/readiness.json', JSON.stringify(report, null, 2) + '\n');

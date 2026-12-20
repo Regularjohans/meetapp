@@ -55,12 +55,18 @@ const appId = apps[0].id;
 const versions = await all(`/v1/apps/${appId}/appStoreVersions?${new URLSearchParams({ 'filter[platform]': 'IOS', 'filter[versionString]': '1.0' })}`);
 if (versions.length !== 1) throw new Error('Expected exactly one iOS 1.0 draft');
 const versionId = versions[0].id;
-async function verifyDraft() {
-  const version = (await api(`/v1/appStoreVersions/${versionId}`)).data;
-  const build = (await api(`/v1/appStoreVersions/${versionId}/build`)).data;
-  if (version.attributes.versionString !== '1.0' || version.attributes.platform !== 'IOS' || version.attributes.appStoreState !== 'PREPARE_FOR_SUBMISSION' || version.attributes.releaseType !== 'MANUAL' || build?.attributes.version !== '9' || build.attributes.processingState !== 'VALID') throw new Error('Expected manual-release iOS 1.0 draft with valid build 9 selected');
+async function verifyDraft(waitForSelection = false) {
+  const deadline = Date.now() + 20 * 60_000;
+  while (true) {
+    const version = (await api(`/v1/appStoreVersions/${versionId}`)).data;
+    const build = (await api(`/v1/appStoreVersions/${versionId}/build`)).data;
+    if (version.attributes.versionString !== '1.0' || version.attributes.platform !== 'IOS' || version.attributes.appStoreState !== 'PREPARE_FOR_SUBMISSION' || version.attributes.releaseType !== 'MANUAL') throw new Error('Expected manual-release iOS 1.0 draft');
+    if (build?.attributes.version === '10' && build.attributes.processingState === 'VALID') return;
+    if (!waitForSelection || Date.now() >= deadline || build?.attributes.version !== '9') throw new Error('Expected valid build 10 selected; listing update stopped');
+    await new Promise(resolve => setTimeout(resolve, 30_000));
+  }
 }
-await verifyDraft();
+await verifyDraft(true);
 const locales = await all(`/v1/appStoreVersions/${versionId}/appStoreVersionLocalizations?${new URLSearchParams({ 'filter[locale]': 'en-US' })}`);
 if (locales.length !== 1 || locales[0].attributes.locale !== 'en-US') throw new Error('Expected existing en-US locale');
 const locale = locales[0];
@@ -138,9 +144,9 @@ for (const name of ['keywords', 'marketingUrl', 'promotionalText', 'supportUrl',
   if (savedLocale.attributes[name] !== locale.attributes[name]) throw new Error(`Unrequested locale field changed: ${name}`);
 }
 await verifyDraft();
-await mkdir('work/appstore-build9-listing', { recursive: true });
-const report = { bundleIdentifier, appId, versionId, locale: 'en-US', build: '9', state: 'PREPARE_FOR_SUBMISSION', releaseType: 'MANUAL',
+await mkdir('work/appstore-build10-listing', { recursive: true });
+const report = { bundleIdentifier, appId, versionId, locale: 'en-US', build: '10', state: 'PREPARE_FOR_SUBMISSION', releaseType: 'MANUAL',
   description: metadata.description, reviewNotes: metadata.reviewNotes, reviewerContactsAndCredentialsPreserved: true,
   screenshots: plans.map(plan => ({ displayType: plan.displayType, width: plan.width, height: plan.height, files: plan.files, ids: plan.newIds, deliveryState: 'COMPLETE' })), checkedAt: new Date().toISOString() };
-await writeFile('work/appstore-build9-listing/verified.json', JSON.stringify(report, null, 2) + '\n');
-console.log('Verified current build 9 screenshots, public description and reviewer walkthrough. Draft remains unsubmitted.');
+await writeFile('work/appstore-build10-listing/verified.json', JSON.stringify(report, null, 2) + '\n');
+console.log('Verified current build 10 screenshots, public description and reviewer walkthrough. Draft remains unsubmitted.');
