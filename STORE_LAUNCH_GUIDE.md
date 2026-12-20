@@ -1,126 +1,119 @@
-# Wanna Join? — build 6 release handoff
+# Wanna Join? — build 10 preparation and public release handoff
 
-> **Current sign-in release (19 December 2026):** Build 7 replaces email/password with Google and Apple only. Both live providers are enabled and the public web app is updated. Build 6 and its review credentials below are historical. Complete the build-7 physical phone login/callback/deletion test before recording or resubmitting. A dedicated Google reviewer account is still needed for public store review; do not use the owner's personal account. See `SOCIAL_SIGNIN_SETUP.md` for the current release status.
+Status: **20 December 2026, build 10 preparation**. Build 10 includes the release audit fixes below; native build/upload work is in progress and delivery is not yet verified. No new store review has been submitted and neither store is verified as publicly released.
 
-Canonical project: `/home/johan/meetapp`. Public app/policies: https://regularjohans.github.io/wannajoin/ . Contact for support, deletion and safety: **regularjohans@gmail.com**.
+**Purpose:** Post activities you’re about to start, so people nearby can join if they want to. The audience is adults 18+ looking for spontaneous activities nearby.
 
-## Release identity
+Canonical project: `/home/johan/meetapp`, branch `codex/launch-readiness` in `Regularjohans/meetapp`. Public app: https://regularjohans.github.io/wannajoin/ . Support, deletion and safety contact: **regularjohans@gmail.com**.
 
-| Platform | Identifier | Release |
+## Store status and next actions
+
+| Store | Verified state | Next action |
 | --- | --- | --- |
-| Android | `app.meetapp.mobile` (preserve existing Play listing) | versionCode 6, versionName 1.0.5 |
-| iOS | `app.wannajoin.mobile` | version 1.0, build 6 |
+| Google Play | Production access remains unavailable. The latest verified closed-test count is **0 opt-ins**, with **2 people** on the selected list. Closed build 6 remains the last verified active release; build 10 is being prepared. Data Safety changes are now saved pending review, including OAuth-only account creation and required, non-ephemeral Device IDs for app functionality. | Deliver the final tested candidate to the closed track and enroll at least **12 testers continuously for 14 days**, then apply for production access. Being on the email list is not an opt-in. |
+| App Store Connect | App `6849314407`, version `1.0`, remains a draft with build 9 selected and a known physical-iPhone recording request from the earlier unresolved review. App Privacy now publishes eight collected data types, including account-linked Device ID for app functionality with no tracking. | Select the final processed build 10 when available. Resolve the recorded reviewer-access and physical-iPhone recording requests against current correspondence, then submit the updated version. |
 
-Build from the tested `codex/launch-readiness` branch in `Regularjohans/meetapp`. Use `android-release.yml` for the signed AAB and `ios-release.yml` for the signed IPA. Set `upload_to_testflight=false` to build without uploading; true uploads to App Store Connect, not public release. Never use the older build-4 artifacts for this release.
+Closed-test opt-in: **https://play.google.com/apps/testing/app.meetapp.mobile** . An internal tester must first opt out of the internal test, then opt into the closed test; internal participation does not satisfy the closed-test requirement. [Google's testing-track instructions](https://support.google.com/googleplay/android-developer/answer/9845334).
 
-## Ready-to-paste listing
+Two review items remain unresolved: a tested dedicated Google reviewer account and Apple’s requested physical-iPhone recording. No recording was found in the local release assets. The old app email/password review credentials do not work in the current social-login interface. See `SOCIAL_SIGNIN_SETUP.md`.
+
+## Release identity and implemented behavior
+
+Build 10 configuration is prepared and native build/upload work is in progress. Verify the built artifacts and processed store builds before delivery; configuration does not establish upload.
+
+| Platform | Identifier | Build 10 version |
+| --- | --- | --- |
+| Android | `app.meetapp.mobile` — preserve the existing Play listing | versionCode `10`, versionName `1.0.9` |
+| iOS | `app.wannajoin.mobile`; App Store Connect app `6849314407` | version `1.0`, build `10` |
+
+`android-release.yml` produces a signed AAB artifact. `ios-release.yml` produces a signed IPA and, when enabled, uploads it to App Store Connect. Neither workflow submits or publishes a public store release.
+
+The release candidate has three bottom tabs: **Activities**, **Posts**, and **Meetups**, with profile at the top. Activities can be joined or liked independently. Hosts can edit their activity's text, place, date, time, categories and duration; an optional meetup pin can be added with **Use my location**, opened in a map, or removed. Existing meetup confirmation and completion history are preserved.
+
+Any signed-in user can read and write activity comments without joining. New comments notify joined participants. Saved activity changes notify the distinct set of current participants, people who liked the activity and people with comments on it, excluding the editor and respecting mute/block settings. There are no private messages. In-app notifications and native FCM/APNs delivery are configured; physical-phone background delivery remains unverified. See `PUSH_NOTIFICATIONS_SETUP.md`.
+
+## Listing copy for the next release
 
 **Name:** Wanna Join?
 
-**iOS subtitle:** Make plans. Meet people.
+**iOS subtitle:** Spontaneous activities nearby
 
-**Play short description:** Find people for walks, coffee, sport and calls. Make a plan. Wanna join?
+**Play short description (80 characters):** Post activities you’re about to start, so people nearby can join if they want to
 
 **Description:**
 
-Make a plan. Meet new people. Wanna join?
+Post activities you’re about to start, so people nearby can join if they want to.
 
-Find someone for a walk, coffee, a gym session, music, helping out or a phone call. Browse activities near you or post your own with a time and meeting place.
+Going for a walk, grabbing coffee or heading to the gym? Post your activity with a time and meeting place. Browse nearby activities, like one, join if you want to, and talk in its shared comments. Phone-call activities are also available.
 
-Confirm when you've met, then share an optional story that everyone involved approves. Report, block or end a meetup whenever you need to.
+Keep upcoming and past meetups together. Confirm when you've met, then share an optional story that everyone involved approves. Report, block or end a meetup whenever you need to.
 
-For adults 18 and over.
-Support: regularjohans@gmail.com
+For adults 18 and over. Support: regularjohans@gmail.com
 
 **iOS keywords:** meetup,walk,friends,local,coffee,community,activities,gym,music
 
-**What's new:** Simpler meetup confirmation and shared stories, with improvements to sign-in and reliability.
+**What's new:** Three simple tabs, shared activity comments, likes, editable plans, optional meetup pins and activity notifications.
 
-## Privacy and app-content declarations
+Current listing screenshots show the three-tab social-login interface. Updated purpose wording is saved in both stores; Google listing changes and refreshed screenshots are saved pending review. Older build 6 assets remain historical references only. Apple mainland China is excluded and verified. Google’s closed-track “Kina” territory was removed, reducing selected territories from 178 to 177; that change is saved pending review. Hong Kong, Macao and Taiwan are unchanged.
 
-The app privacy manifest and both store-console privacy declarations are updated. Do not claim “no data collected.”
+## Privacy and app-content facts
 
-| Data | Purpose / visibility |
+The current repository privacy policy includes comments, likes, edit notifications, meetup pins and push delivery. The earlier build 6 declarations have been revised: Google Data Safety and precise-location declarations covering both saved meetup pins and private check-in are saved pending review, and Apple App Privacy now publishes Device ID alongside the existing seven data types. In particular, precise location is no longer used only for a private, temporary check-in.
+
+| Data | Current purpose and visibility |
 | --- | --- |
-| Name, email, user ID | Account and app functionality. Display name is public; email is not public. |
-| Approximate location (chosen city) | Profile/activity discovery. Public city labels. |
-| Precise location | Optional in-person confirmation only. Linked to account, sent once on tapping We've met. Never shown to another user. Deleted on end/completion or scheduled within 15 minutes. No background collection. |
-| Other user content | Activity descriptions/meeting places, text stories, approvals, reports. Activities are public; stories require everyone's approval; reports are private. |
-| App interactions | Joining, confirmation timestamps/results, completion counts and blocks, for app functionality. |
-| Photos/videos | Not collected by build 6. No camera or photo-library permissions; upload policies are disabled. |
+| Name, email, user ID | Account and app functionality. Display name is public; email is not public. Google and Apple handle provider authentication. |
+| Chosen city | Public profile/activity city labels and discovery. |
+| Optional precise meetup pin | A host can request their current location once and save it as the activity's visible map pin. It remains until changed, removed, or the activity is deleted. Text meeting places also work without a pin. |
+| Separate precise check-in location | Sent on tapping We've met, linked to the account, and private. Removed on end/completion or by scheduled cleanup within 15 minutes. It is not the public meetup pin. No background collection. |
+| User content | Activity titles/descriptions/meeting places, signed-in activity comments, text stories, approvals and reports. Stories require all included participants' approval; reports are private. |
+| App interactions | Likes, joins, confirmation times/results, completion counts, blocks and notification preferences for app functionality. |
+| Push delivery | Android Firebase automatically collects an app-installation identifier and basic app/device software metadata, including before alert permission. Separately, enabled notifications register an account-linked push token/platform with the app backend; FCM or APNs receives the destination token and activity-alert payload, including a short comment preview or edit summary. Device settings govern lock-screen previews. |
+| Photos/videos | Not supported or uploaded. No camera or photo-library permission. |
 
-No ads, sale of data or cross-app advertising tracking are implemented. Data is sent over HTTPS. Supabase processes app data in the London region. Do not mark precise location as “ephemeral processing” in Google's form: it can be stored temporarily in the database, not only memory. Apply the console's current user-directed sharing/service-provider exceptions accurately to public content and Supabase processing.
+Android currently targets API 36 (`android/variables.gradle`). When upgrading to API 37 / Android 17, replace transactional precise-location access for the optional pin and one-time check-in with the native Android location button and required manifest flag. Google states this requirement for API 37+; its precise-location declaration timeline lists 27 January 2027 enforcement. Recheck that guidance before the target upgrade. [Google minimum-scope location requirements](https://support.google.com/googleplay/android-developer/answer/17033915).
 
-Privacy policy and account-deletion request URL: https://regularjohans.github.io/wannajoin/legal/privacy.html
+There are no ads, payments, sale of data, cross-app advertising tracking or background location tracking. Supabase processes app data in London; FCM/APNs deliver native alerts. Stored location records, including saved meetup pins, are not memory-only ephemeral processing.
+
+Privacy policy and web account-deletion request: https://regularjohans.github.io/wannajoin/legal/privacy.html
 
 Terms: https://regularjohans.github.io/wannajoin/legal/terms.html
 
 Published child-safety standards: https://regularjohans.github.io/wannajoin/legal/child-safety.html
 
-Set the target audience to adults. Complete each store's rating questionnaire truthfully; the assigned rating is determined by their answers and regional rules. Declare user-generated content and location use. No in-app payments, ads, camera or background location.
+The app remains for adults **18+**. Apple’s 18+ rating and Google Play’s 18+ target audience are verified. The separate IARC content ratings, such as Teen / 12, do not replace the app’s 18+ audience restriction. Store answers declare UGC/social capabilities and location. Current features do not introduce private messaging, photos, ads or payments. Keep the console answers consistent with the facts above.
 
-## Reviewer instructions
+## Current reviewer walkthrough
 
-Use the working review account in the store's private review-credentials fields. Never place its password in the public listing or repository. Email/password sign-in is under **Me** and needs no verification code for the existing reviewer account. Google/Apple providers are currently disabled and their buttons are hidden.
+Supply tested dedicated Google review credentials only in each store's private app-access/review fields. No reviewer credentials are included here. Google/Apple passwords are entered with the provider, not in an app email/password form.
 
-1. Open the app, visit **Me**, and sign in with the supplied review account.
-2. Browse **Explore** and post an activity under **Post**. Phone calls work across cities without GPS.
-3. A second account joins the same activity. In-person participants tap **We've met** within ten minutes while within 200 metres. Grant foreground precise location when prompted. Each sample must be no older than two minutes and have reported accuracy of 100 metres or better. No camera is used.
-4. For remote testing, choose **Phone call only**; both accounts tap **We're on the call**. The app arranges calls; it does not provide an in-app voice-call service.
-5. **Report Safety Issue**, **Report / Block** and **End Meetup** are in the meetup screen. Report/block are also available on public activities/stories. Blocking from a meetup ends that meetup.
-6. Complete the meetup. Enter a text story and tap **Share for Approval**. It remains private until all included participants approve in **Humans Out There**.
-7. **Me → Delete My Account** shows an explicit confirmation. Test permanent deletion with a disposable account, not the shared reviewer login. Web deletion requests are also available at the privacy-policy URL without installing the app.
+1. Open the final candidate build, open the profile icon and choose **Continue with Google** or **Continue with Apple**. The same button signs in or creates the app account. Accept the 18+/Terms agreement where requested.
+2. In **Activities**, browse plans or tap **+ Create activity**. Enter a title, description, city, meeting place, date, time and duration. **Use my location** adds an optional visible meetup pin; the text location works without it.
+3. Open the activity details/comments. Like or unlike the activity and add a comment without joining. The host can choose **Edit activity**; saving a real change creates one update notification per interested recipient. Saving unchanged details creates none. **Mute notifications** is available in the activity view.
+4. Join with a second account. New comments notify joined participants; likes and authored comments also qualify a person for future activity-edit alerts. Notification settings and blocks are respected. Native background alerts need notification permission; they have not yet been verified on physical phones.
+5. In **Meetups**, upcoming plans appear nearest first, with past meetups below. For in-person confirmation both participants tap **We've met** within ten minutes while within 200 metres. Samples must be at most two minutes old with accuracy of 100 metres or better. For remote review, choose a phone-call activity and both tap **We're on the call**; no GPS is needed. The app does not provide an in-app voice-call service.
+6. Complete the meetup and add an optional text story. It appears publicly in **Posts** only after all included participants approve. Report/block controls remain on activities, comments, posts and meetup participants; meetup controls include reporting and ending the meetup.
+7. On a disposable app account, use **Profile → Delete account → Delete My Account**, personally complete permanent deletion and show the successful signed-out result plus any provider-disconnection instructions. Verify the deleted account’s own content is gone from the other phone. Keep reviewer credentials separate from this disposable account. The privacy page also accepts deletion requests without installing the app.
 
-Record the requested physical-iPhone review video with build 6: launch, login, Explore, Post, report/block controls, and the account-deletion confirmation. Add the two-person confirmation/story flow if possible. A browser demo or simulator recording does not replace a request for a physical device. The current Guideline 2.1 message was verified in App Store Connect: Apple explicitly requires this recording and physical-device testing before resubmission.
+Apple’s recording request covers launch, login, browsing/posting, report/block controls and successful account deletion on a physical iPhone. Record those actions with the final build 10 candidate and attach the recording privately before resubmission. A browser demo or simulator recording does not establish physical-device testing.
 
-## Before public launch
+## Release audit fixes and ongoing responsibilities
 
-- Confirm the signed build is installed on a real iPhone and Android device. Test denied location and accurate location outdoors, two accounts, reports, block/end, and deletion with a disposable account.
-- Upload build 6, replace screenshots/copy showing camera, vault, or photo capture, and update App Privacy/Data Safety/app-access answers. Existing brand icons can stay. Store console completion and review acceptance must be verified there.
-- Keep review credentials working and supply the requested video privately in App Store Connect.
-- Monitor both `content_reports` and `safety_flags` in the Supabase dashboard plus the public email. Investigate reports, remove prohibited posts and ban abusive accounts. A basic server-side phrase filter rejects some explicit abuse in public names, cities, activities and stories. It is deliberately limited and does not replace human moderation; expand the private blocked-term list based on real reports. No automatic email alert or fixed response-time promise is configured.
-- The `wannajoin-expire-meetup-locations` cron job must stay enabled every five minutes. A successful scheduled execution was verified on December 19, 2026. The legacy photo cleanup job remains disabled. Verify cron successes after deployment.
-- Supabase currently warns that leaked-password protection is disabled. The dashboard says this feature requires the Pro plan; no paid upgrade was made. This is separate from the photo-free release.
+The build 10 source includes the Device ID privacy manifest declaration, accurate Firebase installation-identifier wording, account deletion cleanup for participant/approval identifiers on retained shared stories, and Google OAuth access revocation when the existing session token is available. Google verification matches both the authenticated user’s Google subject and this app’s OAuth audience before revocation; no new provider-token persistence was added. Missing or expired provider tokens do not prevent deleting app data; the app supplies manual provider-disconnection instructions. The updated `delete-account` Edge Function is deployed as version 7 with JWT verification enabled and both shared provider helpers. Packaging fix `a3aaa66` adds `PrivacyInfo.xcprivacy` to the Xcode app resources and makes CI fail if the exported IPA omits the app manifest. The actual build 10 IPA check is still pending.
 
-This handoff prepares the app and submission material; it does not establish approval or guarantee a flawless review.
+The hosted deletion migration `20261220155134_clear_deleted_story_participants.sql` is applied. Its rollback-only regression passed: owned activities/pins, comments, likes, notifications/preferences, push jobs/devices, Apple tokens and shared-story identifiers were removed; other authors’ content and publication/consent state were preserved. The 48 targeted auth/deletion unit tests and Deno check passed; the complete 120-test unit suite also passed before commit `9951482`. These tests do not substitute for disposable-account deletion on a phone.
 
-## Policy references checked
+**Developer responsibility:** monitor `content_reports`, `safety_flags` and the public support/safety mailbox; review reports promptly, remove confirmed prohibited content, ban offending accounts and report child sexual abuse/exploitation to the appropriate authorities as required by law. The app stores reports and applies a limited phrase filter; it does not automatically review reports or ban accounts in real time. Published child-safety wording now describes this manual process and includes comments. This ongoing work is required by [Apple’s UGC rules](https://developer.apple.com/app-store/review/guidelines/#user-generated-content) and [Google’s UGC](https://support.google.com/googleplay/android-developer/answer/9876937) and [child-safety standards](https://support.google.com/googleplay/android-developer/answer/14747720), including for an 18+ app.
 
-- Apple review guidelines: https://developer.apple.com/app-store/review/guidelines/
-- Google user data policy: https://support.google.com/googleplay/android-developer/answer/10144311
-- Google's in-app and web account deletion requirements: https://support.google.com/googleplay/android-developer/answer/13327111
+Still outstanding: tested private Google reviewer access, Apple’s requested physical-iPhone recording, and physical-phone confirmation/completion, disposable-account deletion and background push checks. The owner can use an iPhone tonight. Store approval remains a store decision.
 
-## Verified delivery status (December 19, 2026)
+## Verification and historical evidence
 
-- Signed Android build 6: GitHub Actions run 50499715583 succeeded. File: `store-assets/wannajoin-play-v1.0.5-build6-signed.aab`.
-- Signed iOS build 6: run 50501493264 rebuilt the tested commit `44b5a90` and uploaded successfully to App Store Connect with no errors. File: `store-assets/wannajoin-ios-v1.0-build6.ipa` matches that uploaded artifact. Apple processing has completed and build 1.0 (6) is Testing for the existing Internal Testers group. It has not been resubmitted for public App Store review.
-- Apple's upload returned two future-requirement warnings: from April 2027 it requires a minimum deployment target of iOS 15 and the iOS 27 SDK/Xcode 27. Build 6 uses minimum iOS 14 and iOS 26.5 SDK; Apple accepted this December 2026 upload. Update the build toolchain before that deadline.
-- Packaged assets checked: correct iOS bundle/build, new meetup flow, local Supabase library, public support email, and no camera/photo usage keys. Android manifest has no camera or background-location permission. Android target SDK is 36.
-- 37 unit tests pass, and transactional database integration tests pass. Reviewer email/password login verified in the browser.
-- The public PWA and legal pages are deployed on both repository Pages sites. The canonical URL above serves the new privacy policy.
-- Google Play production access is blocked: console shows 1 tester; it requires at least 12 continuously opted-in testers for 14 days before applying for production. No public launch is possible yet.
-- Google Play listing copy and three current screenshots have been saved for review. New screenshots in `store-assets/screenshots/build6-play/` are direct captures of the app in local Demo Mode; they contain illustrative content. The older screenshot folders are historical and show retired features; do not reuse them.
-- A foreground precise-location declaration was saved for review, accurately describing one-time access and API 36. Before targeting Android 17/API 37, implement the native Android location button; do not simply raise the target SDK.
-- Google Play Data Safety now declares account data, city, temporary precise location, app interactions and text content; photos were removed. The canonical privacy URL is supplied for account/data-deletion requests.
-- Google Play review access now contains two working email/password accounts and two-person meetup instructions, replacing the outdated magic-link instructions. Credentials are stored only in private review fields, not this repository.
-- Android build 6 was uploaded to the existing Alpha closed-test track. Build, listing text/screenshots and Data Safety changes were submitted together; the console now shows changes under review, with automated checks preceding review. This is a closed-test release, not production. Validation found no blocking errors; its only warning concerns a deobfuscation file, which is not generated because `minifyEnabled` is false. Google reports a 3.41 MB new-install download.
-- The Play public support email and child-safety contact are both verified as `regularjohans@gmail.com`.
-- Apple listing description, subtitle, keywords, review credentials/notes and private review contact have been saved. Build 6 is selected. Public release is manual so physical-device testing can happen first.
-- Apple App Privacy now declares name, email, user ID, coarse/precise location, other user content and product interaction for app functionality, linked to the account and not used for tracking. Photo/video collection was removed. Age rating remains 18+ (regional equivalents); UGC/social capabilities and shared location are declared.
-- Apple screenshots showing retired features were replaced with two current iPhone-layout captures; one current iPad-layout capture was added. Files are in `store-assets/screenshots/build6-apple/`. These are direct browser renders of the app in Demo Mode, with illustrative content, not photographs or physical-device recordings. Replace with real-device captures if testing reveals platform differences.
-- TestFlight beta description, feedback email, privacy URL, review contact/credentials and build-specific outdoor test instructions are saved. The existing internal group has access to build 6; invited testers still need to accept their invitation and install it.
-- The old App Review reply draft was corrected for build 6 and saved as a draft. Apple’s actual Guideline 2.1 request requires a physical-iPhone recording and device QA. No new reply or public App Store resubmission was sent without that recording.
-- Android build 6 is now published and shown as available to internal testers on track `4700027638385299020`. The existing Wanna Join? tester list is enabled. The internal invitation page was verified for the account used in Play Console. Installation may take time to propagate.
-- Public descriptions and release notes were shortened on both platforms at the owner's request. The Play release name is now simply `6 (1.0.5)`. The revised Play listing was submitted for review; the closed-test review remains separate from the available internal build.
-- Both signed release artifacts were checked and point to the same live backend. No app-code changes or rebuild were needed for these store updates.
-
-## Live outdoor test
-
-Android internal invitation: https://play.google.com/apps/internaltest/4700027638385299020
-
-1. On Android, open the invitation with an email already on the Wanna Join? tester list, accept it, and install/update to 1.0.5 (6). Internal testing does not count toward Google's separate 12-person/14-day closed-test requirement.
-2. On iPhone, accept the existing TestFlight invitation and install Wanna Join? 1.0 (6).
-3. Create or sign into separate app accounts under Me. Both releases use the live backend; do not use Demo Mode or the shared store-review accounts for personal testing.
-4. One person posts a walk with your city, time and public meeting place. The other joins. With internet and precise foreground location enabled, both tap We've met while together outdoors, within ten minutes.
-5. Complete the meetup, add an optional story, and approve it from both accounts. Test report/block/end on a separate disposable meetup.
-6. Record the physical-iPhone flow for Apple, including launch, registration/login, posting, report/block and deletion with a disposable account. Attach it before resubmitting the public App Store version.
+- **Build 9 backend:** rollback-only activity-editing, comments-permissions, push-delivery and meetup-handshake SQL fixtures all passed on 20 December. Temporary accounts, activities and device tokens were removed by rollback. These tests do not establish physical-phone behavior.
+- **Build 7 physical sign-in, user-reported on 20 December:** the owner signed in with Google and posted on Android; Julie signed in with Apple on iPhone, saw the post and joined. This evidence applies to those build 7 flows; build 10 phone testing remains outstanding. Physical meetup completion, disposable-account deletion and native background alerts remain unverified in this handoff.
+- **Build 7 delivery, 19 December:** Android run `50534919230` produced `1.0.6 (7)`; iOS run `50540464422` uploaded `1.0 (7)`. Both became available to their internal groups. Julie's iPhone 13 mini installation was recorded. These were test releases.
+- **Build 6 delivery, 19 December:** Android run `50499715583` and iOS run `50501493264` succeeded. Build 6 was made available to internal testing and uploaded to the closed Play track. It was not a public App Store release. Earlier email/password reviewer access was tested for that build only.
+- **Historical Apple upload warning:** the accepted build 6 upload warned of an April 2027 minimum iOS 15 deployment target and iOS 27 SDK/Xcode 27 requirement. Those were future requirements at the December 2026 upload, not a rejection of that build.
+- **Historical store metadata:** build 6 privacy declarations removed photos and declared account data, city, precise location, text content and interactions. Apple age rating was 18+ with UGC/social and shared-location answers. Build 6 screenshots in `store-assets/screenshots/build6-play/` and `build6-apple/` are browser Demo Mode captures, not physical-device recordings.
+- **Historical Apple review:** the December 19 handoff recorded Guideline 2.1 requesting a physical-iPhone recording and device QA. A reply draft was saved, but no replacement recording or public resubmission was sent. The current draft still needs the requested physical-iPhone recording before resubmission.
+- **Operational controls already configured:** reports are stored in `content_reports` and `safety_flags`; the developer handles them with the public support email. The private check-in cleanup cron runs every five minutes. FCM/APNs provider configuration and notification dispatch are enabled; provider checks sent no real-device messages.

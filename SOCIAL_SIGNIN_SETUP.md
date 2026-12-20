@@ -1,10 +1,16 @@
-# Google and Apple sign-in — build 7
+# Google and Apple sign-in — build 10 preparation
 
 The app now offers only **Continue with Google** and **Continue with Apple**. The same button creates an account on first use and signs in on later use. There are no app passwords, magic links, email codes, or app confirmation emails. Google and Apple may still require their normal account authentication. The existing 18+ / Terms agreement remains. The button logos are official provider artwork; the bundled Google button font is a 4.2 KB subset.
 
-## Release status
+## Release status — 20 December 2026
 
-Implementation passes 53 automated tests. Both live providers are configured. Android build run `50534919230` produced 1.0.6 / 7; iOS upload run `50540464422` produced 1.0 / 7. Both contain only Google/Apple sign-in UI and the correct live backend. Build 7 is available to both internal test groups: iOS 1.0 (7), Android 1.0.6 (7). TestFlight reports Julie's iPhone 13 mini on iOS 26.5 has installed 1.0 (7). The owner reported successful Google sign-in and posting on Android, and Julie reported successful Apple sign-in, seeing that post, and joining it on iPhone on 20 December 2026. Further lifecycle and account-deletion checks remain required before public submission.
+The configured build 10 releases are Android **1.0.9 (10)** (`app.meetapp.mobile`) and iOS **1.0 (10)** (`app.wannajoin.mobile`, App Store Connect app `6849314407`). Both providers are configured. The candidate includes Activities / Posts / Meetups navigation, profile at the top, public activity comments, likes, editable activities, optional visible meetup pins and activity notifications. It keeps the same Google/Apple login flow.
+
+Build 10 native build/upload work is now in progress with the privacy and deletion audit fixes; delivery is not yet verified. No new review has been submitted. Closed build 6 is the last verified active Play release; build 10 is being prepared for delivery. App Store version 1.0 is a draft with build 9 selected and an unresolved physical-iPhone recording request. Build 10 must replace it after processing. These states do not establish public release. See `STORE_LAUNCH_GUIDE.md` for current track links and shipping actions.
+
+The owner reported successful Google sign-in and posting on Android build 7; Julie reported successful Apple sign-in, seeing that post and joining on iPhone build 7 on 20 December. That is completed testing evidence for those flows. It does not establish build 10 physical-device testing, meetup completion, disposable-account deletion, cancellation/cold-launch variants or background notification delivery.
+
+A dedicated Google reviewer account is still requested from the owner. The old app email/password credentials do not work in the current social-login interface. Apple’s physical-iPhone recording request remains outstanding. No replacement recording has been supplied in the local handoff.
 
 ## Provider configuration
 
@@ -20,32 +26,35 @@ Implementation passes 53 automated tests. Both live providers are configured. An
 
 ## Account deletion
 
+Google sign-in requests basic identity only and does not request offline access. Supabase returns an initial provider access token but does not refresh or manage Google tokens. The app uses no Google data API and adds no separate Google-token storage. On deletion, an already available Google session token is sent to the authenticated deletion function. The server calls Google tokeninfo and checks the Google subject against the authenticated user’s linked identity and the audience against the configured OAuth client before revoking it. Missing or expired tokens still allow app-account deletion and show a Google Account connections link for manual disconnection. Another user’s or another OAuth client’s token is never revoked. See [Supabase provider-token behavior](https://supabase.com/docs/guides/auth/social-sign-in), [Google’s deletion/revocation guidance](https://developers.google.com/identity/siwg/best-practices) and [Google’s own POST/header tokeninfo implementation](https://github.com/googleapis/google-auth-library-nodejs/blob/main/src/auth/oauth2client.ts).
+
+
 The authenticated `save-apple-signin` Edge Function validates an Apple refresh token with Apple, verifies the returned identity token using Apple's public keys and matches the subject to the authenticated user's Apple identity. It stores the token in `apple_signin_tokens`, which has RLS enabled and no anonymous/authenticated privileges. Only the server service role can access it. Account deletion revokes this token, signs out all Supabase sessions, then deletes the account and cascaded records. Missing legacy tokens do not prevent deletion; the app provides Apple's documented manual disconnection instructions after successful deletion. Never place tokens or provider secrets in logs, public metadata or source control.
 
-Deploy `save-apple-signin` and `delete-account` together with `_shared/apple-auth.js`; keep JWT verification enabled. The database migration is `20261219201115_apple_signin_revocation.sql`; it is applied to the live project. Both functions are deployed. Anonymous calls return 401, and the token table denies reads and writes by both anonymous and signed-in app users.
+Deploy `save-apple-signin` and `delete-account` with `_shared/apple-auth.js` and `_shared/google-auth.js`; keep JWT verification enabled. The updated deletion function is deployed as version 7 with JWT verification enabled for the build 10 candidate. The database migration is `20261219201115_apple_signin_revocation.sql`; it is applied to the live project. `save-apple-signin` remains deployed, and `delete-account` now includes Google token verification/revocation. Anonymous calls return 401, and the token table denies reads and writes by both anonymous and signed-in app users.
 
-## Verification before distribution
+## Current review access and remaining verification
 
-1. Verify Google and Apple authorization endpoints both reach the actual provider (no disabled-provider, redirect mismatch or invalid-client errors).
-2. On both platforms: first sign-in, sign-out/sign-in, browser cancellation, app return while running, and app return from cold launch.
-3. Verify provider failures show a recoverable message and the buttons can be retried; no email/password UI appears.
-4. Verify Apple private email users can edit a sensible display name; never use the private relay address as a public name.
-5. Verify Apple revocation tokens are inaccessible to both anonymous and ordinary signed-in database clients.
-6. Test deletion using a disposable Apple app account and a disposable Google app account. Deleting the Wanna Join account must not delete the person's Google/Apple account.
-7. Update Apple/Google private review instructions: the former email/password review credentials no longer apply to build 7. Resolve any store-specific review access requirements before resubmitting. Record the actual new iPhone build, not build 6.
+Provide a tested dedicated Google account in the private review/app-access fields for both stores; do not supply the owner's personal account or put credentials in public metadata. Reviewers use **Profile → Continue with Google**. Apple sign-in is also available. There is no separate app profile-registration form or app email/password login. The existing age/Terms agreement still applies.
 
-The app uses the existing Capacitor system-browser plugin and PKCE callbacks, with no extra mobile authentication SDK. Google/Apple passwords are entered only with the provider. The in-app WebView never navigates to provider login pages.
+Update private review instructions to the final candidate's **Activities**, **Posts** and **Meetups** tabs, profile at the top, **+ Create activity**, shared comments and host **Edit activity**. The full walkthrough, including likes, optional meetup pins, notifications and deletion, is in `STORE_LAUNCH_GUIDE.md`.
 
-## Live activation checks — 19 December 2026
+The outstanding physical-device evidence covers meetup confirmation/completion, disposable Apple/Google app-account deletion and background alerts. Cancellation and cold-launch OAuth-return variants were not established by the successful build 7 login reports. Existing automated provider/permission tests passed, but should not be described as those unperformed phone tests. The requested recording must show the final candidate on a physical iPhone, including actual permanent deletion of a disposable account, the successful signed-out result and any provider-disconnection instructions. Verify its own content disappears from the other phone. Showing only the confirmation dialog does not complete this check.
 
-- Public auth settings report both Google and Apple enabled.
-- Both authorization routes return 302 to their correct providers. Actual Google account chooser and Apple sign-in screen load without redirect/client errors.
-- Both provider token endpoints return `invalid_grant` (not `invalid_client`) for a deliberately invalid refresh token, checking credential recognition without using or changing a user session. This does not replace a full real-account login.
-- Private Apple token table and JWT-protected Edge Functions retain their previous access checks.
-- Both repository main branches now include `b8f7293`; canonical GitHub Pages deployment succeeded (run `50540442628`).
-- iOS build 7 upload succeeded in run `50540464422`; build `6e2d693b-78f9-4821-9321-cd02b9f3444d` is Testing in Internal Testers (2 testers), with updated What to Test saved. Android 7 (1.0.6) is Active / Available for internal testers, release 2 in track `4700027638385299020`. Google Play reports a 3.45 MB install; the only validation warning is the optional missing deobfuscation map (R8 is not enabled).
+The app’s purpose is: “Post activities you’re about to start, so people nearby can join if they want to.” It is for adults 18+ seeking spontaneous activities nearby.
+
+The app uses the Capacitor system browser and PKCE callbacks. Provider passwords are entered only on Google/Apple pages. The in-app WebView does not host provider login pages. Deleting the Wanna Join account does not delete the person's Google or Apple account.
+
+## Historical activation evidence — builds 7, 19–20 December 2026
+
+- Public auth settings reported both Google and Apple enabled.
+- Both authorization routes returned 302 to their correct providers. The Google account chooser and Apple sign-in screen loaded without redirect/client errors.
+- Both provider token endpoints returned `invalid_grant` (not `invalid_client`) for a deliberately invalid refresh token, checking credential recognition without using or changing a user session. This does not replace a full real-account login.
+- The private Apple token table and JWT-protected Edge Functions passed their access checks.
+- Both repository main branches included `b8f7293`; canonical GitHub Pages deployment succeeded (run `50540442628`).
+- iOS build 7 upload succeeded in run `50540464422`; build `6e2d693b-78f9-4821-9321-cd02b9f3444d` was Testing in Internal Testers (2 testers), with updated What to Test saved. Android 7 (1.0.6) was Active / Available for internal testers, release 2 in track `4700027638385299020`. Google Play reported a 3.45 MB install; the only validation warning was the optional missing deobfuscation map (R8 is not enabled).
 - Full Google web login verified on 19 December 2026 using the owner's approved account: profile loaded, the session survived a page reload, Sign Out returned to the social-login form, and a second Google login succeeded. The existing profile was retained. The first attempt expired while waiting for phone approval (`OAuth state has expired` in the auth logs); a fresh attempt succeeded without configuration or code changes. No app password or confirmation email was required.
 - Device update — 20 December 2026 (user-reported): Google sign-in and posting work on Android; Julie signed in with Apple on iPhone, saw the Android activity, and joined it. This verifies those two native sign-in paths for these testers. Physical meetup confirmation/completion, cancellation/cold-launch variants, and disposable-account deletion remain unverified.
-- Public store submission remains on hold for the physical iPhone recording and a dedicated Google reviewer account. Old app email/password reviewer credentials do not work in build 7. Apple and Google require usable social-login account details for review; do not expose the owner's personal account.
+- The build 7 handoff had not resubmitted the public store version: a dedicated Google reviewer account and the requested physical-iPhone recording were outstanding. The current build 10 preparation status is recorded above; historical email/password review credentials remain unsuitable.
 
-Review-access requirements: [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) and [Google Play](https://support.google.com/googleplay/android-developer/answer/15748846). A dedicated Google reviewer account must be supplied and tested before the public submission; the existing build-6 email provider remains temporarily available for its already-pending review, while build 7 has no email-login interface. Disable Email when that older review is superseded.
+Review-access references: [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) and [Google Play](https://support.google.com/googleplay/android-developer/answer/15748846). The email provider was left enabled for older build 6 review access; that historical compatibility setting does not add an email-login interface to the current social-login interface. Revisit it only after older review access is superseded and replacement social review access is working.
