@@ -2,6 +2,8 @@
 
 Status: **20 December 2026, build 11 delivered to internal testers**. Android **1.0.10 (11)** is available in Google Play internal testing (release 6, verified 18:49 Oslo). iOS **1.0 (11)** is valid and in TestFlight beta testing for the existing Internal Testers group (verified 18:50 Oslo); App Store version 1.0 selects build 11 in its manual-release draft. No new store review has been submitted and neither store is verified as publicly released.
 
+**Julie’s TestFlight access:** read-only verification run `50659452895` confirmed one existing Julie tester in Internal Testers with access to **1.0 (11)** at 18:53 Oslo. No tester, role or account settings were changed. Both Johan’s Android update and Julie’s iPhone update are ready for physical-phone testing.
+
 **Purpose:** Post activities you’re about to start, so people nearby can join if they want to. The audience is adults 18+ looking for spontaneous activities nearby.
 
 Canonical project: `/home/johan/meetapp`, branch `codex/launch-readiness` in `Regularjohans/meetapp`. Public app: https://regularjohans.github.io/wannajoin/ . Support, deletion and safety contact: **regularjohans@gmail.com**.
