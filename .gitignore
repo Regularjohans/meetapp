@@ -9,6 +9,7 @@ node_modules/
 *.mobileprovision
 IOS_SIGNING_BACKUP.txt
 android/app/build/
+android/app/google-services.json
 android/.gradle/
 android/build/
 ios/App/Pods/
