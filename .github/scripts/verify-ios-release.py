@@ -1,0 +1,28 @@
+"""Reject an exported IPA that omits the app's privacy disclosure or release code."""
+import plistlib
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+repo = Path(__file__).resolve().parents[2]
+ipas = list(Path(sys.argv[1]).glob('*.ipa'))
+assert len(ipas) == 1, 'Expected exactly one exported IPA'
+expected_privacy = plistlib.loads((repo / 'ios/App/App/PrivacyInfo.xcprivacy').read_bytes())
+versions = set(re.findall(r'CURRENT_PROJECT_VERSION = (\d+);', (repo / 'ios/App/App.xcodeproj/project.pbxproj').read_text()))
+assert len(versions) == 1, 'Debug/release build numbers must agree'
+with zipfile.ZipFile(ipas[0]) as archive:
+    info = plistlib.loads(archive.read('Payload/App.app/Info.plist'))
+    assert info['CFBundleIdentifier'] == 'app.wannajoin.mobile'
+    assert info['CFBundleVersion'] == next(iter(versions))
+    privacy = plistlib.loads(archive.read('Payload/App.app/PrivacyInfo.xcprivacy'))
+    assert privacy == expected_privacy, 'Bundled privacy manifest differs from release source'
+    device_ids = [item for item in privacy['NSPrivacyCollectedDataTypes'] if item['NSPrivacyCollectedDataType'] == 'NSPrivacyCollectedDataTypeDeviceID']
+    assert len(device_ids) == 1, 'App privacy manifest must declare push device identifiers'
+    device = device_ids[0]
+    assert device['NSPrivacyCollectedDataTypeLinked'] is True
+    assert device['NSPrivacyCollectedDataTypeTracking'] is False
+    assert device['NSPrivacyCollectedDataTypePurposes'] == ['NSPrivacyCollectedDataTypePurposeAppFunctionality']
+    for relative in ['public/js/live-store.js', 'public/js/ui/me.js', 'public/sw.js', 'public/legal/privacy.html']:
+        assert archive.read('Payload/App.app/' + relative) == (repo / relative).read_bytes(), f'Bundled release code differs: {relative}'
+print('Verified exported IPA: app privacy manifest includes linked, nontracking Device ID for app functionality; release version, account-deletion code, service worker and privacy policy match source.')

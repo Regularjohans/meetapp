@@ -103,6 +103,9 @@ jobs:
             -exportPath build/export \
             -exportOptionsPlist ExportOptions.plist
 
+      - name: Verify exported app privacy manifest and release code
+        run: python3 .github/scripts/verify-ios-release.py ios/App/build/export
+
       - name: Upload .ipa Artifact
         uses: actions/upload-artifact@v4
         with:
