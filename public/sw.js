@@ -47,15 +47,17 @@ self.addEventListener('install', (event) => {
       .open(CACHE_NAME)
       .then(async (cache) => {
         try {
-          const entries = await Promise.all(APP_SHELL_ASSETS.map(async (asset) => {
+          const entries = await Promise.allSettled(APP_SHELL_ASSETS.map(async (asset) => {
             // A new URL bypasses both an older worker and the browser's HTTP cache.
             const url = new URL(asset, self.location.href);
             url.searchParams.set('__shell', CACHE_NAME);
             const response = await fetch(url, { cache: 'no-store' });
             if (!response.ok) throw new Error(`Could not cache ${asset}: ${response.status}`);
-            return [asset, response];
+            // Consume each response immediately so pending bodies cannot stall later fetches.
+            await cache.put(asset, response);
           }));
-          await Promise.all(entries.map(([asset, response]) => cache.put(asset, response)));
+          const failure = entries.find(entry => entry.status === 'rejected');
+          if (failure) throw failure.reason;
         } catch (error) {
           await caches.delete(CACHE_NAME);
           throw error;

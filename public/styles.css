@@ -976,7 +976,7 @@ button:focus-visible {
 .category-picker-toggle { display: flex; justify-content: space-between; align-items: center; gap: 24px; min-height: 44px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: .88rem; cursor: pointer; }
 .category-picker-toggle[aria-expanded="true"] { border-color: var(--primary); }
 .category-picker-panel { position: absolute; inset: auto 0 auto; z-index: 15; margin-top: 6px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-md); }
-.category-options { max-height: min(280px, 42dvh); overflow-y: auto; overscroll-behavior: contain; margin-top: 6px; }
+.category-options { max-height: 280px; max-height: min(280px, 42dvh); overflow-y: auto; overscroll-behavior: contain; margin-top: 6px; }
 .category-option-group { border: 0; margin: 0; padding: 0; min-width: 0; }
 .category-option-group legend { width: 100%; padding: 10px 8px 4px; color: var(--text-muted); font-size: .74rem; font-weight: 600; }
 .category-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px; border-radius: 6px; cursor: pointer; font-size: .88rem; }
