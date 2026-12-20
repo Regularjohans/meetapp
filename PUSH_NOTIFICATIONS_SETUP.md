@@ -15,7 +15,7 @@ The app has durable in-app notifications for joined activity participants. Nativ
 
 ## Provider configuration still required
 
-No app-specific Android Firebase configuration, FCM service account or APNs delivery key was present when implemented. Build 7's iOS provisioning profile has no `aps-environment` entitlement. Background alerts have not been verified on physical phones. Source and database tests do not establish device delivery.
+Provider setup is in progress. Apple Push Notifications is now enabled for `app.wannajoin.mobile`, and the new `WannaJoin_AppStore_Push` distribution profile was verified to contain the production `aps-environment` entitlement. The two GitHub profile secrets were updated. Background alerts have not been verified on physical phones. Source and database tests do not establish device delivery.
 
 ### Android
 
@@ -26,9 +26,9 @@ No app-specific Android Firebase configuration, FCM service account or APNs deli
 
 ### iPhone
 
-1. Enable Push Notifications on Apple App ID `app.wannajoin.mobile` in team `25WN6K2H3T`.
+1. Done on 20 December 2026: Push Notifications enabled on Apple App ID `app.wannajoin.mobile` in team `25WN6K2H3T`.
 2. Create or select an APNs key permitted for that app in production. The Sign in with Apple key alone does not establish push permission.
-3. Regenerate the distribution provisioning profile with the push entitlement. Update GitHub secrets `APPLE_PROVISIONING_PROFILE_BASE64` and `APPLE_PROVISIONING_PROFILE_NAME`. The release workflow now checks for production `aps-environment` before archiving.
+3. Done: generated `WannaJoin_AppStore_Push` with the existing distribution certificate and updated GitHub secrets `APPLE_PROVISIONING_PROFILE_BASE64` and `APPLE_PROVISIONING_PROFILE_NAME`. The release workflow checks for production `aps-environment` before archiving. [Provisioning run](https://github.com/Regularjohans/meetapp/actions/runs/50642510897) succeeded; the private API key was used only inside GitHub Actions.
 4. Set Edge secrets `APNS_PRIVATE_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID=25WN6K2H3T`, `APNS_TOPIC=app.wannajoin.mobile`, `APNS_ENVIRONMENT=production`.
 5. TestFlight and App Store builds use production APNs. Sandbox testing needs a development entitlement/profile and matching sandbox provider configuration.
 
