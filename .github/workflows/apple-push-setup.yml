@@ -1,0 +1,33 @@
+name: Prepare Wanna Join Apple Push Profile
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configure-push-profile:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install token signing library
+        run: npm install --no-save --package-lock=false jose@6.3.1
+      - name: Enable capability and create distribution profile
+        env:
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APPLE_PROVISIONING_PROFILE_NAME: ${{ secrets.APPLE_PROVISIONING_PROFILE_NAME }}
+        run: node .github/scripts/prepare-apple-push.mjs
+      - name: Save provisioning profile
+        uses: actions/upload-artifact@v4
+        with:
+          name: wannajoin-push-profile
+          retention-days: 1
+          path: |
+            work/apple-push-profile/WannaJoin_AppStore_Push.mobileprovision
+            work/apple-push-profile/metadata.json
