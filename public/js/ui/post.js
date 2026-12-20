@@ -8,6 +8,9 @@ function minutes(time) {
   return Number.isFinite(hours) && Number.isFinite(mins) ? hours * 60 + mins : NaN;
 }
 function clock(value) { return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
+function durationOptions(count, selected) {
+  return Array.from({ length: count }, (_, value) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${String(value).padStart(2, '0')}</option>`).join('');
+}
 
 export async function renderPost(container, ctx) {
   cleanupCategoryPickers();
@@ -73,11 +76,17 @@ export async function renderPost(container, ctx) {
         </div>
         <input id="post-date" class="input" name="activity_date" type="date" ${editing ? '' : `min="${today}"`} value="${escapeHtml(date)}" required />
       </div>
-      <div class="field-grid">
-        <div class="field"><label class="label" for="post-start">Start time</label>
+      <div class="field-grid post-time-fields">
+        <div class="field"><label class="label" for="post-start">Meetup time</label>
           <input id="post-start" class="input" name="start_time" type="time" value="${escapeHtml(start)}" required /></div>
-        <div class="field"><label class="label" for="post-duration">Duration (minutes)</label>
-          <input id="post-duration" class="input" name="duration" type="number" min="1" max="1439" step="1" value="${duration}" required /></div>
+        <div class="field"><span id="post-duration-label" class="label">Duration</span>
+          <div class="duration-clock" role="group" aria-labelledby="post-duration-label">
+            <label class="sr-only" for="post-duration-hours">Hours</label>
+            <select id="post-duration-hours" class="select" name="duration_hours" required>${durationOptions(24, Math.floor(duration / 60))}</select>
+            <span aria-hidden="true">:</span>
+            <label class="sr-only" for="post-duration-minutes">Minutes</label>
+            <select id="post-duration-minutes" class="select" name="duration_minutes" aria-describedby="post-end-label" required>${durationOptions(60, duration % 60)}</select>
+          </div></div>
       </div>
       <input id="post-end" name="end_time" type="hidden" value="${escapeHtml(end)}" />
       <p id="post-end-label" class="hint compact-copy" aria-live="polite">Ends at ${escapeHtml(end)}</p>
@@ -107,7 +116,8 @@ export async function renderPost(container, ctx) {
   const maxInput = container.querySelector('#post-max');
   const dateInput = container.querySelector('#post-date');
   const startInput = container.querySelector('#post-start');
-  const durationInput = container.querySelector('#post-duration');
+  const durationHoursInput = container.querySelector('#post-duration-hours');
+  const durationMinutesInput = container.querySelector('#post-duration-minutes');
   const endInput = container.querySelector('#post-end');
   const submitBtn = container.querySelector('#post-submit-btn');
   const options = container.querySelector('#post-options');
@@ -143,16 +153,22 @@ export async function renderPost(container, ctx) {
   removePin.onclick = () => { meetingPin = null; pinError.classList.add('hidden'); syncPin(); };
 
   const syncDuration = () => {
-    const length = Number(durationInput.value);
+    const hours = Number(durationHoursInput.value);
+    const mins = Number(durationMinutesInput.value);
+    const length = hours * 60 + mins;
     const ending = minutes(startInput.value) + length;
-    const valid = Number.isInteger(length) && length > 0 && ending < 1440;
-    durationInput.setCustomValidity(valid ? '' : 'Choose a positive duration that ends before midnight.');
+    const validLength = Number.isInteger(hours) && hours >= 0 && hours <= 23 && Number.isInteger(mins) && mins >= 0 && mins <= 59 && length > 0;
+    const valid = validLength && Number.isFinite(ending) && ending < 1440;
+    const error = !validLength ? 'Choose a duration longer than zero.' : !Number.isFinite(ending) ? 'Choose a meetup time.' : 'The activity must end before midnight.';
+    durationMinutesInput.setCustomValidity(valid ? '' : error);
     endInput.value = valid ? clock(ending) : '';
-    container.querySelector('#post-end-label').textContent = valid ? `Ends at ${endInput.value}` : 'The activity must end before midnight.';
+    container.querySelector('#post-end-label').textContent = valid ? `Ends at ${endInput.value}` : error;
     return valid;
   };
-  startInput.addEventListener('input', syncDuration);
-  durationInput.addEventListener('input', syncDuration);
+  for (const input of [startInput, durationHoursInput, durationMinutesInput]) {
+    input.addEventListener('input', syncDuration);
+    input.addEventListener('change', syncDuration);
+  }
   syncDuration();
   const updateSummary = () => {
     container.querySelector('#post-summary').textContent = `${phoneToggle.checked ? 'A phone call' : 'An in-person meetup'} for ${maxInput.value || '2'}, including you.`;

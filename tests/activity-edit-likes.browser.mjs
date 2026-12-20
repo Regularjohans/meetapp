@@ -41,7 +41,7 @@ try {
   });
 
   await render('post');
-  for (const [selector, value] of Object.entries({ '#post-title': 'Old riverside walk', '#post-description': 'Bring a warm jacket.', '#post-city': 'Oslo', '#post-spot': 'Bridge entrance', '#post-date': '2020-02-03', '#post-start': '17:15', '#post-duration': '90', '#post-max': '5' })) assert.equal(await page.locator(selector).inputValue(), value);
+  for (const [selector, value] of Object.entries({ '#post-title': 'Old riverside walk', '#post-description': 'Bring a warm jacket.', '#post-city': 'Oslo', '#post-spot': 'Bridge entrance', '#post-date': '2020-02-03', '#post-start': '17:15', '#post-duration-hours': '1', '#post-duration-minutes': '30', '#post-max': '5' })) assert.equal(await page.locator(selector).inputValue(), value);
   assert.equal(await page.locator('#post-date').getAttribute('min'), null);
   assert.equal(await page.locator('[data-category-remove="Walk"]').count(), 1);
   assert.equal(await page.locator('[data-category-remove="Drink / Coffee"]').count(), 1);
@@ -59,7 +59,8 @@ try {
   await page.locator('#post-spot').fill('Station entrance');
   await page.locator('#post-date').fill('2099-02-03');
   await page.locator('#post-start').fill('19:30');
-  await page.locator('#post-duration').fill('45');
+  await page.locator('#post-duration-hours').selectOption('0');
+  await page.locator('#post-duration-minutes').selectOption('45');
   await page.locator('#post-options > summary').click();
   await page.locator('#post-max').fill('6');
   await page.locator('[data-category-remove="Drink / Coffee"]').click();
@@ -71,7 +72,8 @@ try {
   await page.locator('#post-submit-btn').click();
   assert.match(await page.locator('#post-error-message').innerText(), /Your edits are still here/);
   assert.equal(await page.locator('#post-title').inputValue(), 'Updated walk');
-  assert.equal(await page.locator('#post-duration').inputValue(), '45');
+  assert.equal(await page.locator('#post-duration-hours').inputValue(), '0');
+  assert.equal(await page.locator('#post-duration-minutes').inputValue(), '45');
   assert.equal(await page.locator('#post-submit-btn').isEnabled(), true);
   const payload = (await calls('update')).at(-1)[2];
   assert.deepEqual(payload, { title: 'Updated walk', description: 'Bring a thermos.', city: 'Drammen', meeting_spot: 'Station entrance', activity_date: '2099-02-03', start_time: '19:30', end_time: '20:15', max_people: 6, meeting_lat: null, meeting_lng: null, is_phone_call: false, category: 'Walk', categories: ['Walk', 'Sport'] });
@@ -86,13 +88,14 @@ try {
 
   await render('post');
   await page.locator('#post-start').fill('23:30');
-  await page.locator('#post-duration').fill('45');
+  await page.locator('#post-duration-hours').selectOption('0');
+  await page.locator('#post-duration-minutes').selectOption('45');
   const updatesBefore = (await calls('update')).length;
   await page.locator('#post-submit-btn').click();
   assert.equal((await calls('update')).length, updatesBefore);
-  assert.equal(await page.locator('#post-duration').evaluate(input => input.validity.valid), false);
-  await page.locator('#post-duration').fill('0');
-  assert.equal(await page.locator('#post-duration').evaluate(input => input.validity.valid), false);
+  assert.equal(await page.locator('#post-activity-form').evaluate(form => form.checkValidity()), false);
+  await page.locator('#post-duration-minutes').selectOption('0');
+  assert.equal(await page.locator('#post-activity-form').evaluate(form => form.checkValidity()), false);
   console.log('PASS: zero-length and overnight activities cannot be submitted.');
 
   assert.equal((await calls('gps')).length, 0);
