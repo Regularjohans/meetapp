@@ -101,7 +101,7 @@ for (const response of [{ error: new Error('Unavailable') }, { data: {} }]) {
   test('failed account deletion never falls back to profile-only deletion', async () => {
     const store = new LiveStore();
     store.user = { id: 'keep-account' };
-    store.supabase = { functions: { invoke: async () => response }, rpc: assert.fail, auth: { signOut: assert.fail } };
+    store.supabase = { functions: { invoke: async () => response }, rpc: assert.fail, auth: { getSession: async () => ({ data: {} }), signOut: assert.fail } };
     await assert.rejects(store.deleteAccount(), /could not be completed/);
     assert.equal(store.user.id, 'keep-account');
   });
@@ -112,7 +112,7 @@ test('confirmed account deletion signs out', async () => {
   store.user = { id: 'removed-account' };
   store.supabase = {
     functions: { invoke: async () => ({ data: { deleted: true } }) },
-    auth: { signOut: async () => ({ error: null }) },
+    auth: { getSession: async () => ({ data: {} }), signOut: async () => ({ error: null }) },
   };
   assert.equal(await store.deleteAccount(), true);
   assert.equal(store.user, null);
@@ -154,7 +154,7 @@ test('deleted account stays deleted if the local sign-out network request fails'
   store.user = { id: 'deleted' };
   store.supabase = {
     functions: { invoke: async () => ({ data: { deleted: true, appleManualRevocation: true } }) },
-    auth: { signOut: async () => { throw new Error('Offline'); } },
+    auth: { getSession: async () => ({ data: {} }), signOut: async () => { throw new Error('Offline'); } },
   };
   assert.deepEqual(await store.deleteAccount(), { appleManualRevocation: true });
   assert.equal(store.user, null);
@@ -170,4 +170,26 @@ test('linked accounts use the provider selected for this sign-in', async () => {
   store.oauthProvider = 'google';
   await store.saveAppleSignIn({ user: { app_metadata: { provider: 'apple' } }, provider_refresh_token: 'google-token' });
   assert.equal(calls.length, 1);
+});
+
+
+test('deletion forwards only an existing Google token for the same session user', async () => {
+  for (const [provider, sessionId, expected] of [['google','account',true],['apple','account',false],['google','other',false]]) {
+    const store = new LiveStore();
+    store.user = { id: 'account' }; store.oauthProvider = provider;
+    let payload;
+    store.supabase = {
+      auth: { getSession: async () => ({ data: { session: { user: { id: sessionId }, provider_token: 'existing-token' } } }), signOut: async () => ({}) },
+      functions: { invoke: async (name, options) => { assert.equal(name, 'delete-account'); payload=options.body; return {data:{deleted:true}}; } },
+    };
+    await store.deleteAccount();
+    assert.deepEqual(payload,expected ? {google_access_token:'existing-token'} : {});
+  }
+});
+
+test('Google deletion fallback is surfaced after actual account deletion', async () => {
+  const store = new LiveStore(); store.user={id:'deleted'};
+  store.supabase={auth:{getSession:async()=>({data:{}}),signOut:async()=>({})},functions:{invoke:async()=>({data:{deleted:true,googleManualRevocation:true}})}};
+  assert.deepEqual(await store.deleteAccount(),{googleManualRevocation:true});
+  assert.equal(store.user,null);
 });

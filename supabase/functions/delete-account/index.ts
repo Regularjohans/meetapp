@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.1';
 import { revokeAppleSignIn } from '../_shared/apple-auth.js';
+import { revokeGoogleSignIn } from '../_shared/google-auth.js';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -64,6 +65,8 @@ Deno.serve(async (req) => {
       }
     }
 
+    const body = await req.json().catch(() => ({}));
+    const google = await revokeGoogleSignIn(body?.google_access_token, userData.user);
     const apple = await revokeAppleSignIn(admin, userData.user);
 
     // Revoke existing sessions before deleting the auth user and cascading data.
@@ -80,7 +83,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    return new Response(JSON.stringify({ deleted: true, ...(apple?.manualRevocation ? { appleManualRevocation: true } : {}) }), {
+    return new Response(JSON.stringify({ deleted: true, ...(apple?.manualRevocation ? { appleManualRevocation: true } : {}), ...(google?.manualRevocation ? { googleManualRevocation: true } : {}) }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

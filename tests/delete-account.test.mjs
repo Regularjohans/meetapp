@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = (await readFile(new URL('../supabase/functions/delete-account/index.ts', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/gm, '');
 
-function fixture({ partsError = null, flagsError = null, storageError = null, authorized = true, revokeError = null, signOutError = null, manualRevocation = false } = {}) {
+function fixture({ partsError = null, flagsError = null, storageError = null, authorized = true, revokeError = null, signOutError = null, manualRevocation = false, googleRevocationError = null, googleManualRevocation = false } = {}) {
   let handler, deleted = false;
   const removed = [];
   const admin = {
@@ -28,6 +28,7 @@ function fixture({ partsError = null, flagsError = null, storageError = null, au
   vm.runInNewContext(source, {
     Deno: { env: { get: (name) => ({ SUPABASE_URL: 'https://example.com', SUPABASE_SERVICE_ROLE_KEY: 'test-service', SUPABASE_ANON_KEY: 'test-anon' })[name] }, serve: (fn) => { handler = fn; } },
     createClient: (url, key) => key === 'test-anon' ? userClient : admin,
+    revokeGoogleSignIn: async () => { if (googleRevocationError) throw googleRevocationError; return { manualRevocation: googleManualRevocation }; },
     revokeAppleSignIn: async () => { if (revokeError) throw revokeError; return { manualRevocation }; },
     Response, Set, JSON,
   });
@@ -65,7 +66,7 @@ test('read-only requests cannot delete an account', async () => {
   assert.equal(f.wasDeleted(), false);
 });
 
-for (const failure of ['revokeError', 'signOutError']) {
+for (const failure of ['revokeError', 'signOutError', 'googleRevocationError']) {
   test(`account deletion reports ${failure} and permits a retry`, async () => {
     const f = fixture({ [failure]: new Error('Unavailable') });
     const response = await f.handler(new Request('https://example.com/delete-account', { method: 'POST' }));
@@ -79,4 +80,12 @@ test('legacy Apple accounts can delete data and receive manual revocation instru
   const response = await f.handler(new Request('https://example.com/delete-account', { method: 'POST' }));
   assert.deepEqual(await response.json(), { deleted: true, appleManualRevocation: true });
   assert.equal(f.wasDeleted(), true);
+});
+
+
+test('missing Google token does not block deleting the actual account', async () => {
+  const f=fixture({googleManualRevocation:true});
+  const response=await f.handler(new Request('https://example.com/delete-account',{method:'POST'}));
+  assert.deepEqual(await response.json(),{deleted:true,googleManualRevocation:true});
+  assert.equal(f.wasDeleted(),true);
 });

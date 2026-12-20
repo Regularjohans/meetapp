@@ -667,7 +667,17 @@ export class LiveStore {
 
   async deleteAccount() {
     if (!this.user) throw new Error('Please sign in first.');
-    const { data, error } = await this.supabase.functions.invoke('delete-account');
+    const { data: sessionData, error: sessionError } = await this.supabase.auth.getSession();
+    if (sessionError) throw new Error('Could not verify your sign-in. Please try again.');
+    const session = sessionData?.session;
+    let provider = this.oauthProvider;
+    try { provider ||= globalThis.window?.localStorage?.getItem('wannajoin.oauth-provider'); } catch {}
+    provider ||= session?.user?.app_metadata?.provider;
+    // Use only the token already in this session; never persist additional provider credentials.
+    const token = provider === 'google' && session?.user?.id === this.user.id ? session.provider_token : null;
+    const { data, error } = await this.supabase.functions.invoke('delete-account', {
+      body: typeof token === 'string' && token ? { google_access_token: token } : {},
+    });
     if (error || data?.deleted !== true) {
       throw new Error('Account deletion could not be completed. Please try again later.');
     }
@@ -676,7 +686,11 @@ export class LiveStore {
     await this.supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     this.user = null;
     this.profile = null;
-    return data.appleManualRevocation ? { appleManualRevocation: true } : true;
+    const manual = {
+      ...(data.appleManualRevocation ? { appleManualRevocation: true } : {}),
+      ...(data.googleManualRevocation ? { googleManualRevocation: true } : {}),
+    };
+    return Object.keys(manual).length ? manual : true;
   }
 }
 

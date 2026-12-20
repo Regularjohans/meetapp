@@ -260,11 +260,12 @@ export async function renderMe(container, ctx) {
             isDemo ? 'Demo account & local data deleted and reset.' : 'Your account has been permanently deleted.'
           );
           await renderMe(container, ctx);
-          if (result?.appleManualRevocation) {
+          if (result?.appleManualRevocation || result?.googleManualRevocation) {
             ctx.showModal(`
               <h3 class="modal-title">Account deleted</h3>
-              <p>Your Wanna Join? account and data have been deleted. To also disconnect Apple, open your Apple Account settings, choose Sign in with Apple, select Wanna Join, and stop using it.</p>
-              <a class="btn btn-outline btn-full" href="https://account.apple.com/" target="_blank" rel="noopener">Open Apple Account</a>
+              <p>Your Wanna Join? account and data have been deleted.</p>
+              ${result.appleManualRevocation ? `<p>To also disconnect Apple, open your Apple Account settings, choose Sign in with Apple, select Wanna Join, and stop using it.</p><a class="btn btn-outline btn-full" href="https://account.apple.com/" target="_blank" rel="noopener">Open Apple Account</a>` : ''}
+              ${result.googleManualRevocation ? `<p>To also disconnect Google, open your Google Account connections, select Wanna Join, and remove its access.</p><a class="btn btn-outline btn-full" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Open Google Account</a>` : ''}
               <button class="btn btn-primary btn-full" id="apple-delete-done">Done</button>
             `);
             document.getElementById('apple-delete-done').onclick = () => ctx.closeModal();
