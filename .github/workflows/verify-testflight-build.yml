@@ -1,0 +1,40 @@
+name: Verify Wanna Join Build 8 Internal Testing
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/launch-readiness]
+    paths:
+      - .github/workflows/verify-testflight-build.yml
+      - .github/scripts/verify-testflight-build.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wannajoin-testflight-build8
+  cancel-in-progress: false
+
+jobs:
+  verify-internal-testing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Apple token signing library
+        run: npm install --no-save --package-lock=false jose@6.3.1
+      - name: Verify build 8 and existing Internal Testers group
+        env:
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: node .github/scripts/verify-testflight-build.mjs
+      - name: Save verified TestFlight status
+        uses: actions/upload-artifact@v4
+        with:
+          name: wannajoin-testflight-build8-status
+          retention-days: 7
+          path: work/testflight-status/build8.json
