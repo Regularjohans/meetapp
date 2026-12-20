@@ -1,24 +1,26 @@
-name: Prepare Wanna Join App Store Draft Build 10
+name: Prepare Wanna Join App Store Draft Build 11
 
 on:
   workflow_dispatch:
   push:
     branches: [codex/launch-readiness]
     paths:
-      - .github/workflows/prepare-appstore-build10.yml
-      - .github/scripts/prepare-appstore-build10.mjs
+      - .github/workflows/prepare-appstore-build11.yml
+      - .github/scripts/prepare-appstore-build11.mjs
 
 permissions:
   contents: read
 
 concurrency:
-  group: wannajoin-store-draft10
+  group: wannajoin-store-draft11
   cancel-in-progress: false
 
 jobs:
   prepare-draft:
+    # The path trigger registers this scoped workflow; run only after the upload is ready.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,16 +28,16 @@ jobs:
           node-version: '22'
       - name: Install Apple token signing library
         run: npm install --no-save --package-lock=false jose@6.3.1
-      - name: Exclude only China mainland and select valid build 10 for existing manual-release draft
+      - name: Exclude only China mainland and select valid build 11 for existing manual-release draft
         env:
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-        run: node .github/scripts/prepare-appstore-build10.mjs
+        run: node .github/scripts/prepare-appstore-build11.mjs
       - name: Save verified draft changes
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wannajoin-appstore-draft10
+          name: wannajoin-appstore-draft11
           retention-days: 7
-          path: work/appstore-draft10/*.json
+          path: work/appstore-draft11/*.json

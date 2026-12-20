@@ -1,12 +1,23 @@
-export const CATEGORIES = [
-  'Walk',
-  'Phone Call',
-  'Sport',
-  'Music',
-  'Humane Help',
-  'Drink / Coffee',
-  'Other',
+export const CATEGORY_GROUPS = [
+  { label: 'Activity', categories: [
+    // Keep the original seven first so existing category sets retain their primary category.
+    'Walk', 'Phone Call', 'Sport', 'Music', 'Humane Help', 'Drink / Coffee', 'Other',
+    'Food', 'Breakfast', 'Lunch', 'Dinner', 'Brunch', 'Cooking', 'Baking', 'Picnic', 'Barbecue',
+    'Physical activity', 'Workout', 'Running', 'Movement', 'Hiking', 'Cycling', 'Swimming',
+    'Gym', 'Yoga', 'Stretching', 'Dancing', 'Tennis', 'Padel', 'Badminton', 'Table tennis',
+    'Football', 'Basketball', 'Volleyball', 'Climbing', 'Skating', 'Skiing', 'Kayaking',
+    'Dog walk', 'Nature', 'Beach', 'Board games', 'Card games', 'Video games', 'Quiz',
+    'Movies', 'Reading', 'Art', 'Photography', 'Museum', 'Concert', 'Karaoke', 'Shopping',
+    'Study', 'Work together', 'Language exchange', 'Volunteering', 'Errands', 'Explore the city',
+  ] },
+  { label: 'People', categories: ['Companion', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Small group'] },
+  { label: 'Level', categories: ['Beginner', 'Intermediate', 'Advanced', 'All levels'] },
+  { label: 'Cost', categories: ['Free', 'Fee'] },
+  { label: 'Vibe', categories: ['Fun', 'Relaxed', 'Social', 'Quiet', 'Active', 'Creative', 'Spontaneous', 'Outdoors', 'Indoors'] },
 ];
+
+export const CATEGORIES = CATEGORY_GROUPS.flatMap(group => group.categories);
+export const MAX_ACTIVITY_CATEGORIES = 12;
 
 export const SAFETY_FLAG_REASONS = [
   'No-show or wrong person',

@@ -1,4 +1,5 @@
-import { CATEGORIES, escapeHtml, localDateISO } from '../constants.js';
+import { MAX_ACTIVITY_CATEGORIES, escapeHtml, localDateISO } from '../constants.js';
+import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { store } from '../store.js';
 import { requestLiveGPS } from '../safety.js';
 
@@ -9,6 +10,7 @@ function minutes(time) {
 function clock(value) { return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
 
 export async function renderPost(container, ctx) {
+  cleanupCategoryPickers();
   const user = await store.getSessionUser();
   const activityId = ctx.params?.activityId;
   const editing = Boolean(activityId);
@@ -50,6 +52,8 @@ export async function renderPost(container, ctx) {
           value="${escapeHtml(existing?.title || ctx.params?.prefillTitle || '')}" placeholder="e.g. A walk by the river" /></div>
       <div class="field"><label class="label" for="post-description">Description <span class="hint">optional</span></label>
         <textarea id="post-description" class="textarea" name="description" maxlength="2000" rows="2" placeholder="Anything people should know?">${escapeHtml(existing?.description || '')}</textarea></div>
+      <div class="field"><span class="label">Categories <span class="hint">optional</span></span>
+        <div id="post-category-picker"></div></div>
       <div id="in-person-fields" class="stack-sm ${isPhone ? 'hidden' : ''}">
         <div class="field"><label class="label" for="post-city">City</label>
           <input id="post-city" class="input" name="city" type="text" maxlength="120" ${isPhone ? '' : 'required'}
@@ -78,15 +82,10 @@ export async function renderPost(container, ctx) {
       <input id="post-end" name="end_time" type="hidden" value="${escapeHtml(end)}" />
       <p id="post-end-label" class="hint compact-copy" aria-live="polite">Ends at ${escapeHtml(end)}</p>
       <details class="disclosure" id="post-options">
-        <summary>More options <span class="hint">Group size, categories, phone call</span></summary>
+        <summary>More options <span class="hint">Group size, phone call</span></summary>
         <div class="stack-md disclosure-body">
           <div class="field"><label class="label" for="post-max">People, including you</label>
             <input id="post-max" class="input" name="max_people" type="number" min="2" max="12" value="${maxPeople}" required /></div>
-          <div class="field"><span class="label">Categories · optional</span>
-            <div class="cat-pill-grid" role="group" aria-label="Activity categories">
-              ${CATEGORIES.filter(category => category !== 'Phone Call').map(category => `<button type="button" class="cat-toggle-pill ${selectedCategories.has(category) ? 'is-selected' : ''}" data-cat-pill="${escapeHtml(category)}" aria-pressed="${selectedCategories.has(category)}">${escapeHtml(category)}</button>`).join('')}
-            </div>
-          </div>
           <label class="toggle-row" for="post-phone-toggle"><span><span class="label">Phone call instead</span><br /><span class="hint">Join from anywhere.</span></span>
             <span class="switch"><input id="post-phone-toggle" type="checkbox" ${isPhone ? 'checked' : ''} /><span class="slider" aria-hidden="true"></span></span></label>
         </div>
@@ -99,6 +98,10 @@ export async function renderPost(container, ctx) {
   container.querySelector('#post-back').onclick = back;
   const form = container.querySelector('#post-activity-form');
   const phoneToggle = container.querySelector('#post-phone-toggle');
+  const categoryPicker = mountCategoryPicker(container.querySelector('#post-category-picker'), {
+    id: 'post-categories', selected: selectedCategories, exclude: ['Phone Call'],
+    limit: () => MAX_ACTIVITY_CATEGORIES - Number(phoneToggle.checked),
+  });
   const cityInput = container.querySelector('#post-city');
   const spotInput = container.querySelector('#post-spot');
   const maxInput = container.querySelector('#post-max');
@@ -158,19 +161,16 @@ export async function renderPost(container, ctx) {
   maxInput.addEventListener('input', updateSummary);
   form.addEventListener('invalid', event => { if (options.contains(event.target)) options.open = true; }, true);
   phoneToggle.addEventListener('change', () => {
+    if (phoneToggle.checked && selectedCategories.size >= MAX_ACTIVITY_CATEGORIES) {
+      phoneToggle.checked = false;
+      ctx.showToast('Remove a category before switching to a phone call.', true);
+      return;
+    }
+    categoryPicker.refresh();
     container.querySelector('#in-person-fields').classList.toggle('hidden', phoneToggle.checked);
     cityInput.required = !phoneToggle.checked;
     syncPin();
     updateSummary();
-  });
-  container.querySelectorAll('[data-cat-pill]').forEach(button => {
-    button.onclick = () => {
-      const category = button.dataset.catPill;
-      if (selectedCategories.has(category)) selectedCategories.delete(category);
-      else selectedCategories.add(category);
-      button.classList.toggle('is-selected', selectedCategories.has(category));
-      button.setAttribute('aria-pressed', String(selectedCategories.has(category)));
-    };
   });
   const syncDates = () => container.querySelectorAll('[data-quick-date]').forEach(button => {
     const selected = button.dataset.quickDate === dateInput.value;

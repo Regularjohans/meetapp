@@ -23,6 +23,11 @@ with zipfile.ZipFile(ipas[0]) as archive:
     assert device['NSPrivacyCollectedDataTypeLinked'] is True
     assert device['NSPrivacyCollectedDataTypeTracking'] is False
     assert device['NSPrivacyCollectedDataTypePurposes'] == ['NSPrivacyCollectedDataTypePurposeAppFunctionality']
-    for relative in ['public/js/live-store.js', 'public/js/ui/me.js', 'public/sw.js', 'public/legal/privacy.html']:
+    for relative in [
+        'public/js/app.js', 'public/js/constants.js', 'public/js/categories.js',
+        'public/js/activity-data.js', 'public/js/live-store.js', 'public/js/demo-store.js',
+        'public/js/ui/category-picker.js', 'public/js/ui/post.js', 'public/js/ui/explore.js',
+        'public/js/ui/me.js', 'public/styles.css', 'public/sw.js', 'public/legal/privacy.html',
+    ]:
         assert archive.read('Payload/App.app/' + relative) == (repo / relative).read_bytes(), f'Bundled release code differs: {relative}'
-print('Verified exported IPA: app privacy manifest includes linked, nontracking Device ID for app functionality; release version, account-deletion code, service worker and privacy policy match source.')
+print('Verified exported IPA: app privacy manifest includes linked, nontracking Device ID for app functionality; release version, categories, account deletion, service worker and privacy policy match source.')

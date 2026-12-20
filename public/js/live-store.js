@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { authRedirectUrl, isAuthCallback, isNativeApp } from './auth.js';
-import { activityChanges } from './activity-data.js';
+import { activityChanges, normalizeNewActivity } from './activity-data.js';
 
 /**
  * LiveStore connects directly to Supabase when credentials are provided in public/config.js.
@@ -266,46 +266,16 @@ export class LiveStore {
 
   async createActivity(input) {
     if (!this.user) throw new Error('Please sign in under the Me tab to post an activity.');
-    const rawCats = Array.isArray(input.categories) && input.categories.length
-      ? input.categories
-      : [input.category || 'Other'];
-    const isPhone = Boolean(input.is_phone_call || (rawCats.length === 1 && rawCats[0] === 'Phone Call'));
-    const categories = isPhone && !rawCats.includes('Phone Call') ? ['Phone Call', ...rawCats] : rawCats;
-    const primaryCat = categories[0] || 'Other';
-
     const payload = {
       creator_id: this.user.id,
-      title: String(input.title || '').trim(),
-      description: String(input.description || '').trim(),
-      category: primaryCat,
-      categories,
-      city: isPhone ? 'Any city' : String(input.city || '').trim(),
-      meeting_spot: isPhone ? null : String(input.meeting_spot || '').trim(),
-      meeting_lat: isPhone ? null : input.meeting_lat ?? null,
-      meeting_lng: isPhone ? null : input.meeting_lng ?? null,
-      is_phone_call: isPhone,
-      activity_date: input.activity_date,
-      start_time: input.start_time,
-      end_time: input.end_time,
-      max_people: Number(input.max_people) || 2,
+      ...normalizeNewActivity(input),
     };
 
-    let { data: activity, error } = await this.supabase
+    const { data: activity, error } = await this.supabase
       .from('activities')
       .insert(payload)
       .select('*')
       .single();
-
-    if (error && /categories|42703|PGRST204/i.test(`${error.code || ''} ${error.message || ''}`)) {
-      const { categories: _drop, ...fallbackPayload } = payload;
-      const retry = await this.supabase
-        .from('activities')
-        .insert(fallbackPayload)
-        .select('*')
-        .single();
-      activity = retry.data;
-      error = retry.error;
-    }
 
     if (error) throw error;
 

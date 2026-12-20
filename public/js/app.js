@@ -4,6 +4,7 @@ import { initNativeNotifications, registerPushAfterJoin, refreshNativeNotificati
 import { store } from './store.js';
 import { renderExplore } from './ui/explore.js';
 import { renderPost } from './ui/post.js';
+import { cleanupCategoryPickers } from './ui/category-picker.js';
 import { renderActive, cleanupActiveResources } from './ui/active.js';
 import { renderFeed } from './ui/feed.js';
 import { renderMe } from './ui/me.js';
@@ -69,6 +70,7 @@ let navigationQueue = Promise.resolve();
 let navigationRequest = 0;
 function navigate(tab, params = {}) {
   const request = ++navigationRequest;
+  cleanupCategoryPickers();
   if (currentTab === 'comments') cleanupCommentsResources();
   if (currentTab === 'active') cleanupActiveResources();
   navigationQueue = navigationQueue.catch(() => {}).then(() => {
@@ -80,6 +82,7 @@ function navigate(tab, params = {}) {
 
 async function renderRoute(tab, params = {}) {
   if (!ROUTES[tab]) tab = 'explore';
+  cleanupCategoryPickers();
   if (currentTab === 'active' && tab !== 'active') {
     cleanupActiveResources();
   }

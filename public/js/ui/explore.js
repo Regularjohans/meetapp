@@ -2,18 +2,14 @@ import { escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { isCurrentActivity, activityStart } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
+import { getActivityCategories, matchesActivityCategories } from '../categories.js';
+import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 
 const exploreState = {
   search: '',
   selectedDate: 'ALL', // 'ALL' | 'YYYY-MM-DD'
+  categories: new Set(),
 };
-
-function getActivityCategories(a) {
-  if (Array.isArray(a.categories) && a.categories.length > 0) {
-    return a.categories;
-  }
-  return [a.category || 'Other'];
-}
 
 function formatDayChipLabel(dateStr, offset) {
   if (offset === 0) return 'Today';
@@ -39,9 +35,11 @@ function matchesSearch(a, rawQuery) {
 }
 
 export async function renderExplore(container, ctx) {
+  cleanupCategoryPickers();
   if (ctx.params?.selectedDate) {
     exploreState.selectedDate = ctx.params.selectedDate;
     exploreState.search = '';
+    exploreState.categories.clear();
   }
 
   const [activities, user] = await Promise.all([
@@ -76,7 +74,7 @@ export async function renderExplore(container, ctx) {
         aria-label="Clear search"
       >×</button>
     </div>
-
+    <div id="explore-category-picker"></div>
     <div id="explore-results" class="stack-md"></div>
   `;
 
@@ -85,11 +83,15 @@ export async function renderExplore(container, ctx) {
   const searchInput = container.querySelector('#explore-search-input');
   const clearBtn = container.querySelector('#explore-search-clear');
   const resultsEl = container.querySelector('#explore-results');
+  const categoryPicker = mountCategoryPicker(container.querySelector('#explore-category-picker'), {
+    id: 'explore-categories', selected: exploreState.categories,
+    label: 'Filter categories', clearable: true, onChange: updateResults,
+  });
 
   function updateResults() {
     clearBtn.classList.toggle('hidden', !exploreState.search);
 
-    const searchMatched = upcoming.filter((a) => matchesSearch(a, exploreState.search));
+    const searchMatched = upcoming.filter(a => matchesSearch(a, exploreState.search) && matchesActivityCategories(a, exploreState.categories));
     const days = Array.from({ length: 7 }, (_, i) => {
       const dateStr = localDateISO(i);
       return {
@@ -175,6 +177,8 @@ export async function renderExplore(container, ctx) {
         updateResults();
       });
     }
+    const clearFilters = resultsEl.querySelector('#btn-clear-category-filters');
+    if (clearFilters) clearFilters.onclick = () => categoryPicker.clear();
   }
 
   searchInput.addEventListener('input', (e) => {
@@ -252,18 +256,22 @@ function renderBookingCard(a) {
 
 function renderSmartEmptyState(totalSearchMatches) {
   const q = exploreState.search.trim();
+  const hasCategoryFilters = exploreState.categories.size > 0;
   const hasOtherDays = exploreState.selectedDate !== 'ALL' && totalSearchMatches > 0;
 
   return `
     <div class="card empty-state stack-md">
       <div>
         ${
-          q
+          hasCategoryFilters
+            ? `No activities match these categories${exploreState.selectedDate !== 'ALL' ? ` on ${escapeHtml(formatFriendlyDate(exploreState.selectedDate))}` : ''}.`
+            : q
             ? `No activities found for <strong>“${escapeHtml(q)}”</strong>${exploreState.selectedDate !== 'ALL' ? ` on ${escapeHtml(formatFriendlyDate(exploreState.selectedDate))}` : ''}.`
             : `No activities scheduled${exploreState.selectedDate !== 'ALL' ? ` for ${escapeHtml(formatFriendlyDate(exploreState.selectedDate))}` : ''} yet.`
         }
       </div>
       <div class="stack-sm">
+        ${hasCategoryFilters ? '<button type="button" id="btn-clear-category-filters" class="btn btn-outline btn-full">Clear category filters</button>' : ''}
         ${
           q
             ? `<button type="button" id="btn-post-prefill" class="btn btn-primary btn-full">

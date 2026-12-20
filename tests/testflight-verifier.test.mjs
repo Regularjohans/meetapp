@@ -27,19 +27,19 @@ async function verify({ automatic = true, state = 'IN_BETA_TESTING', wrongApp = 
       data = [{ id: 'internal-group', attributes: { name: 'Internal Testers', isInternalGroup: true, hasAccessToAllBuilds: automatic } }];
     } else if (url.pathname === '/v1/builds') {
       assert.equal(url.searchParams.get('filter[app]'), 'app-id');
-      assert.equal(url.searchParams.get('filter[version]'), '10');
+      assert.equal(url.searchParams.get('filter[version]'), '11');
       assert.equal(url.searchParams.get('filter[preReleaseVersion.version]'), '1.0');
       assert.equal(url.searchParams.get('filter[preReleaseVersion.platform]'), 'IOS');
-      data = [{ id: 'build10', attributes: { version: '10', processingState: 'VALID', expired: false } }];
-    } else if (url.pathname === '/v1/builds/build10/buildBetaDetail') {
+      data = [{ id: 'build11', attributes: { version: '11', processingState: 'VALID', expired: false } }];
+    } else if (url.pathname === '/v1/builds/build11/buildBetaDetail') {
       data = { attributes: { internalBuildState: state } };
     } else if (url.pathname === '/v1/betaGroups/internal-group/relationships/builds') {
       assert.equal(automatic, false, 'Automatic internal groups must never receive manual assignment requests');
       if (options.method === 'POST') {
-        assert.deepEqual(JSON.parse(options.body), { data: [{ type: 'builds', id: 'build10' }] });
+        assert.deepEqual(JSON.parse(options.body), { data: [{ type: 'builds', id: 'build11' }] });
         assigned = true;
       }
-      data = assigned ? [{ type: 'builds', id: 'build10' }] : [];
+      data = assigned ? [{ type: 'builds', id: 'build11' }] : [];
     } else {
       throw new Error(`Unexpected Apple API request: ${url.pathname}`);
     }

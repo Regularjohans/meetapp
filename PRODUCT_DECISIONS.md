@@ -23,6 +23,8 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - New comments notify joined participants, respecting mute/block settings and excluding the author.
 - Activities support likes independently of joining.
 - Hosts can edit their activity text, location, date, time, categories and duration, including after creation or completion.
+- Categories use a broad predefined list in a searchable dropdown. Activities can have multiple removable category pills, including activity types, group formats (Pair, One on one, 2 on 2), skill levels, cost (Free, Fee) and mood. No custom hashtags for now.
+- Activities has the same searchable category filter. Multiple selected filters narrow the list to activities containing every selected category; text and day filters work together with them.
 - Saved changes notify the distinct set of current participants, people who like the activity and people who have commented, respecting mute/block settings and excluding the editor. Unchanged saves do not create alerts.
 - A GPS meetup pin is optional. A written meeting description also works. Keep choosing the pin lightweight.
 - Keep meetup confirmation. Preserve reporting, blocking, account deletion and the existing consent for publishing shared experiences.

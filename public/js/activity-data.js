@@ -1,4 +1,4 @@
-import { CATEGORIES } from './constants.js';
+import { CATEGORIES, MAX_ACTIVITY_CATEGORIES } from './constants.js';
 
 export const ACTIVITY_EDIT_FIELDS = [
   'title', 'description', 'city', 'meeting_spot', 'meeting_lat', 'meeting_lng', 'activity_date',
@@ -10,7 +10,8 @@ export function activityChanges(input) {
   if (Object.keys(input).some(key => !ACTIVITY_EDIT_FIELDS.includes(key))) throw new Error('Only activity details can be changed.');
   for (const [key, value] of Object.entries(input)) {
     if (['meeting_spot', 'meeting_lat', 'meeting_lng'].includes(key) && value === null) continue;
-    const valid = key === 'categories' ? Array.isArray(value) && value.length >= 1 && value.length <= 7 && value.every(item => typeof item === 'string')
+    const valid = key === 'categories' ? Array.isArray(value) && value.length >= 1 && value.length <= MAX_ACTIVITY_CATEGORIES && value.every(item => CATEGORIES.includes(item))
+      : key === 'category' ? CATEGORIES.includes(value)
       : ['max_people', 'meeting_lat', 'meeting_lng'].includes(key) ? typeof value === 'number' && Number.isFinite(value)
       : key === 'is_phone_call' ? typeof value === 'boolean' : typeof value === 'string';
     if (!valid) throw new Error(`Invalid value for ${key}.`);
@@ -21,10 +22,12 @@ export function activityChanges(input) {
 export function normalizeActivity(input) {
   const title = String(input.title || '').trim();
   const description = String(input.description || '').trim();
-  const rawCategories = Array.isArray(input.categories) && input.categories.length ? input.categories : [input.category || 'Other'];
-  if (rawCategories.some(category => !CATEGORIES.includes(category))) throw new Error('Choose a valid activity category.');
-  const isPhone = Boolean(input.is_phone_call || (rawCategories.length === 1 && rawCategories[0] === 'Phone Call'));
+  const rawCategories = input.categories ?? [input.category || 'Other'];
+  if (!Array.isArray(rawCategories) || !rawCategories.length || rawCategories.length > MAX_ACTIVITY_CATEGORIES || rawCategories.some(category => !CATEGORIES.includes(category))) {
+    throw new Error(`Choose between 1 and ${MAX_ACTIVITY_CATEGORIES} predefined categories.`);
+  }
   const categories = CATEGORIES.filter(category => rawCategories.includes(category));
+  const isPhone = Boolean(input.is_phone_call || (categories.length === 1 && categories[0] === 'Phone Call'));
   const city = String(input.city || '').trim();
   const meetingSpot = String(input.meeting_spot || '').trim() || null;
   const latitude = input.meeting_lat ?? null, longitude = input.meeting_lng ?? null;
@@ -53,6 +56,16 @@ export function normalizeActivity(input) {
     start_time: start, end_time: end, categories, category: categories[0],
     is_phone_call: isPhone, max_people: maxPeople,
   };
+}
+
+export function normalizeNewActivity(input) {
+  const changes = activityChanges(input);
+  const rawCategories = changes.categories ?? [changes.category || 'Other'];
+  const isPhone = Boolean(changes.is_phone_call || rawCategories.every(category => category === 'Phone Call'));
+  const categories = isPhone && !rawCategories.includes('Phone Call') ? ['Phone Call', ...rawCategories] : rawCategories;
+  return normalizeActivity({ ...changes, categories, is_phone_call: isPhone,
+    city: isPhone ? 'Any city' : changes.city, meeting_spot: isPhone ? null : changes.meeting_spot,
+    meeting_lat: isPhone ? null : changes.meeting_lat, meeting_lng: isPhone ? null : changes.meeting_lng });
 }
 
 export function changedActivityFields(before, after) {

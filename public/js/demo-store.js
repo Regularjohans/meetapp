@@ -1,5 +1,5 @@
 import { localDateISO, uuid } from './constants.js';
-import { activityChanges, normalizeActivity, changedActivityFields, activityChangeSummary } from './activity-data.js';
+import { activityChanges, normalizeActivity, normalizeNewActivity, changedActivityFields, activityChangeSummary } from './activity-data.js';
 
 const STORAGE_KEY = 'wannajoin_demo_state_v2';
 
@@ -384,18 +384,13 @@ export class DemoStore {
     const profile = this.state.profile;
     if (!profile?.id) throw new Error('Sign in to create an activity.');
     const id = uuid();
-    const rawCats = Array.isArray(input.categories) && input.categories.length
-      ? input.categories
-      : [input.category || 'Other'];
-    const isPhone = Boolean(input.is_phone_call || (rawCats.length === 1 && rawCats[0] === 'Phone Call'));
     const created = new Date().toISOString();
     const activity = {
       id,
       creator_id: profile.id,
       host_name: profile.display_name,
       host_completed_count: profile.completed_count,
-      ...normalizeActivity({ ...input, city: isPhone ? 'Any city' : input.city, meeting_spot: isPhone ? null : input.meeting_spot,
-        meeting_lat: isPhone ? null : input.meeting_lat, meeting_lng: isPhone ? null : input.meeting_lng }),
+      ...normalizeNewActivity(input),
       status: 'open',
       started_at: null,
       completed_at: null,
@@ -432,7 +427,7 @@ export class DemoStore {
     if (expectedUpdatedAt != null && new Date(expectedUpdatedAt).getTime() !== new Date(revision).getTime()) {
       throw Object.assign(new Error('This activity changed. Reload it before saving.'), { code: '40001' });
     }
-    if ('category' in changes && !('categories' in changes)) changes.categories = [changes.category];
+    if ('category' in changes && !('categories' in changes) && changes.category !== activity.category) changes.categories = [changes.category];
     const next = normalizeActivity({ ...activity, ...changes });
     if (next.max_people < activity.max_people && next.max_people < this.state.participants.filter(p => p.activity_id === activityId && ['joined', 'checked_in'].includes(p.status)).length) {
       throw new Error('Capacity cannot be smaller than the people already joined.');
