@@ -10,19 +10,28 @@ const externalGroupName = 'Wanna Join? Beta';
 const mutations = [];
 const preparationHolds = [];
 const writableResources = new Set();
+let betaReviewNotesUpdateAccepted = false;
 const required = name => { if (!process.env[name]) throw new Error(`Missing ${name}`); return process.env[name]; };
 const key = await importPKCS8(Buffer.from(required('APP_STORE_CONNECT_API_KEY_BASE64'), 'base64').toString(), 'ES256');
 const token = await new SignJWT({}).setProtectedHeader({ alg: 'ES256', kid: required('APP_STORE_CONNECT_API_KEY_ID'), typ: 'JWT' })
   .setIssuer(required('APP_STORE_CONNECT_ISSUER_ID')).setAudience('appstoreconnect-v1').setIssuedAt().setExpirationTime('15m').sign(key);
-async function api(path, { allowMissing = false, method = 'GET', body } = {}) {
+async function api(path, { allowMissing = false, method = 'GET', body, discardSuccessBody = false } = {}) {
   const url = new URL(path, 'https://api.appstoreconnect.apple.com');
   if (url.origin !== 'https://api.appstoreconnect.apple.com') throw new Error('Unexpected Apple API origin');
   if (method !== 'GET') {
     if (mode !== 'prepare' || !['POST', 'PATCH'].includes(method) || !writableResources.has(`${method} ${url.pathname}`)) throw new Error('Mutation outside the scoped external beta preparation');
+    if (url.pathname.startsWith('/v1/betaAppReviewDetails/') &&
+      (method !== 'PATCH' || !discardSuccessBody || Object.keys(body?.data?.attributes || {}).join(',') !== 'notes')) throw new Error('Review metadata writes must update notes only and discard the response body');
   }
   const response = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(30_000) });
   if (allowMissing && response.status === 404) return { data: null };
+  if (response.ok && discardSuccessBody) {
+    // Review-detail responses can include old demo credentials. Do not read them.
+    await response.body?.cancel();
+    mutations.push({ method, path: url.pathname });
+    return { data: null };
+  }
   const data = response.status === 204 ? { data: null } : await response.json();
   if (!response.ok) {
     const error = new Error(`Apple API ${response.status}: ${(data.errors || []).map(e => `${e.code}: ${e.title}${method !== 'GET' ? ` (${e.source?.pointer || url.pathname}): ${e.detail || ''}` : ''}`).join('; ')}`);
@@ -96,10 +105,16 @@ if (mode === 'prepare') {
   if (!betaLocale || !buildLocale) throw new Error('Expected existing en-US beta and build metadata');
   const description = 'Post activities you are about to start so people in your area can join.\n\nBrowse nearby activities, choose categories, join and comment, and keep upcoming and past meetups in one place. After meeting, share an experience with participant approval before publication.\n\nSign in with Google or Apple. For adults 18 and over.\nSupport: regularjohans@gmail.com';
   const whatsNew = 'Please test build 15 with another person:\n\n- Sign in with Google or Apple, then close and reopen the app. Returning members should open Activities.\n- Create or edit an activity with category pills, a meeting time and a duration. Join, like and comment from the other phone.\n- Check Profile notification preferences and activity notifications.\n- Try meetup confirmation, including retrying after location permission was denied.\n- Share a meetup experience. Each participant should receive a request, preview the current text and approve or decline before it becomes public.\n- Check the Activities, Posts and Meetups tabs, profile, reporting and blocking.\n\nSend feedback through TestFlight or to regularjohans@gmail.com. Include your phone model and what happened.';
+  const reviewNotes = 'Wanna Join? lets adults 18 and over post activities they are about to start so people nearby can join.\n\nSign-in uses Continue with Google or Continue with Apple. There is no in-app email/password login form. Google review credentials belong on the Google provider screen opened by Continue with Google. Continue with Apple opens Apple sign-in. The app profile is created automatically after provider sign-in; no separate app password or profile-registration form is required. Confirm the age, Terms and Privacy acknowledgement at sign-in.\n\nBuild 15 opens Activities for returning signed-in members. Activities can be created, edited, joined, liked and commented on. Meetups contains upcoming and past participation, with a one-time location check for in-person meetup confirmation. Adding a map pin to an activity is optional. Shared experiences require each participant to preview and approve the current text before publication in Posts. Profile contains notification preferences and account deletion; reporting and blocking are available in the app.';
   writableResources.add(`PATCH /v1/betaAppLocalizations/${betaLocale.id}`);
   writableResources.add(`PATCH /v1/betaBuildLocalizations/${buildLocale.id}`);
   if (betaLocale.attributes.description !== description) await api(`/v1/betaAppLocalizations/${betaLocale.id}`, { method: 'PATCH', body: { data: { type: 'betaAppLocalizations', id: betaLocale.id, attributes: { description } } } });
   if (buildLocale.attributes.whatsNew !== whatsNew) await api(`/v1/betaBuildLocalizations/${buildLocale.id}`, { method: 'PATCH', body: { data: { type: 'betaBuildLocalizations', id: buildLocale.id, attributes: { whatsNew } } } });
+  if (!betaReview) throw new Error('Expected existing beta review details');
+  writableResources.add(`PATCH /v1/betaAppReviewDetails/${betaReview.id}`);
+  await api(`/v1/betaAppReviewDetails/${betaReview.id}`, { method: 'PATCH', discardSuccessBody: true,
+    body: { data: { type: 'betaAppReviewDetails', id: betaReview.id, attributes: { notes: reviewNotes } } } });
+  betaReviewNotesUpdateAccepted = true;
   if (!externalGroup) {
     writableResources.add('POST /v1/betaGroups');
     const created = (await api('/v1/betaGroups', { method: 'POST', body: { data: { type: 'betaGroups', attributes: {
@@ -147,6 +162,7 @@ const report = {
     selectedBuildAssigned: externalGroup.selectedBuildAssigned, hasRecruitmentCriteria: externalGroup.hasRecruitmentCriteria,
     usableForTesting: externalGroup.publicLinkEnabled === true && externalGroup.selectedBuildAssigned && betaDetail.attributes.externalBuildState === 'IN_BETA_TESTING' } : null,
   preparationHolds, credentialsRequestedOrRead: false, mutationsPerformed: mutations.length > 0, mutations,
+  betaReviewNotesUpdateAccepted, credentialFieldsModified: false,
   productionDraftAndTerritoriesUnchanged: mode === 'prepare' ? true : null,
   internalTesterGroupUnchanged: mode === 'prepare' ? true : null,
   reviewerAccessVerified: false, betaReviewSubmitted: false,
