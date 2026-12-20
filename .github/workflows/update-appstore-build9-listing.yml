@@ -1,0 +1,41 @@
+name: Update Wanna Join Build 9 Draft Listing
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/launch-readiness]
+    paths:
+      - .github/workflows/update-appstore-build9-listing.yml
+      - .github/scripts/update-appstore-build9-listing.mjs
+      - store-assets/screenshots/build9-apple/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wannajoin-build9-listing
+  cancel-in-progress: false
+
+jobs:
+  update-draft-listing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Apple token signing library
+        run: npm install --no-save --package-lock=false jose@6.3.1
+      - name: Upload and verify current screenshots before replacing old assets
+        env:
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: node .github/scripts/update-appstore-build9-listing.mjs
+      - name: Save verified draft listing status
+        uses: actions/upload-artifact@v4
+        with:
+          name: wannajoin-build9-listing
+          retention-days: 7
+          path: work/appstore-build9-listing/verified.json
