@@ -1,0 +1,42 @@
+name: Prepare Wanna Join External TestFlight Build 15
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/launch-readiness]
+    paths:
+      - .github/workflows/prepare-external-testflight-build15.yml
+      - .github/scripts/prepare-external-testflight-build15.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wannajoin-external-testflight-build15
+  cancel-in-progress: false
+
+jobs:
+  external-testflight:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install existing Apple API signing library
+        run: npm install --no-save --package-lock=false jose@6.3.1
+      - name: Inspect external TestFlight setup without credentials
+        env:
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          EXTERNAL_TESTFLIGHT_MODE: inspect
+        run: node .github/scripts/prepare-external-testflight-build15.mjs
+      - name: Save redacted external testing evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: wannajoin-external-testflight-build15
+          retention-days: 7
+          path: work/external-testflight-build15/*.json
