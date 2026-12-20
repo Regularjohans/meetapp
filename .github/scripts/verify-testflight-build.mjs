@@ -47,6 +47,8 @@ const groups = await all(`/v1/apps/${appId}/betaGroups?limit=200`);
 const matches = groups.filter(g => g.attributes.isInternalGroup === true && g.attributes.name === groupName);
 if (matches.length !== 1) throw new Error('Expected existing Internal Testers group; no groups or testers were changed');
 const group = matches[0];
+const automaticAccess = group.attributes.hasAccessToAllBuilds === true;
+console.log(`Existing ${groupName}: automatic access to all builds = ${automaticAccess}`);
 const query = new URLSearchParams({
   'filter[app]': appId, 'filter[version]': buildNumber,
   'filter[preReleaseVersion.version]': version, 'filter[preReleaseVersion.platform]': 'IOS',
@@ -71,7 +73,9 @@ while (Date.now() < deadline) {
       throw new Error(`Build is blocked for internal testing: ${state}; no compliance or review metadata was changed`);
     }
     if (['READY_FOR_BETA_TESTING', 'IN_BETA_TESTING'].includes(state)) {
-      linked = (await all(`/v1/betaGroups/${group.id}/relationships/builds?limit=200`)).some(b => b.id === build.id);
+      // Apple's automatic internal group rejects manual build assignments.
+      // Its explicit all-builds access plus IN_BETA_TESTING verifies availability.
+      linked = automaticAccess || (await all(`/v1/betaGroups/${group.id}/relationships/builds?limit=200`)).some(b => b.id === build.id);
       if (!linked) {
         await api(`/v1/betaGroups/${group.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
         assigned = true;
@@ -92,6 +96,6 @@ await mkdir('work/testflight-status', { recursive: true });
 await writeFile('work/testflight-status/build8.json', JSON.stringify({
   bundleIdentifier, version, buildNumber, appId, buildId: build.id,
   processingState: build.attributes.processingState, internalBuildState: detail.internalBuildState,
-  groupName, groupId: group.id, linked, assigned, checkedAt: new Date().toISOString(),
+  groupName, groupId: group.id, automaticAccess, linked, assigned, checkedAt: new Date().toISOString(),
 }, null, 2) + '\n');
 console.log(`Verified Wanna Join ${version} (${buildNumber}) is in beta testing and assigned to existing ${groupName}.`);
