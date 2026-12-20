@@ -15,7 +15,7 @@ export async function renderMe(container, ctx) {
   container.innerHTML = `
     <div>
       <h1 class="section-heading">Me</h1>
-      <p class="section-sub">Your profile and meetups.</p>
+      <p class="section-sub">Your account. Your details.</p>
     </div>
 
 
@@ -23,15 +23,14 @@ export async function renderMe(container, ctx) {
       !isDemo && !user
         ? renderLiveSignInCard()
         : `
-      <div class="stat-box">
-        <div>
-          <div class="label">Completed activities</div>
-          <div class="hint">Meetups completed together</div>
-        </div>
-        <div class="stat-value" id="me-completed-count">${profile?.completed_count ?? 0}</div>
+      <div class="card stack-sm">
+        <h2 class="activity-title">${escapeHtml(profile?.display_name || 'You’re signed in')}</h2>
+        <p class="hint compact-copy">${escapeHtml(profile?.home_city || 'Ready for your next meetup.')}</p>
+        <button type="button" id="me-meetups" class="btn btn-primary btn-full">My meetups</button>
       </div>
-
-      <form id="me-profile-form" class="card stack-md">
+      <details class="disclosure card">
+        <summary>Edit profile <span class="hint">Optional</span></summary>
+      <form id="me-profile-form" class="stack-md disclosure-body">
         <div class="field">
           <label class="label" for="me-display-name">Display name</label>
           <input
@@ -62,6 +61,7 @@ export async function renderMe(container, ctx) {
 
         <button type="submit" class="btn btn-primary btn-full">Save Profile</button>
       </form>
+      </details>
     `
     }
 
@@ -97,7 +97,7 @@ export async function renderMe(container, ctx) {
         ? `
       <div class="card stack-sm">
         <div class="row-between">
-          <strong>Blocked Humans</strong>
+          <strong>Blocked people</strong>
           <span class="pill pill-neutral">${blockedUsers.length}</span>
         </div>
         <div class="stack-sm">
@@ -118,10 +118,7 @@ export async function renderMe(container, ctx) {
     }
 
     <div class="card stack-sm">
-      <strong>Legal &amp; Safety Policies</strong>
-      <p class="hint" style="margin:0;">
-        Read about private location check-ins, text stories, and our community guidelines.
-      </p>
+      <strong>Privacy &amp; terms</strong>
       <div class="row-wrap">
         <a href="./legal/privacy.html" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">
           Privacy Policy
@@ -135,19 +132,24 @@ export async function renderMe(container, ctx) {
     ${
       user
         ? `
-      <div class="card stack-sm">
-        <strong>Delete Account &amp; Data</strong>
+      <details class="disclosure card">
+        <summary>Delete account</summary>
+        <div class="stack-sm disclosure-body">
         <p class="hint" style="margin:0;">
           Permanently remove your Wanna Join? account, profile, posted activities, and stories.
         </p>
         <button type="button" id="btn-delete-account" class="btn btn-danger-outline btn-sm">
           Delete My Account
         </button>
-      </div>`
+        </div>
+      </details>`
         : ''
     }
     ${appInfo ? `<p class="hint">Version ${escapeHtml(appInfo.version)} (build ${escapeHtml(appInfo.build)})</p>` : ''}
   `;
+
+  const meetupsBtn = container.querySelector('#me-meetups');
+  if (meetupsBtn) meetupsBtn.onclick = () => ctx.navigate('active');
 
   const profileForm = container.querySelector('#me-profile-form');
   if (profileForm) {

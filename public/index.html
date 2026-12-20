@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Wanna Join?" />
-  <title>Wanna Join? — Humans Out There</title>
+  <title>Wanna Join?</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./favicon.ico" sizes="any" />
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
@@ -22,11 +22,10 @@
         <img src="./icons/icon.svg" alt="" class="brand-mark" width="28" height="28" />
         <div class="brand-copy">
           <span class="brand-name">Wanna Join?</span>
-          <span class="brand-tagline">Activity-first</span>
         </div>
       </div>
       <div class="header-right">
-        <span id="mode-badge" class="mode-badge mode-demo" title="Running mode">Demo Mode</span>
+        <span id="mode-badge" class="mode-badge mode-demo hidden" title="Running mode">Demo Mode</span>
       </div>
     </header>
 
@@ -51,21 +50,11 @@
 
       <button type="button" class="nav-tab" data-tab="active" aria-label="Meetups">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          <path d="m9 12 2 2 4-4" />
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M16 3v4M8 3v4M3 11h18m-10 5 2 2 4-4" />
         </svg>
-        <span>Active</span>
+        <span>Meetups</span>
         <span id="active-tab-dot" class="nav-dot hidden" aria-hidden="true"></span>
-      </button>
-
-      <button type="button" class="nav-tab" data-tab="feed" aria-label="Humans Out There">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
-        <span>Humans</span>
       </button>
 
       <button type="button" class="nav-tab" data-tab="me" aria-label="Me">

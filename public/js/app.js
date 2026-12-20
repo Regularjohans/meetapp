@@ -29,7 +29,7 @@ function showToast(message, isDanger = false) {
   const toast = document.createElement('div');
   toast.className = `toast ${isDanger ? 'toast-danger' : ''}`;
   toast.textContent = message;
-  toastRoot.appendChild(toast);
+  toastRoot.replaceChildren(toast);
   setTimeout(() => {
     toast.remove();
   }, 3400);
@@ -73,7 +73,7 @@ async function navigate(tab, params = {}) {
   currentTab = tab;
 
   for (const btn of navButtons) {
-    const active = btn.getAttribute('data-tab') === tab;
+    const active = btn.getAttribute('data-tab') === (tab === 'feed' ? 'active' : tab);
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-current', active ? 'page' : 'false');
   }
@@ -92,6 +92,7 @@ async function navigate(tab, params = {}) {
 
   try {
     await ROUTES[tab](viewEl, ctx);
+    window.scrollTo(0, 0);
     await updateActiveBadge();
   } catch (err) {
     viewEl.innerHTML = `
@@ -153,7 +154,8 @@ function initNativeShell() {
 
 async function bootstrap() {
   const isDemo = store.isDemoMode();
-  modeBadgeEl.textContent = isDemo ? 'Demo Mode' : 'Live';
+  modeBadgeEl.textContent = 'Demo';
+  modeBadgeEl.classList.toggle('hidden', !isDemo);
   modeBadgeEl.classList.toggle('mode-demo', isDemo);
   modeBadgeEl.classList.toggle('mode-live', !isDemo);
 

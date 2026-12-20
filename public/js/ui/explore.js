@@ -57,13 +57,17 @@ export async function renderExplore(container, ctx) {
     });
 
   container.innerHTML = `
+    <div>
+      <h1 class="section-heading">Find something to do</h1>
+      <p class="section-sub">Pick a plan. Join in.</p>
+    </div>
     <div class="search-bar-wrap">
-      <label for="explore-search-input" class="hidden">Search activities</label>
+      <label for="explore-search-input" class="sr-only">Search activities</label>
       <input
         id="explore-search-input"
         class="input search-input"
         type="search"
-        placeholder="Search walk, coffee, Oslo, guitar..."
+        placeholder="Search activities or places"
         value="${escapeHtml(exploreState.search)}"
         autocomplete="off"
       />
@@ -105,6 +109,7 @@ export async function renderExplore(container, ctx) {
         <button
           type="button"
           class="day-pill ${exploreState.selectedDate === 'ALL' ? 'is-active' : ''}"
+          aria-pressed="${exploreState.selectedDate === 'ALL'}"
           data-day="ALL"
         >
           <span>All Days</span>
@@ -116,6 +121,7 @@ export async function renderExplore(container, ctx) {
           <button
             type="button"
             class="day-pill ${exploreState.selectedDate === d.dateStr ? 'is-active' : ''}"
+            aria-pressed="${exploreState.selectedDate === d.dateStr}"
             data-day="${d.dateStr}"
           >
             <span>${escapeHtml(d.label)}</span>
@@ -228,7 +234,7 @@ function renderBookingCard(a) {
               .join('')}
           </div>
           <span class="hint" style="font-weight:600;color:${joined ? 'var(--primary)' : full ? 'var(--danger)' : 'var(--text-muted)'};">
-            ${joined ? 'Joined' : `${a.participant_count}/${a.max_people} joined`}
+            ${joined ? 'Joined' : full ? 'Full' : `${a.max_people - a.participant_count} spot${a.max_people - a.participant_count === 1 ? '' : 's'} left`}
           </span>
         </div>
       </div>
@@ -255,7 +261,7 @@ function renderSmartEmptyState(totalSearchMatches) {
             ? `<button type="button" id="btn-post-prefill" class="btn btn-primary btn-full">
                 + Post "${escapeHtml(q)}"
               </button>`
-            : ''
+            : `<button type="button" id="btn-post-prefill" class="btn btn-primary btn-full">Post an activity</button>`
         }
         ${
           hasOtherDays
@@ -301,7 +307,7 @@ function openDetailSheet(a, user, container, ctx) {
 
       <div class="card-soft stack-sm" style="font-size:0.88rem;">
         <div><strong>Where:</strong> ${locationDetail}</div>
-        <div><strong>Host:</strong> ${escapeHtml(a.host_name)} · ${a.host_completed_count} completed</div>
+        <div><strong>Host:</strong> ${escapeHtml(a.host_name)}</div>
         <div><strong>Spots:</strong> ${a.participant_count}/${a.max_people} joined (${spotsLeft} left)</div>
       </div>
 
@@ -318,7 +324,7 @@ function openDetailSheet(a, user, container, ctx) {
             : full
               ? `<button type="button" class="btn btn-outline btn-full" disabled>Activity Full</button>`
               : `<button type="button" class="btn btn-primary btn-full" id="detail-join-btn">
-                  Wanna Join!
+                  Join activity
                 </button>`
         }
       </div>
@@ -340,7 +346,7 @@ function openDetailSheet(a, user, container, ctx) {
     joinBtn.onclick = async () => {
       if (!store.isDemoMode() && !(await store.getSessionUser())) {
         ctx.closeModal();
-        ctx.showToast('Sign in with your email to join this activity.');
+        ctx.showToast('Sign in with Google or Apple to join.');
         ctx.requireAuth('explore');
         return;
       }
@@ -348,8 +354,8 @@ function openDetailSheet(a, user, container, ctx) {
       try {
         await store.joinActivity(a.id);
         ctx.closeModal();
-        ctx.showToast('You joined! Open Meetups when you meet.');
-        renderExplore(container, ctx);
+        ctx.showToast('You’re in! Here’s your meetup.');
+        ctx.navigate('active', { activityId: a.id });
       } catch (err) {
         ctx.showToast(err.message || 'Could not join activity.', true);
         joinBtn.disabled = false;
@@ -361,7 +367,7 @@ function openDetailSheet(a, user, container, ctx) {
   if (openActiveBtn) {
     openActiveBtn.onclick = () => {
       ctx.closeModal();
-      ctx.navigate('active');
+      ctx.navigate('active', { activityId: a.id });
     };
   }
 
@@ -386,7 +392,7 @@ function openDetailSheet(a, user, container, ctx) {
     modBtn.onclick = async () => {
       if (!store.isDemoMode() && !(await store.getSessionUser())) {
         ctx.closeModal();
-        ctx.showToast('Sign in with your email to report or block.');
+        ctx.showToast('Sign in to report or block.');
         ctx.requireAuth('explore');
         return;
       }

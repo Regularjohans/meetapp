@@ -12,8 +12,9 @@ export async function renderFeed(container, ctx) {
   const published = moments.filter((m) => m.is_published);
 
   container.innerHTML = `
+    <button type="button" id="stories-back" class="btn-link back-link">← Meetups</button>
     <div>
-      <h1 class="section-heading">Humans Out There</h1>
+      <h1 class="section-heading">Meetup stories</h1>
       <p class="section-sub">
         Stories from completed meetups, shared only after everyone in the story agrees. Your exact check-in location stays private.
       </p>
@@ -39,6 +40,8 @@ export async function renderFeed(container, ctx) {
     </div>
   `;
 
+  container.querySelector('#stories-back').onclick = () => ctx.navigate('active');
+
   container.querySelectorAll('[data-approve-moment]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       btn.disabled = true;
@@ -58,7 +61,7 @@ export async function renderFeed(container, ctx) {
       btn.disabled = true;
       try {
         await store.simulatePartnerApproval(btn.getAttribute('data-sim-consent'));
-        ctx.showToast('Mutual consent complete! Published to Humans Out There.');
+        ctx.showToast('Mutual consent complete! Your story is published.');
         renderFeed(container, ctx);
       } catch (err) {
         ctx.showToast(err.message || 'Could not simulate partner consent.', true);
