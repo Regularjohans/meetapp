@@ -71,3 +71,34 @@ test('live read cutoff and push registration call scoped RPCs',async()=>{
   {name:'unregister_push_device',args:{p_platform:'android',p_token:'device'}}
  ]);
 });
+
+test('read notifications never hide older unread comments from another activity',async()=>{
+ const s=await fixture();const uid=s.state.profile.id;
+ s.state.activity_notifications=Array.from({length:120},(_,i)=>({id:`read-${i}`,user_id:uid,activity_id:activity,created_at:'2026-12-20T12:00:00Z',read_at:'2026-12-20T12:01:00Z'}));
+ s.state.activity_notifications.push({id:'older-unread',user_id:uid,activity_id:activity,created_at:'2026-12-19T12:00:00Z',read_at:null});
+ assert.deepEqual((await s.listNotifications()).map(n=>n.id),['older-unread']);
+});
+
+test('live unread notifications paginate beyond 100 without fetching read rows',async()=>{
+ const s=new LiveStore();s.user={id:'me'};
+ const timestamp='2026-12-20T12:00:00Z';
+ const all=Array.from({length:120},(_,i)=>({id:String(120-i).padStart(3,'0'),activity_id:'a',actor_id:'someone',created_at:timestamp,read_at:null}));
+ let requests=0;
+ s.supabase={from(table){
+  if(table==='blocked_users')return {select(){return this;},eq:async()=>({data:[],error:null})};
+  assert.equal(table,'activity_notifications');
+  const state={cursor:null,unread:false,orders:[]};
+  return {
+   select(){return this;},eq(field,value){assert.equal(field,'user_id');assert.equal(value,'me');return this;},
+   is(field,value){assert.equal(field,'read_at');assert.equal(value,null);state.unread=true;return this;},
+   order(field){state.orders.push(field);return this;},limit(value){assert.equal(value,100);return this;},
+   or(value){state.cursor=value;return this;},
+   then(resolve){requests++;assert.equal(state.unread,true);assert.deepEqual(state.orders,['created_at','id']);
+    if(requests===2)assert.equal(state.cursor,`created_at.lt.${timestamp},and(created_at.eq.${timestamp},id.lt.021)`);
+    return Promise.resolve({data:requests===1?all.slice(0,100):all.slice(100),error:null}).then(resolve);
+   },
+  };
+ }};
+ const notes=await s.listNotifications();
+ assert.equal(requests,2);assert.equal(notes.length,120);assert.equal(notes.at(-1).id,'001');
+});

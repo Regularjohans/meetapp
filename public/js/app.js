@@ -1,6 +1,6 @@
 import { renderComments, cleanupCommentsResources } from './ui/comments.js';
 import { createCommentNotifications } from './comment-notifications.js';
-import { initNativeNotifications, registerPushAfterJoin } from './notifications.js';
+import { initNativeNotifications, registerPushAfterJoin, refreshNativeNotifications } from './notifications.js';
 import { store } from './store.js';
 import { renderExplore } from './ui/explore.js';
 import { renderPost } from './ui/post.js';
@@ -197,6 +197,7 @@ async function bootstrap() {
 
   store.onAuthChange((event, user) => {
     if (event === 'SIGNED_IN' && user) {
+      refreshNativeNotifications(store, { resume: true }).catch(() => {});
       const target = pendingAuthRedirect || { tab: currentTab, params: currentParams };
       pendingAuthRedirect = null;
       try { sessionStorage.removeItem('pending-route'); } catch {}

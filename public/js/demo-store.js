@@ -634,9 +634,9 @@ export class DemoStore {
   async listNotifications() {
     this.#commentData();
     const uid = this.state.profile.id;
-    return this.state.activity_notifications.filter(n=>n.user_id === uid &&
+    return this.state.activity_notifications.filter(n=>n.user_id === uid && !n.read_at &&
       this.state.participants.some(p=>p.activity_id===n.activity_id && p.user_id===uid && ['joined','checked_in'].includes(p.status)))
-      .sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,100).map(n=>({...n}));
+      .sort((a,b)=>b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)).map(n=>({...n}));
   }
 
   async markActivityCommentsRead(activityId, throughCreatedAt) {

@@ -445,10 +445,22 @@ export class LiveStore {
 
   async listNotifications() {
     if (!this.user) return [];
-    const { data, error } = await this.supabase.from('activity_notifications')
-      .select('id,activity_id,comment_id,actor_id,created_at,read_at,actor:profiles!actor_id(display_name),activity:activities(title),comment:activity_comments(body)')
-      .eq('user_id', this.user.id).order('created_at', { ascending: false }).limit(100);
-    if (error) throw error;
+    const data = [];
+    let before = null;
+    // Fetch unread rows only. Keyset pagination keeps other activities visible even
+    // when one busy activity has accumulated hundreds of recent notifications.
+    while (true) {
+      let query = this.supabase.from('activity_notifications')
+        .select('id,activity_id,comment_id,actor_id,created_at,read_at,actor:profiles!actor_id(display_name),activity:activities(title),comment:activity_comments(body)')
+        .eq('user_id', this.user.id).is('read_at', null)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
+      if (before) query = query.or(`created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`);
+      const { data: page, error } = await query;
+      if (error) throw error;
+      data.push(...(page || []));
+      if (!page || page.length < 100) break;
+      before = page[page.length - 1];
+    }
     const blocked = await this.#getBlockedUserIds();
     return (data || []).filter(row => !blocked.has(row.actor_id)).map(row => ({ ...row,
       actor_name: row.actor?.display_name || 'Participant', activity_title: row.activity?.title || 'Activity', body: row.comment?.body || '' }));

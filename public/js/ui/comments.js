@@ -164,7 +164,7 @@ export async function renderComments(container, ctx) {
     const [latest, nextMuted] = await Promise.all([store.listActivities(), user ? store.getActivityMuted(activityId) : false]);
     if (!current()) return;
     const next = latest.find(a => a.id === activityId);
-    if (!next) { await ctx.navigate(returnTab); return; }
+    if (!next) { ctx.navigate(returnTab); return; }
     activity = next;
     muted = nextMuted;
     renderActivity();

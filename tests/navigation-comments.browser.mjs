@@ -74,5 +74,14 @@ try {
   await page.setViewportSize({width:390,height:844});await nav('explore');await page.locator('[data-open-activity="demo-act-oslo-music"]').click();await page.locator('#comment-body').waitFor();
   await page.screenshot({path:`${out}/activity-comments-update.png`,fullPage:true});
  }
+ await nav('explore');await page.locator('[data-open-activity="demo-act-oslo-music"]').waitFor();
+ await page.evaluate(async()=>{
+   const {store}=await import('/js/store.js');const original=store.listActivities.bind(store);let reads=0;
+   store.listActivities=async()=>{reads++;return reads===2?[]:original();};
+ });
+ await page.locator('[data-open-activity="demo-act-oslo-music"]').click();
+ await page.locator('#create-activity').waitFor();
+ await nav('feed');await page.locator('#share-experience').waitFor();
+ console.log('PASS: an activity disappearing during initial thread render redirects without locking navigation.');
  assert.deepEqual(errors,[]);console.log('PASS: no runtime errors; phone layouts checked.');
 } finally {await browser.close();}
