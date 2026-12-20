@@ -69,7 +69,7 @@ export async function initNativeNotifications({ store, onOpenActivity }) {
     push.addListener('pushNotificationActionPerformed', event => {
       const data = event?.notification?.data || {};
       if (typeof data.activity_id === 'string' && /^[0-9a-f-]{36}$/i.test(data.activity_id)) {
-        openActivity(data.activity_id);
+        openActivity(data.activity_id, { kind: data.notification_kind === 'activity_updated' ? 'activity_updated' : 'comment' });
       }
     }),
   ]);
@@ -79,12 +79,12 @@ export async function initNativeNotifications({ store, onOpenActivity }) {
   }));
   initialized = true;
   if (platform() === 'android') {
-    await push.createChannel({ id: 'activity-comments', name: 'Activity comments', importance: 4, visibility: 0 }).catch(() => {});
+    await push.createChannel({ id: 'activity-comments', name: 'Activity updates', importance: 4, visibility: 0 }).catch(() => {});
   }
   await refreshNativeNotifications(store);
 }
 
-// Invoke only following Join/Create (or an explicit enable-notifications action).
+// Invoke after a deliberate Join/Create/Like/Comment or enable-notifications action.
 export async function registerPushAfterJoin(store = configuredStore) {
   const push = plugin();
   if (!push || !store || store.isDemoMode?.()) return { status: 'unavailable' };

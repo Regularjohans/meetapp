@@ -1,5 +1,6 @@
 import { escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { isCurrentActivity, activityStart } from '../activity-order.js';
+import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 
 const exploreState = {
@@ -30,7 +31,7 @@ function matchesSearch(a, rawQuery) {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return true;
   const cats = getActivityCategories(a).join(' ');
-  const haystack = [a.title, a.meeting_spot, a.city, a.category, cats]
+  const haystack = [a.title, a.description, a.meeting_spot, a.city, a.category, cats]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
@@ -155,6 +156,11 @@ export async function renderExplore(container, ctx) {
       });
     });
 
+    resultsEl.querySelectorAll('[data-like-activity]').forEach(button => {
+      const activity = upcoming.find(item => item.id === button.dataset.likeActivity);
+      if (activity) bindActivityLike(button, activity, user, ctx);
+    });
+
     const postPrefillBtn = resultsEl.querySelector('#btn-post-prefill');
     if (postPrefillBtn) {
       postPrefillBtn.addEventListener('click', () => {
@@ -209,6 +215,7 @@ function renderBookingCard(a) {
     : `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
 
   return `
+    <article class="activity-booking-card ${joined ? 'is-joined' : ''}">
     <button
       type="button"
       class="booking-card ${joined ? 'is-joined' : ''}"
@@ -238,6 +245,8 @@ function renderBookingCard(a) {
         </div>
       </div>
     </button>
+    <div class="activity-card-actions">${renderActivityLike(a)}</div>
+    </article>
   `;
 }
 

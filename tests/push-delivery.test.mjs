@@ -24,6 +24,18 @@ test('iOS push uses production APNs, alert headers and the same activity deep li
  assert.equal(request.options.headers['apns-push-type'],'alert');
  assert.equal(JSON.parse(request.options.body).activity_id,'activity');
 });
+test('activity edits preserve their summary and details destination on both phone platforms',async()=>{
+ for(const platform of ['android','ios']) {
+  let request;
+  await sender(async(url,options)=>{request={url,options};return new Response('{}',{status:200});})({...row,platform,kind:'activity_updated',body:'Changed date, time and location'});
+  const payload=JSON.parse(request.options.body);
+  const data=platform==='android'?payload.message.data:payload;
+  const alert=platform==='android'?payload.message.notification:payload.aps.alert;
+  assert.equal(data.notification_kind,'activity_updated');
+  assert.equal(data.activity_id,row.activity_id);
+  assert.equal(alert.body,'Changed date, time and location');
+ }
+});
 test('unregistered devices are pruned but temporary provider errors are retried',async()=>{
  const unregistered=sender(async()=>new Response(JSON.stringify({error:{details:[{'@type':'type.googleapis.com/google.firebase.fcm.v1.FcmError',errorCode:'UNREGISTERED'}]}}),{status:404}));
  assert.equal((await unregistered(row)).outcome,'invalid');

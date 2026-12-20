@@ -5,7 +5,8 @@ export function createPushSender({ fcmProject, apnsTopic, apnsEnvironment = 'pro
     try {
       let response;
       const title = String(row.title || 'Wanna Join?').slice(0, 90);
-      const body = String(row.body || 'New activity comment').slice(0, 200);
+      const kind = row.kind === 'activity_updated' ? 'activity_updated' : 'comment';
+      const body = String(row.body || (kind === 'activity_updated' ? 'Activity details changed' : 'New activity comment')).slice(0, 200);
       if (row.platform === 'android') {
         const token = await getFcmAccessToken();
         response = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(fcmProject)}/messages:send`, {
@@ -14,7 +15,7 @@ export function createPushSender({ fcmProject, apnsTopic, apnsEnvironment = 'pro
           body: JSON.stringify({ message: {
             token: row.token,
             notification: { title, body },
-            data: { activity_id: row.activity_id, notification_id: row.notification_id },
+            data: { activity_id: row.activity_id, notification_id: row.notification_id, notification_kind: kind },
             android: { priority: 'high', ttl: '86400s', notification: { channel_id: 'activity-comments', tag: row.notification_id, icon: 'ic_notification' } },
           } }),
         });
@@ -32,7 +33,7 @@ export function createPushSender({ fcmProject, apnsTopic, apnsEnvironment = 'pro
             'apns-id': row.notification_id, 'apns-collapse-id': row.notification_id,
             'apns-expiration': String(Math.floor(Date.now() / 1000) + 86400),
           }, signal: AbortSignal.timeout(8000),
-          body: JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': row.activity_id }, activity_id: row.activity_id, notification_id: row.notification_id }),
+          body: JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': row.activity_id }, activity_id: row.activity_id, notification_id: row.notification_id, notification_kind: kind }),
         });
         if (response.ok) return result('sent');
         const data = await response.json().catch(() => ({}));

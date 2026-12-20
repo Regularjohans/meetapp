@@ -1,5 +1,6 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { authRedirectUrl, isAuthCallback, isNativeApp } from './auth.js';
+import { activityChanges } from './activity-data.js';
 
 /**
  * LiveStore connects directly to Supabase when credentials are provided in public/config.js.
@@ -200,26 +201,13 @@ export class LiveStore {
   }
 
   async listActivities() {
-    let { data: activities, error } = await this.supabase
+    const { data: activities, error } = await this.supabase
       .from('activities')
       .select(
-        'id, creator_id, title, category, categories, city, meeting_spot, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, created_at, host:profiles!creator_id(display_name, completed_count)'
+        'id, creator_id, title, description, category, categories, city, meeting_spot, meeting_lat, meeting_lng, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, created_at, updated_at, host:profiles!creator_id(display_name, completed_count)'
       )
       .order('activity_date', { ascending: true })
       .order('start_time', { ascending: true });
-
-    // Graceful fallback if live DB hasn't applied `categories` migration yet
-    if (error && /categories|42703|PGRST204/i.test(`${error.code || ''} ${error.message || ''}`)) {
-      const retry = await this.supabase
-        .from('activities')
-        .select(
-          'id, creator_id, title, category, city, meeting_spot, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, created_at, host:profiles!creator_id(display_name, completed_count)'
-        )
-        .order('activity_date', { ascending: true })
-        .order('start_time', { ascending: true });
-      activities = retry.data;
-      error = retry.error;
-    }
 
     if (error) throw error;
 
@@ -228,6 +216,14 @@ export class LiveStore {
       .select('activity_id, participant_count');
 
     const countMap = new Map((countRows || []).map((r) => [r.activity_id, r.participant_count]));
+    const [likeCounts, ownLikes] = this.user ? await Promise.all([
+      this.supabase.from('activity_like_counts').select('activity_id,like_count'),
+      this.supabase.from('activity_likes').select('activity_id').eq('user_id', this.user.id),
+    ]) : [{ data: [] }, { data: [] }];
+    if (likeCounts.error) throw likeCounts.error;
+    if (ownLikes.error) throw ownLikes.error;
+    const likeCountMap = new Map((likeCounts.data || []).map(row => [row.activity_id, Number(row.like_count)]));
+    const likedIds = new Set((ownLikes.data || []).map(row => row.activity_id));
 
     // Only fetch participant rows for activities the user is permitted to see (activities they joined)
     let participantMap = new Map();
@@ -255,6 +251,9 @@ export class LiveStore {
         const myPart = this.user ? parts.find((p) => p.user_id === this.user.id) || null : null;
         return {
           ...a,
+          description: a.description || '',
+          like_count: likeCountMap.get(a.id) || 0,
+          liked_by_me: likedIds.has(a.id),
           categories: Array.isArray(a.categories) && a.categories.length ? a.categories : [a.category || 'Other'],
           host_name: a.host?.display_name || 'Human',
           host_completed_count: a.host?.completed_count ?? 0,
@@ -277,10 +276,13 @@ export class LiveStore {
     const payload = {
       creator_id: this.user.id,
       title: String(input.title || '').trim(),
+      description: String(input.description || '').trim(),
       category: primaryCat,
       categories,
       city: isPhone ? 'Any city' : String(input.city || '').trim(),
       meeting_spot: isPhone ? null : String(input.meeting_spot || '').trim(),
+      meeting_lat: isPhone ? null : input.meeting_lat ?? null,
+      meeting_lng: isPhone ? null : input.meeting_lng ?? null,
       is_phone_call: isPhone,
       activity_date: input.activity_date,
       start_time: input.start_time,
@@ -316,6 +318,35 @@ export class LiveStore {
     if (partErr) throw partErr;
 
     return activity;
+  }
+
+  async updateActivity(activityId, input, expectedUpdatedAt = null) {
+    if (!this.user) throw new Error('Sign in to edit your activity.');
+    const { data, error } = await this.supabase.rpc('update_activity', {
+      p_activity_id: activityId, p_changes: activityChanges(input), p_expected_updated_at: expectedUpdatedAt,
+    });
+    if (error) throw error;
+    const activity = Array.isArray(data) ? data[0] : data;
+    if (!activity) throw new Error('Activity not found.');
+    return { ...activity, changed: expectedUpdatedAt == null || activity.updated_at !== expectedUpdatedAt };
+  }
+
+  async setActivityLiked(activityId, liked) {
+    if (!this.user) throw new Error('Sign in to like an activity.');
+    const userId = this.user.id;
+    const mutation = liked
+      ? this.supabase.from('activity_likes').insert({ activity_id: activityId, user_id: userId })
+      : this.supabase.from('activity_likes').delete().eq('activity_id', activityId).eq('user_id', userId);
+    const { error } = await mutation;
+    // Repeating a desired "liked" state is safe even after an interrupted request.
+    if (error && !(liked && error.code === '23505')) throw error;
+    const [count, own] = await Promise.all([
+      this.supabase.from('activity_like_counts').select('like_count').eq('activity_id', activityId).maybeSingle(),
+      this.supabase.from('activity_likes').select('activity_id').eq('activity_id', activityId).eq('user_id', userId).maybeSingle(),
+    ]);
+    if (count.error) throw count.error;
+    if (own.error) throw own.error;
+    return { liked_by_me: Boolean(own.data), like_count: Number(count.data?.like_count || 0) };
   }
 
   async joinActivity(activityId) {
@@ -451,7 +482,7 @@ export class LiveStore {
     // when one busy activity has accumulated hundreds of recent notifications.
     while (true) {
       let query = this.supabase.from('activity_notifications')
-        .select('id,activity_id,comment_id,actor_id,created_at,read_at,actor:profiles!actor_id(display_name),activity:activities(title),comment:activity_comments(body)')
+        .select('id,activity_id,comment_id,actor_id,kind,change_fields,summary,event_id,created_at,read_at,actor:profiles!actor_id(display_name),activity:activities(title),comment:activity_comments(body)')
         .eq('user_id', this.user.id).is('read_at', null)
         .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
       if (before) query = query.or(`created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`);
@@ -463,12 +494,19 @@ export class LiveStore {
     }
     const blocked = await this.#getBlockedUserIds();
     return (data || []).filter(row => !blocked.has(row.actor_id)).map(row => ({ ...row,
-      actor_name: row.actor?.display_name || 'Participant', activity_title: row.activity?.title || 'Activity', body: row.comment?.body || '' }));
+      actor_name: row.actor?.display_name || 'Participant', activity_title: row.activity?.title || 'Activity',
+      body: row.kind === 'activity_updated' ? row.summary || 'Activity details updated' : row.comment?.body || '' }));
   }
 
   async markActivityCommentsRead(activityId, throughCreatedAt) {
     if (!this.user || !throughCreatedAt) return;
     const { error } = await this.supabase.rpc('mark_activity_comments_read', { p_activity_id: activityId, p_through_created_at: throughCreatedAt });
+    if (error) throw error;
+  }
+
+  async markActivityUpdatesRead(activityId, throughUpdatedAt) {
+    if (!this.user || !throughUpdatedAt) return;
+    const { error } = await this.supabase.rpc('mark_activity_updates_read', { p_activity_id: activityId, p_through_created_at: throughUpdatedAt });
     if (error) throw error;
   }
 

@@ -1047,3 +1047,15 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .comment-composer{scroll-margin-bottom:calc(var(--nav-height) + 24px)}
 .comment-entry{scroll-margin-top:76px}
 .comments-error{margin:0;color:var(--danger)}
+
+/* Activity likes stay separate from the card's open action. */
+.activity-booking-card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-sm); overflow: hidden; }
+.activity-booking-card.is-joined { border-color: #9BB7A3; }
+.activity-booking-card > .booking-card { border: 0; box-shadow: none; border-radius: 0; }
+.activity-card-actions { display: flex; justify-content: flex-end; padding: 0 10px 4px; }
+.activity-detail-actions { display: flex; justify-content: flex-end; }
+.activity-like { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 44px; padding: 6px 10px; border: 0; background: transparent; color: var(--text-muted); border-radius: var(--radius-sm); font: inherit; font-size: .85rem; cursor: pointer; }
+.activity-like svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.activity-like[aria-pressed="true"] { color: var(--primary); }
+.activity-like[aria-pressed="true"] svg { fill: currentColor; }
+.activity-like:disabled { opacity: .5; cursor: wait; }

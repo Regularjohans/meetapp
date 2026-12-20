@@ -5,7 +5,8 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
   let notifications = [], known = null, userId = null, stopped = true, loading = false;
   let unsubscribe = () => {}, interval = null, generation = 0, pending = false;
   let startRequest = 0, destroyed = false;
-  const open = id => navigate('comments', { activityId: id, from: 'active', focusComments: true });
+  const open = (id, kind) => navigate('comments', { activityId: id, from: 'active', focusComments: kind !== 'activity_updated' });
+  const body = note => note.kind === 'activity_updated' ? (note.summary || note.body || 'Activity details updated') : (note.body || 'New comment');
 
   function paint() {
     const unread = notifications.filter(n => !n.read_at);
@@ -13,7 +14,7 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
     if (badge) {
       badge.textContent = unread.length > 99 ? '99+' : String(unread.length);
       badge.classList.toggle('hidden', !unread.length);
-      badge.closest('button')?.setAttribute('aria-label', unread.length ? `Meetups, ${unread.length} unread comments` : 'Meetups');
+      badge.closest('button')?.setAttribute('aria-label', unread.length ? `Meetups, ${unread.length} unread updates` : 'Meetups');
     }
     const byActivity = new Map();
     for (const note of unread) {
@@ -31,10 +32,10 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
       list.innerHTML = [...byActivity].map(([id, { latest, count }]) => `
         <button type="button" class="card-soft notification-row" data-notification-activity="${escapeHtml(id)}">
           <strong>${escapeHtml(latest.activity_title || 'Activity')} · ${count} new</strong>
-          <span>${escapeHtml(latest.actor_name || 'Someone')}: ${escapeHtml(latest.body || 'New comment')}</span>
+          <span>${escapeHtml(latest.actor_name || 'Someone')}: ${escapeHtml(body(latest))}</span>
         </button>`).join('');
       list.querySelectorAll('[data-notification-activity]').forEach(button => {
-        button.onclick = () => open(button.dataset.notificationActivity);
+        button.onclick = () => open(button.dataset.notificationActivity, byActivity.get(button.dataset.notificationActivity)?.latest.kind);
       });
     }
   }
@@ -53,7 +54,10 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
       paint();
       const notice = fresh.find(n => n.activity_id !== currentActivity());
       if (notice && !document.hidden) {
-        showToast(`${notice.actor_name || 'Someone'} commented on ${notice.activity_title || 'your activity'}`, false, () => open(notice.activity_id));
+        const message = notice.kind === 'activity_updated'
+          ? `${notice.activity_title || 'Your activity'}: ${body(notice)}`
+          : `${notice.actor_name || 'Someone'} commented on ${notice.activity_title || 'your activity'}`;
+        showToast(message, false, () => open(notice.activity_id, notice.kind));
       }
     } catch { /* Saved notifications are fetched again when the connection returns. */ }
     finally {

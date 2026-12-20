@@ -1,4 +1,5 @@
 import { localDateISO, uuid } from './constants.js';
+import { activityChanges, normalizeActivity, changedActivityFields, activityChangeSummary } from './activity-data.js';
 
 const STORAGE_KEY = 'wannajoin_demo_state_v2';
 
@@ -353,8 +354,9 @@ export class DemoStore {
   }
 
   async listActivities() {
+    this.#commentData();
     const uid = this.state.profile.id;
-    const blockedIds = new Set((this.state.blocked_users || []).map((b) => b.blocked_id));
+    const blockedIds = new Set((this.state.blocked_users || []).filter(b => !b.blocker_id || b.blocker_id === uid).map((b) => b.blocked_id));
     return this.state.activities
       .filter((a) => !blockedIds.has(a.creator_id))
       .map((a) => {
@@ -364,7 +366,13 @@ export class DemoStore {
         const myParticipation = activeParticipants.find((p) => p.user_id === uid) || null;
         return {
           ...a,
+          description: a.description || '',
+          meeting_lat: a.meeting_lat ?? null,
+          meeting_lng: a.meeting_lng ?? null,
+          updated_at: a.updated_at || a.created_at,
           categories: Array.isArray(a.categories) && a.categories.length ? a.categories : [a.category || 'Other'],
+          like_count: this.state.activity_likes.filter(like => like.activity_id === a.id).length,
+          liked_by_me: this.state.activity_likes.some(like => like.activity_id === a.id && like.user_id === uid),
           participant_count: activeParticipants.length,
           participants: activeParticipants.map((p) => ({ ...p })),
           my_participation: myParticipation ? { ...myParticipation } : null,
@@ -374,32 +382,25 @@ export class DemoStore {
 
   async createActivity(input) {
     const profile = this.state.profile;
+    if (!profile?.id) throw new Error('Sign in to create an activity.');
     const id = uuid();
     const rawCats = Array.isArray(input.categories) && input.categories.length
       ? input.categories
       : [input.category || 'Other'];
     const isPhone = Boolean(input.is_phone_call || (rawCats.length === 1 && rawCats[0] === 'Phone Call'));
-    const categories = isPhone && !rawCats.includes('Phone Call') ? ['Phone Call', ...rawCats] : rawCats;
-    const primaryCat = categories[0] || 'Other';
+    const created = new Date().toISOString();
     const activity = {
       id,
       creator_id: profile.id,
       host_name: profile.display_name,
       host_completed_count: profile.completed_count,
-      title: String(input.title || '').trim(),
-      category: primaryCat,
-      categories,
-      city: isPhone ? 'Any city' : String(input.city || '').trim(),
-      meeting_spot: isPhone ? null : String(input.meeting_spot || '').trim(),
-      is_phone_call: isPhone,
-      activity_date: input.activity_date,
-      start_time: input.start_time,
-      end_time: input.end_time,
-      max_people: Number(input.max_people) || 2,
+      ...normalizeActivity({ ...input, city: isPhone ? 'Any city' : input.city, meeting_spot: isPhone ? null : input.meeting_spot,
+        meeting_lat: isPhone ? null : input.meeting_lat, meeting_lng: isPhone ? null : input.meeting_lng }),
       status: 'open',
       started_at: null,
       completed_at: null,
-      created_at: new Date().toISOString(),
+      created_at: created,
+      updated_at: created,
     };
 
     this.state.activities.unshift(activity);
@@ -418,6 +419,59 @@ export class DemoStore {
     });
     this.save();
     return activity;
+  }
+
+  async updateActivity(activityId, input, expectedUpdatedAt = null) {
+    this.#commentData();
+    const uid = this.state.profile?.id;
+    if (!uid) throw new Error('Sign in to edit your activity.');
+    const changes = activityChanges(input);
+    const activity = this.state.activities.find(row => row.id === activityId);
+    if (!activity || activity.creator_id !== uid) throw new Error('Only the host can edit this activity.');
+    const revision = activity.updated_at || activity.created_at;
+    if (expectedUpdatedAt != null && new Date(expectedUpdatedAt).getTime() !== new Date(revision).getTime()) {
+      throw Object.assign(new Error('This activity changed. Reload it before saving.'), { code: '40001' });
+    }
+    if ('category' in changes && !('categories' in changes)) changes.categories = [changes.category];
+    const next = normalizeActivity({ ...activity, ...changes });
+    if (next.max_people < activity.max_people && next.max_people < this.state.participants.filter(p => p.activity_id === activityId && ['joined', 'checked_in'].includes(p.status)).length) {
+      throw new Error('Capacity cannot be smaller than the people already joined.');
+    }
+    if (next.is_phone_call !== activity.is_phone_call && this.state.participants.some(p => p.activity_id === activityId && p.checked_in_at)) {
+      throw new Error('Cannot change the meetup type after check-in.');
+    }
+    const fields = changedActivityFields(activity, next);
+    if (!fields.length) return { ...activity, description: activity.description || '', updated_at: revision, changed: false };
+    const updated = new Date(Math.max(Date.now(), new Date(revision).getTime() + 1)).toISOString();
+    Object.assign(activity, next, { updated_at: updated });
+    const interested = new Set([
+      ...this.state.participants.filter(p => p.activity_id === activityId && ['joined', 'checked_in'].includes(p.status)).map(p => p.user_id),
+      ...this.state.activity_likes.filter(like => like.activity_id === activityId).map(like => like.user_id),
+      ...this.state.activity_comments.filter(comment => comment.activity_id === activityId).map(comment => comment.author_id),
+    ]);
+    const eventId = uuid(), summary = activityChangeSummary(fields);
+    for (const recipient of interested) {
+      if (recipient === uid || this.state.activity_comment_preferences.some(p => p.activity_id === activityId && p.user_id === recipient && p.muted)) continue;
+      if (this.state.blocked_users.some(b => ((b.blocker_id || uid) === recipient && b.blocked_id === uid) || ((b.blocker_id || uid) === uid && b.blocked_id === recipient))) continue;
+      this.state.activity_notifications.push({ id: uuid(), user_id: recipient, activity_id: activityId, comment_id: null, actor_id: uid,
+        actor_name: this.state.profile.display_name, activity_title: activity.title, kind: 'activity_updated', change_fields: fields,
+        summary, body: summary, event_id: eventId, created_at: updated, read_at: null });
+    }
+    this.save(); this.#commentNotify(activityId);
+    return { ...activity, changed: true };
+  }
+
+  async setActivityLiked(activityId, liked) {
+    this.#commentData();
+    const uid = this.state.profile?.id;
+    if (!uid) throw new Error('Sign in to like an activity.');
+    if (!this.state.activities.some(activity => activity.id === activityId)) throw new Error('Activity not found.');
+    const existing = this.state.activity_likes.some(like => like.activity_id === activityId && like.user_id === uid);
+    if (liked && !existing) this.state.activity_likes.push({ activity_id: activityId, user_id: uid, created_at: new Date().toISOString() });
+    else if (!liked && existing) this.state.activity_likes = this.state.activity_likes.filter(like => like.activity_id !== activityId || like.user_id !== uid);
+    this.#pruneNotifications(activityId, uid);
+    this.save(); this.#commentNotify(activityId);
+    return { liked_by_me: Boolean(liked), like_count: this.state.activity_likes.filter(like => like.activity_id === activityId).length };
   }
 
   async joinActivity(activityId) {
@@ -467,6 +521,7 @@ export class DemoStore {
     );
     if (row) {
       row.status = 'left';
+      this.#pruneNotifications(activityId, uid);
       this.save();
     }
   }
@@ -565,10 +620,23 @@ export class DemoStore {
   }
 
   #commentData() {
+    this.state.activity_likes ||= [];
     this.state.activity_comments ||= [];
     this.state.activity_notifications ||= [];
     this.state.activity_comment_preferences ||= [];
     this.commentListeners ||= new Set();
+  }
+
+  #hasActivityInterest(activityId, userId, kind) {
+    return this.state.participants.some(p => p.activity_id === activityId && p.user_id === userId && ['joined', 'checked_in'].includes(p.status)) ||
+      (kind === 'activity_updated' && (this.state.activity_likes.some(like => like.activity_id === activityId && like.user_id === userId) ||
+        this.state.activity_comments.some(comment => comment.activity_id === activityId && comment.author_id === userId)));
+  }
+
+  #pruneNotifications(activityId, userId) {
+    this.#commentData();
+    this.state.activity_notifications = this.state.activity_notifications.filter(note => note.activity_id !== activityId || note.user_id !== userId ||
+      this.#hasActivityInterest(activityId, userId, note.kind || 'comment'));
   }
 
   #commentNotify(activityId) {
@@ -605,7 +673,7 @@ export class DemoStore {
     for (const p of this.state.participants.filter(p => p.activity_id === activityId && ['joined','checked_in'].includes(p.status) && p.user_id !== uid)) {
       if (this.state.activity_comment_preferences.some(pref => pref.activity_id === activityId && pref.user_id === p.user_id && pref.muted)) continue;
       if (this.state.blocked_users.some(b => ((b.blocker_id || uid) === p.user_id && b.blocked_id === uid) || ((b.blocker_id || uid) === uid && b.blocked_id === p.user_id))) continue;
-      this.state.activity_notifications.push({id:uuid(),user_id:p.user_id,activity_id:activityId,comment_id:clientId,actor_id:uid,
+      this.state.activity_notifications.push({id:uuid(),user_id:p.user_id,activity_id:activityId,comment_id:clientId,actor_id:uid,kind:'comment',change_fields:[],summary:'',event_id:null,
         actor_name:comment.display_name,activity_title:act.title,body:text,created_at:created,read_at:null});
     }
     this.save(); this.#commentNotify(activityId); return {...comment};
@@ -628,20 +696,31 @@ export class DemoStore {
     if (!row) throw new Error('You can only delete your own comments.');
     this.state.activity_comments = this.state.activity_comments.filter(c=>c.id!==commentId);
     this.state.activity_notifications = this.state.activity_notifications.filter(n=>n.comment_id!==commentId);
+    this.#pruneNotifications(row.activity_id, this.state.profile.id);
     this.save(); this.#commentNotify(row.activity_id);
   }
 
   async listNotifications() {
     this.#commentData();
     const uid = this.state.profile.id;
+    const blocked = new Set(this.state.blocked_users.filter(b => !b.blocker_id || b.blocker_id === uid).map(b => b.blocked_id));
     return this.state.activity_notifications.filter(n=>n.user_id === uid && !n.read_at &&
-      this.state.participants.some(p=>p.activity_id===n.activity_id && p.user_id===uid && ['joined','checked_in'].includes(p.status)))
+      !blocked.has(n.actor_id) && this.#hasActivityInterest(n.activity_id, uid, n.kind || 'comment'))
       .sort((a,b)=>b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)).map(n=>({...n}));
   }
 
   async markActivityCommentsRead(activityId, throughCreatedAt) {
     this.#commentData();
-    for (const n of this.state.activity_notifications) if (n.user_id===this.state.profile.id && n.activity_id===activityId && !n.read_at && n.created_at<=throughCreatedAt) n.read_at=new Date().toISOString();
+    for (const n of this.state.activity_notifications) if ((n.kind || 'comment') === 'comment' && n.user_id===this.state.profile.id && n.activity_id===activityId && !n.read_at && new Date(n.created_at)<=new Date(throughCreatedAt)) n.read_at=new Date().toISOString();
+    this.save();
+    for (const listener of this.commentListeners) if (!listener.activityId) listener.callback();
+  }
+
+  async markActivityUpdatesRead(activityId, throughUpdatedAt) {
+    this.#commentData();
+    for (const note of this.state.activity_notifications) {
+      if (note.kind === 'activity_updated' && note.user_id === this.state.profile.id && note.activity_id === activityId && !note.read_at && new Date(note.created_at) <= new Date(throughUpdatedAt)) note.read_at = new Date().toISOString();
+    }
     this.save();
     for (const listener of this.commentListeners) if (!listener.activityId) listener.callback();
   }
@@ -653,7 +732,8 @@ export class DemoStore {
 
   async setActivityMuted(activityId, muted) {
     this.#commentData(); const uid=this.state.profile.id;
-    if (!this.state.participants.some(p=>p.activity_id===activityId && p.user_id===uid && ['joined','checked_in'].includes(p.status))) throw new Error('Join this activity first.');
+    if (!uid) throw new Error('Sign in to change notifications.');
+    if (!this.state.activities.some(activity => activity.id === activityId)) throw new Error('Activity not found.');
     const row=this.state.activity_comment_preferences.find(p=>p.activity_id===activityId && p.user_id===uid);
     if (row) row.muted=Boolean(muted);
     else this.state.activity_comment_preferences.push({activity_id:activityId,user_id:uid,muted:Boolean(muted)});

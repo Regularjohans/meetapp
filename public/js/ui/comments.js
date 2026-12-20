@@ -1,6 +1,7 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
 import { isCurrentActivity } from '../activity-order.js';
 import { store } from '../store.js';
+import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
 
 const PAGE_SIZE = 50;
@@ -54,6 +55,9 @@ export async function renderComments(container, ctx) {
   let muted = false;
   let initialLoaded = false;
   let unsubscribe = () => {};
+  let lastActivityRead = '';
+  let markingActivity = false;
+  let firstCommentPrompted = false;
   const draftKey = `${user?.id || 'guest'}:${activityId}`;
   let draft = drafts.get(draftKey) || { body: '', clientId: uuid() };
   const joined = () => activity.my_participation && !['left', 'walked_away'].includes(activity.my_participation.status);
@@ -83,24 +87,37 @@ export async function renderComments(container, ctx) {
     if (!current()) return;
     const place = activity.is_phone_call ? 'Phone call · Join from anywhere' : [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
     const isHost = user && activity.creator_id === user.id;
+    const hasPin = !activity.is_phone_call && activity.meeting_lat != null && activity.meeting_lng != null
+      && Number.isFinite(Number(activity.meeting_lat)) && Number.isFinite(Number(activity.meeting_lng))
+      && Math.abs(Number(activity.meeting_lat)) <= 90 && Math.abs(Number(activity.meeting_lng)) <= 180;
     const canJoin = isCurrentActivity(activity) && !joined();
     const full = activity.participant_count >= activity.max_people;
     const names = (activity.participants || []).filter(p => !['left', 'walked_away'].includes(p.status)).map(p => p.display_name).filter(Boolean);
     container.querySelector('#comments-activity').innerHTML = `
       <div class="comments-header">
         <h1 class="section-heading">${escapeHtml(activity.title)}</h1>
-        ${user && (joined() || !isHost) ? `<details class="comment-menu"><summary aria-label="Activity options">⋯</summary>
+        ${user ? `<details class="comment-menu"><summary aria-label="Activity options">⋯</summary>
           <div class="comment-actions">
-            ${joined() ? `<button type="button" class="btn-link" id="comments-mute">${muted ? 'Unmute notifications' : 'Mute notifications'}</button><button type="button" class="btn-link" id="comments-leave">Leave activity</button>` : ''}
+            ${isHost ? '<button type="button" class="btn-link" id="comments-edit-activity">Edit activity</button>' : ''}
+            <button type="button" class="btn-link" id="comments-mute">${muted ? 'Unmute notifications' : 'Mute notifications'}</button>
+            ${joined() ? '<button type="button" class="btn-link" id="comments-leave">Leave activity</button>' : ''}
             ${!isHost ? '<button type="button" class="btn-link" id="comments-report-activity">Report / Block</button>' : ''}
           </div></details>` : ''}
       </div>
       <p class="meetup-place"><strong>${escapeHtml(formatFriendlyDate(activity.activity_date))} · ${escapeHtml(String(activity.start_time || '').slice(0, 5))}–${escapeHtml(String(activity.end_time || '').slice(0, 5))}</strong></p>
       <p class="meetup-place">${escapeHtml(place)}</p>
+      ${hasPin ? `<a class="btn-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${Number(activity.meeting_lat)},${Number(activity.meeting_lng)}`)}" target="_blank" rel="noopener noreferrer">Open in maps</a>` : ''}
+      ${activity.description ? `<p class="comment-body">${escapeHtml(activity.description)}</p>` : ''}
+      <div class="row-wrap">${(activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean).map(category => `<span class="pill pill-xs">${escapeHtml(category)}</span>`).join('')}</div>
       <p class="hint compact-copy">Hosted by ${escapeHtml(activity.host_name || 'a member')} · ${activity.participant_count}/${activity.max_people} joined</p>
       ${names.length ? `<p class="meetup-people">${escapeHtml(names.join(', '))}</p>` : ''}
       ${joined() ? `<div class="row-between"><span class="pill">Joined</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
-        canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? 'Activity full' : 'Join activity'}</button>` : '<span class="pill pill-neutral">Activity ended</span>'}`;
+        canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? 'Activity full' : 'Join activity'}</button>` : '<span class="pill pill-neutral">Activity ended</span>'}
+      <div class="activity-detail-actions">${renderActivityLike(activity)}</div>`;
+    bindActivityLike(container.querySelector('[data-like-activity]'), activity, user, ctx, { from: returnTab });
+    const editButton = container.querySelector('#comments-edit-activity');
+    if (editButton) editButton.onclick = () => ctx.navigate('post', { activityId, from: returnTab });
+    markUpdatesRead();
     const joinButton = container.querySelector('#comments-join');
     if (joinButton) joinButton.onclick = async () => {
       if (!user) return signIn();
@@ -158,6 +175,19 @@ export async function renderComments(container, ctx) {
       authorId: activity.creator_id, authorName: activity.host_name,
       onDone: () => { refreshActivity(); refreshComments(); },
     });
+  }
+
+  async function markUpdatesRead() {
+    if (!current() || !user || document.hidden || markingActivity || !activity.updated_at || activity.updated_at === lastActivityRead) return;
+    const rect = container.querySelector('#comments-activity')?.getBoundingClientRect();
+    if (!rect || rect.bottom <= 0 || rect.top >= innerHeight) return;
+    markingActivity = true;
+    const through = activity.updated_at;
+    try {
+      await store.markActivityUpdatesRead(activityId, through);
+      if (current()) lastActivityRead = through;
+    } catch { /* Retry when the activity is visible again. */ }
+    finally { markingActivity = false; }
   }
 
   async function refreshActivity() {
@@ -373,6 +403,7 @@ export async function renderComments(container, ctx) {
     try {
       const added = await store.addActivityComment(activityId, outgoing.body, outgoing.clientId);
       if (!current()) return;
+      if (!firstCommentPrompted) { firstCommentPrompted = true; Promise.resolve(ctx.onJoined?.()).catch(() => {}); }
       if (composer.value.trim() === outgoing.body) {
         composer.value = '';
         draft = { body: '', clientId: uuid() };
@@ -395,7 +426,7 @@ export async function renderComments(container, ctx) {
   latestButton.onclick = jumpToLatest;
   container.querySelector('#comments-retry').onclick = refreshComments;
   const onVisibility = () => { if (!document.hidden) { refreshComments(); refreshActivity().catch(() => {}); } };
-  const onScroll = () => { if (atLatest()) { latestButton.classList.add('hidden'); markRead(); } };
+  const onScroll = () => { markUpdatesRead(); if (atLatest()) { latestButton.classList.add('hidden'); markRead(); } };
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('scroll', onScroll, { passive: true });
   const poll = setInterval(() => {

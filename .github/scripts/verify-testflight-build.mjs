@@ -4,7 +4,7 @@ import { SignJWT, importPKCS8 } from 'jose';
 // This tester release is deliberately scoped to one app, version and existing group.
 const bundleIdentifier = 'app.wannajoin.mobile';
 const version = '1.0';
-const buildNumber = '8';
+const buildNumber = '9';
 const groupName = 'Internal Testers';
 const required = name => {
   if (!process.env[name]) throw new Error(`Missing ${name}`);
@@ -93,7 +93,7 @@ while (Date.now() < deadline) {
 }
 if (!linked || detail?.internalBuildState !== 'IN_BETA_TESTING') throw new Error('Timed out waiting for TestFlight internal testing availability');
 await mkdir('work/testflight-status', { recursive: true });
-await writeFile('work/testflight-status/build8.json', JSON.stringify({
+await writeFile('work/testflight-status/build9.json', JSON.stringify({
   bundleIdentifier, version, buildNumber, appId, buildId: build.id,
   processingState: build.attributes.processingState, internalBuildState: detail.internalBuildState,
   groupName, groupId: group.id, automaticAccess, linked, assigned, checkedAt: new Date().toISOString(),

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v14';
+const CACHE_NAME = 'wannajoin-shell-v15';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -19,9 +19,11 @@ const APP_SHELL_ASSETS = [
   './vendor/supabase.js',
   './js/constants.js',
   './js/activity-order.js',
+  './js/activity-data.js',
   './js/comment-notifications.js',
   './js/notifications.js',
   './js/ui/comments.js',
+  './js/ui/activity-likes.js',
   './js/safety.js',
   './js/store.js',
   './js/demo-store.js',

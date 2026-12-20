@@ -52,6 +52,18 @@ class StoreFacade {
     return res;
   }
 
+  async updateActivity(activityId, payload, expectedUpdatedAt) {
+    const res = await this.impl.updateActivity(activityId, payload, expectedUpdatedAt);
+    this.notify();
+    return res;
+  }
+
+  async setActivityLiked(activityId, liked) {
+    const res = await this.impl.setActivityLiked(activityId, liked);
+    this.notify();
+    return res;
+  }
+
   async joinActivity(activityId) {
     const res = await this.impl.joinActivity(activityId);
     this.notify();
@@ -114,6 +126,9 @@ class StoreFacade {
   async listNotifications() { return this.impl.listNotifications(); }
   async markActivityCommentsRead(activityId, throughCreatedAt) {
     await this.impl.markActivityCommentsRead(activityId, throughCreatedAt); this.notify();
+  }
+  async markActivityUpdatesRead(activityId, throughUpdatedAt) {
+    await this.impl.markActivityUpdatesRead(activityId, throughUpdatedAt); this.notify();
   }
   async getActivityMuted(activityId) { return this.impl.getActivityMuted(activityId); }
   async setActivityMuted(activityId, muted) { return this.impl.setActivityMuted(activityId, muted); }

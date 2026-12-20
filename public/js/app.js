@@ -216,8 +216,8 @@ async function bootstrap() {
   profileButton.disabled = false;
   registerServiceWorker();
   initNativeShell();
-  await initNativeNotifications({ store, onOpenActivity: activityId => {
-    const target = { tab: 'comments', params: { activityId, from: 'active', focusComments: true } };
+  await initNativeNotifications({ store, onOpenActivity: (activityId, { kind } = {}) => {
+    const target = { tab: 'comments', params: { activityId, from: 'active', focusComments: kind !== 'activity_updated' } };
     if (booting) bootTarget = target;
     else navigate(target.tab, target.params);
   } }).catch(() => {});

@@ -24,6 +24,20 @@ function fixture() {
 }
 const note=(id,activity_id='activity-a',read_at=null)=>({id,activity_id,read_at,actor_name:'Julie',activity_title:'River walk',body:'Meet at the bridge'});
 
+test('activity update notices show the changed details and open the activity without comment scroll',async()=>{
+ const f=fixture();await f.controller.start();
+ f.store.listNotifications=async()=>[{...note('updated'),kind:'activity_updated',summary:'Changed date, time and location'},note('comment')];
+ await f.controller.refresh();
+ assert.equal(f.badge.textContent,'2');assert.equal(f.nav.attributes['aria-label'],'Meetups, 2 unread updates');
+ assert.match(f.list.innerHTML,/Changed date, time and location/);
+ assert.equal(f.toasts.length,1);assert.match(f.toasts[0][0],/River walk: Changed date, time and location/);
+ f.toasts[0][2]();assert.equal(f.navigations[0][1].focusComments,false);
+ f.list.buttons[0].onclick();assert.equal(f.navigations[1][1].focusComments,false);
+ f.store.listNotifications=async()=>[note('new-comment'),{...note('updated'),kind:'activity_updated',summary:'Changed date'}];
+ await f.controller.refresh();f.list.buttons[0].onclick();assert.equal(f.navigations[2][1].focusComments,true);
+ f.controller.destroy();
+});
+
 test('startup groups unread counts, escapes content, and opens the correct activity without replaying old toasts',async()=>{
  const f=fixture();f.store.listNotifications=async()=>[{...note('2'),body:'<img src=x onerror=alert(1)>'},note('1'),note('0','activity-b','read')];
  await f.controller.start();
