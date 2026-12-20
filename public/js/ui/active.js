@@ -189,6 +189,7 @@ export async function renderActive(container, ctx) {
   if (current.length) refreshTimer = setInterval(async () => {
     if (rendering || busy || document.getElementById('modal-backdrop') ||
       container.querySelector('details[open]') ||
+      container.querySelector('[data-checkin-error]:not(.hidden)') ||
       Array.from(container.querySelectorAll('[data-share-form] textarea')).some(input => input.value.trim()) ||
       document.hidden || !container.querySelector('[data-refresh]')) return;
     rendering = true;

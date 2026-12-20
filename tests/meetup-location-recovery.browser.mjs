@@ -65,6 +65,11 @@ try {
   await confirm().click();
   assert.equal(await confirm().innerText(), 'Try again');
   assert.equal((await calls('read')).length, readsBefore);
+  await page.clock.fastForward(20001);
+  assert.equal((await calls('read')).length, readsBefore, 'Automatic refresh must preserve the recoverable error while offline');
+  await confirm().click();
+  assert.equal(await confirm().innerText(), 'Try again');
+  assert.equal(await confirm().isEnabled(), true);
   for (const width of [320, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Recovery overflows at ${width}px`);
@@ -72,7 +77,7 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   if (process.env.SCREENSHOT_PATH) await page.screenshot({ path: process.env.SCREENSHOT_PATH, fullPage: true });
-  console.log('PASS: iPhone denial shows correct recovery and an enabled retry immediately, even with meetup reads offline.');
+  console.log('PASS: iPhone denial shows correct recovery and an enabled retry immediately and across refresh ticks, even offline.');
 
   await page.evaluate(() => { fixture.failReads = false; fixture.mode = 'granted'; });
   await confirm().click();
