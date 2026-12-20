@@ -7,7 +7,7 @@ let registrationTask = null;
 let refreshTask = null;
 let registrationGeneration = 0;
 let suspended = false;
-const NOTIFICATION_KINDS = new Set(['comment', 'activity_updated', 'activity_liked', 'activity_joined', 'activity_created', 'post_published']);
+const NOTIFICATION_KINDS = new Set(['comment', 'activity_updated', 'activity_liked', 'activity_joined', 'activity_created', 'post_published', 'post_approval_requested']);
 const notificationId = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null;
 
 const plugin = () => globalThis.window?.Capacitor?.isNativePlatform?.()
@@ -86,7 +86,7 @@ export async function initNativeNotifications({ store, onOpenActivity }) {
       const kind = NOTIFICATION_KINDS.has(data.notification_kind) ? data.notification_kind : 'comment';
       const activityId = notificationId(data.activity_id);
       const postId = notificationId(data.post_id);
-      if (kind === 'post_published') {
+      if (kind === 'post_published' || kind === 'post_approval_requested') {
         if (postId) openActivity(activityId, { kind, postId });
       } else if (activityId) openActivity(activityId, { kind });
     }),

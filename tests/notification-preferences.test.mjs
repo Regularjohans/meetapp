@@ -77,11 +77,11 @@ test('post alerts wait for publication and are sent once; new-post preferences s
   user(store, 'posts-off'); await store.setNotificationPreferences({ ...defaults, new_posts: false });
   user(store, 'demo-host-ingrid'); const post = await store.createPublicMoment(activityId, { reflection: 'A lovely walk.' });
   assert.equal(store.state.activity_notifications.filter(note => note.kind === 'post_published').length, 0);
-  user(store, 'demo-user'); await store.approvePublicMoment(post.id);
+  user(store, 'demo-user'); await store.approvePublicMoment(post.id, post.content_revision);
   const notes = store.state.activity_notifications.filter(note => note.kind === 'post_published');
   assert.ok(notes.some(note => note.user_id === 'demo-user' && note.post_id === post.id));
   assert.ok(!notes.some(note => ['demo-host-ingrid', 'posts-off'].includes(note.user_id)));
-  await store.approvePublicMoment(post.id);
+  await store.approvePublicMoment(post.id, post.content_revision);
   assert.equal(store.state.activity_notifications.filter(note => note.kind === 'post_published').length, notes.length);
 });
 
@@ -101,7 +101,7 @@ test('social, discovery and post reads keep their own target, kind, account and 
 });
 
 test('live preference and discovery read RPCs send only current-account options and scoped cutoffs', async () => {
-  const store = new LiveStore(); store.user = { id: 'me' }; const calls = [];
+  const store = new LiveStore(); store.user = { id: 'me' }; store.profile = { id: 'me' }; const calls = [];
   store.supabase = { rpc: async (name, args) => { calls.push({ name, args }); return { data: defaults, error: null }; } };
   assert.deepEqual(await store.getNotificationPreferences(), defaults);
   await store.setNotificationPreferences({ ...defaults, activity_categories: ['Tennis', 'Music'] });

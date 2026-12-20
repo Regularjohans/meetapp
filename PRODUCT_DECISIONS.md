@@ -15,6 +15,7 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - Posts shows people’s experiences from their activities.
 - Meetups shows the nearest upcoming meetup first, then later upcoming plans, with past meetups below in newest-first order.
 - **Continue with Google** and **Continue with Apple** sign in or create the app account. No separate app email/password flow or mandatory profile-creation screen. Preserve the existing age/Terms consent.
+- A normal app launch opens **Activities** for a signed-in user, or the Google/Apple sign-in screen for a signed-out user. A deliberate notification link opens its activity or post after sign-in. Profile setup and phone notification registration must not block opening the app.
 
 ## Activities and communication
 
@@ -30,12 +31,13 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - Saved changes notify the distinct set of current participants, people who like the activity and people who have commented, respecting mute/block settings and excluding the editor. Unchanged saves do not create alerts.
 - A GPS meetup pin is optional. A written meeting description also works. Keep choosing the pin lightweight.
 - Keep meetup confirmation. Preserve reporting, blocking, account deletion and the existing consent for publishing shared experiences.
+- After confirming and completing a meetup, make **Share an experience** easy to find. Other confirmed participants receive a private request, read the full proposed post, then choose **Approve** or **Decline**. The shared post stays private unless everyone included approves. Editing a pending or declined draft resets consent and requests approval of the new text; approvals of an older preview cannot authorize edited text.
 
 ## Notification choices
 
 - Keep one Notifications section in Profile with a master on/off switch, New activities and New posts switches. All default to on; native alerts still need the phone's permission.
 - New-activity alerts can use the existing searchable category picker. No selected categories means all activities. Selecting several categories matches **any** of them (for example Companion, Walk or Workout); this is different from the Activities tab's narrowing filters.
-- Notify about new public posts only after the existing participant approval requirements are complete. Never notify other people about private drafts.
+- Notify about new public posts only after all participant approvals are complete. Private approval requests go only to the confirmed participants included in that shared experience, respecting the master switch, activity mute and blocks. Never notify uninvolved people about private drafts or put draft text in phone notifications.
 - Keep likes, joins, comments and activity-change alerts. Respect the master switch, per-activity mute and blocks. Turning notifications back on does not send a backlog.
 - No separate notifications navigation tab, private messages, frequency controls or extra onboarding.
 

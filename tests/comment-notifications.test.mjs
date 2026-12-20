@@ -68,6 +68,20 @@ test('new activity and post notices keep distinct destinations even when they sh
  f.controller.destroy();
 });
 
+test('private approval requests name the author and open the post even while its activity is open',async()=>{
+ const f=fixture();await f.controller.start();f.setCurrent('activity-a');
+ const request={...note('approval'),kind:'post_approval_requested',post_id:'proposal-a'};
+ f.store.listNotifications=async()=>[request,note('comment')];
+ await f.controller.refresh();
+ assert.equal(f.badge.textContent,'2');assert.equal(f.list.buttons.length,2);
+ assert.match(f.list.innerHTML,/Julie wants your approval for a post\./);
+ assert.equal(f.toasts[0][0],'Julie wants your approval for a post');
+ f.toasts[0][2]();f.list.buttons[0].onclick();
+ assert.ok(f.navigations.every(([route,params])=>route==='feed'&&params.postId==='proposal-a'));
+ assert.equal(f.card.textContent,'1','Approval requests must not be grouped as activity comments');
+ f.controller.destroy();
+});
+
 test('startup groups unread counts, escapes content, and opens the correct activity without replaying old toasts',async()=>{
  const f=fixture();f.store.listNotifications=async()=>[{...note('2'),body:'<img src=x onerror=alert(1)>'},note('1'),note('0','activity-b','read')];
  await f.controller.start();

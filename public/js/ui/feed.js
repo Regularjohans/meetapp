@@ -10,7 +10,11 @@ export async function renderFeed(container, ctx) {
     store.getSessionUser(),
   ]);
 
-  const pending = moments.filter((m) => !m.is_published);
+  const focusedId = ctx.params?.postId;
+  const pending = moments.filter(m => !m.is_published && user &&
+    (m.author_id === user.id || (m.participant_ids || []).includes(user.id))).sort((a, b) =>
+      Number(b.id === focusedId) - Number(a.id === focusedId) ||
+      Number(needsApproval(b, user.id)) - Number(needsApproval(a, user.id)));
   const published = moments.filter(m => m.is_published).sort((a, b) =>
     (b.published_at || b.created_at || '').localeCompare(a.published_at || a.created_at || ''));
 
@@ -23,13 +27,13 @@ export async function renderFeed(container, ctx) {
     </div>
 
     <button type="button" id="share-experience" class="btn btn-outline">Share an experience</button>
+    ${focusedId && !moments.some(m => m.id === focusedId) ? '<p class="card compact-copy">This post is no longer available.</p>' : ''}
 
     ${
       pending.length > 0
         ? `
-      <details class="disclosure card" id="pending-posts">
-      <summary>Posts awaiting approval (${pending.length})</summary>
-      <p class="hint">A post stays private until everyone in it agrees.</p>
+      <details class="disclosure card" id="pending-posts" ${pending.some(m => m.id === focusedId || needsApproval(m, user.id)) ? 'open' : ''}>
+      <summary>Post approvals (${pending.length})</summary>
       <div class="stack-md disclosure-body">
         ${pending.map((m) => renderPendingMoment(m, user?.id)).join('')}
       </div></details>`
@@ -39,7 +43,7 @@ export async function renderFeed(container, ctx) {
     <div class="stack-md" id="published-posts">
       ${
         published.length === 0
-          ? `<div class="card empty-state">No posts yet. Complete a meetup, then share your experience.</div>`
+          ? pending.length ? '' : `<div class="card empty-state">No posts yet. Complete a meetup, then share your experience.</div>`
           : published.map((m) => renderPublishedMoment(m, user?.id)).join('')
       }
     </div>
@@ -50,19 +54,66 @@ export async function renderFeed(container, ctx) {
     document.getElementById('meetup-history')?.scrollIntoView({ block: 'start' });
   };
 
-  container.querySelectorAll('[data-approve-moment]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      try {
-        await store.approvePublicMoment(btn.getAttribute('data-approve-moment'));
-        ctx.showToast('Consent recorded!');
-        renderFeed(container, ctx);
-      } catch (err) {
-        ctx.showToast(err.message || 'Could not record consent.', true);
-        btn.disabled = false;
-      }
-    });
-  });
+  const saving = new Set();
+  const saveDecision = async (post, action, reflection) => {
+    const card = [...container.querySelectorAll('[data-post-id]')].find(el => el.dataset.postId === post.id);
+    if (!card?.isConnected || saving.has(post.id)) return;
+    saving.add(post.id);
+    const buttons = [...card.querySelectorAll('button')];
+    const errorBox = card.querySelector('[data-post-error]');
+    const reload = card.querySelector('[data-reload-post]');
+    buttons.forEach(button => { button.disabled = true; });
+    errorBox.classList.add('hidden');
+    let saved = false;
+    try {
+      const result = action === 'approve'
+        ? await store.approvePublicMoment(post.id, post.content_revision)
+        : action === 'decline'
+          ? await store.declinePublicMoment(post.id, post.content_revision)
+          : await store.updatePublicMoment(post.id, { reflection }, post.content_revision);
+      saved = true;
+      if (!card.isConnected) return;
+      ctx.showToast(action === 'decline' ? 'Declined. The post will stay private.' : action === 'edit' ? 'Post updated.' :
+        result?.is_published ? 'Everyone approved. The post is now published.' : 'Approved. Waiting for everyone else.');
+      await renderFeed(container, { ...ctx, params: { ...ctx.params, postId: post.id } });
+    } catch (err) {
+      if (!card.isConnected) return;
+      const conflict = String(err.code) === '40001';
+      errorBox.querySelector('[role="alert"]').textContent = saved ? 'Your response is saved. Reload to see the latest post.' : conflict
+        ? 'This post changed. Reload it and review the new version before choosing.'
+        : err.message || 'Could not save your response. Try again.';
+      errorBox.classList.remove('hidden');
+      buttons.forEach(button => { button.disabled = saved || conflict; });
+      reload.classList.toggle('hidden', !(saved || conflict));
+      reload.disabled = false;
+    } finally { saving.delete(post.id); }
+  };
+  for (const post of pending) {
+    const card = [...container.querySelectorAll('[data-post-id]')].find(el => el.dataset.postId === post.id);
+    card.querySelector('[data-approve-moment]')?.addEventListener('click', () => saveDecision(post, 'approve'));
+    card.querySelector('[data-decline-moment]')?.addEventListener('click', () => saveDecision(post, 'decline'));
+    card.querySelector('[data-reload-post]').onclick = () => ctx.navigate('feed', { postId: post.id });
+    const editForm = card.querySelector('[data-edit-post-form]');
+    const editButton = card.querySelector('[data-edit-post]');
+    if (editForm) {
+      const preview = card.querySelector('[data-post-preview]');
+      const toggleEditor = editing => {
+        editForm.classList.toggle('hidden', !editing);
+        preview.classList.toggle('hidden', editing);
+        editButton.classList.toggle('hidden', editing);
+        if (editing) editForm.elements.reflection.focus();
+      };
+      editButton.onclick = () => toggleEditor(true);
+      card.querySelector('[data-cancel-post-edit]').onclick = () => {
+        editForm.elements.reflection.value = post.reflection || '';
+        toggleEditor(false);
+      };
+      editForm.onsubmit = event => {
+        event.preventDefault();
+        if (editForm.checkValidity()) saveDecision(post, 'edit', editForm.elements.reflection.value);
+      };
+    }
+  }
 
   container.querySelectorAll('[data-sim-consent]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -70,7 +121,7 @@ export async function renderFeed(container, ctx) {
       try {
         await store.simulatePartnerApproval(btn.getAttribute('data-sim-consent'));
         ctx.showToast('Mutual consent complete! Your story is published.');
-        renderFeed(container, ctx);
+        await renderFeed(container, ctx);
       } catch (err) {
         ctx.showToast(err.message || 'Could not simulate partner consent.', true);
         btn.disabled = false;
@@ -94,45 +145,87 @@ export async function renderFeed(container, ctx) {
     });
   });
 
-  if (user && !document.hidden) {
-    const displayed = new Set(published.map(post => post.id));
+  const reads = new Set();
+  const markDisplayedRead = async (kind, displayed, method, revisions) => {
+    if (!user || document.hidden) return;
     const cutoffs = new Map();
     for (const notice of notices) {
-      if (notice.kind !== 'post_published' || notice.read_at || !displayed.has(notice.post_id)) continue;
+      if (notice.kind !== kind || notice.read_at || !displayed.has(notice.post_id)) continue;
+      if (revisions && notice.event_id !== revisions.get(notice.post_id)) continue;
       if ((notice.created_at || '') > (cutoffs.get(notice.post_id) || '')) cutoffs.set(notice.post_id, notice.created_at);
     }
     if (cutoffs.size) {
-      await Promise.allSettled([...cutoffs].map(([postId, through]) => store.markPostNotificationsRead(postId, through)));
+      await Promise.allSettled([...cutoffs].filter(([postId, through]) => !reads.has(`${kind}:${postId}:${through}`)).map(async ([postId, through]) => {
+        const key = `${kind}:${postId}:${through}`;
+        reads.add(key);
+        try { await store[method](postId, through); }
+        catch (error) { reads.delete(key); throw error; }
+      }));
       ctx.refreshNotifications?.();
     }
-  }
+  };
+  const approvals = container.querySelector('#pending-posts');
+  const markApprovalsRead = () => approvals?.open
+    ? markDisplayedRead('post_approval_requested', new Set(pending.map(post => post.id)), 'markPostApprovalRequestsRead',
+      new Map(pending.map(post => [post.id, post.content_revision]))) : Promise.resolve();
+  approvals?.addEventListener('toggle', () => { if (approvals.isConnected) markApprovalsRead(); });
+  await Promise.all([
+    markDisplayedRead('post_published', new Set(published.map(post => post.id)), 'markPostNotificationsRead'),
+    markApprovalsRead(),
+  ]);
+}
+
+function needsApproval(post, userId) {
+  return Boolean(userId && post.author_id !== userId && (post.participant_ids || []).includes(userId) &&
+    !(post.approved_by || []).includes(userId) && !(post.declined_by || []).length);
 }
 
 function renderPendingMoment(m, userId) {
+  const isOwner = userId === m.author_id;
   const iApproved = userId ? (m.approved_by || []).includes(userId) : false;
+  const declined = m.declined_by || [];
+  const authorName = m.author_name || m.participant_names?.[(m.participant_ids || []).indexOf(m.author_id)] || 'Someone';
   const approvedCount = (m.approved_by || []).length;
   const neededCount = Math.max(2, (m.participant_ids || []).length);
+  const status = declined.length ? 'Declined' : isOwner ? 'Waiting for approval' : iApproved ? 'Approved' : 'Needs your approval';
+  const message = declined.length
+    ? declined.includes(userId) ? 'You declined this post. It will stay private.' : isOwner ? 'A participant declined this post. You can edit it and ask again.' : 'A participant declined this post. It will stay private.'
+    : isOwner ? 'Your post is waiting for everyone included to approve.' : iApproved ? 'You approved this post. Waiting for everyone else.'
+      : `${authorName} wants to share this experience from your activity together. Is that OK?`;
 
   return `
-    <article class="card-peach stack-sm">
+    <article class="card-peach stack-md" data-post-id="${escapeHtml(m.id)}">
       <div class="row-between">
-        <span class="pill pill-peach">${escapeHtml(m.category)}</span>
-        <span class="hint">${approvedCount} / ${neededCount} consented</span>
+        <span class="pill ${declined.length ? 'pill-danger' : 'pill-peach'}">${status}</span>
+        <span class="hint">${approvedCount} / ${neededCount} approved</span>
       </div>
-      <h3 class="activity-title">${escapeHtml(m.activity_title)}</h3>
-      ${m.reflection ? `<p class="moment-quote">“${escapeHtml(m.reflection)}”</p>` : ''}
-      <div class="row-wrap">
-        ${
-          !iApproved
-            ? `<button type="button" class="btn btn-primary btn-sm" data-approve-moment="${escapeHtml(m.id)}">Approve post</button>`
-            : `<span class="hint" style="color:var(--accent-ink);">You consented. Waiting for your meetup partner.</span>`
-        }
+      <div class="stack-sm"><h3 class="activity-title">${escapeHtml(m.activity_title)}</h3>
+        <p class="hint compact-copy">${escapeHtml(m.city || 'Any city')} · ${escapeHtml(formatFriendlyDate(m.activity_date))}</p></div>
+      <p class="compact-copy">${escapeHtml(message)}</p>
+      <div class="stack-sm" data-post-preview>
+        <p class="hint compact-copy">${isOwner ? 'Your experience' : `By ${escapeHtml(authorName)}`} · ${escapeHtml(m.category || 'Other')}</p>
+        ${m.reflection ? `<p class="moment-quote">“${escapeHtml(m.reflection)}”</p>` : ''}
+        ${(m.participant_names || []).filter(Boolean).length ? `<p class="hint compact-copy">With ${escapeHtml(m.participant_names.filter(Boolean).join(' & '))}</p>` : ''}
+      </div>
+      ${needsApproval(m, userId) ? `<div class="post-decision-actions">
+        <button type="button" class="btn btn-primary" data-approve-moment="${escapeHtml(m.id)}">Approve</button>
+        <button type="button" class="btn btn-outline" data-decline-moment="${escapeHtml(m.id)}">Decline</button>
+      </div>` : ''}
+      ${isOwner ? `<button type="button" class="btn btn-outline" data-edit-post="${escapeHtml(m.id)}">Edit post</button>
+        <form class="stack-sm hidden" data-edit-post-form="${escapeHtml(m.id)}">
+          <label class="label" for="edit-post-${escapeHtml(m.id)}">Your experience</label>
+          <textarea class="textarea" id="edit-post-${escapeHtml(m.id)}" name="reflection" maxlength="1000" required>${escapeHtml(m.reflection || '')}</textarea>
+          <p class="hint compact-copy">Changes will be sent to everyone for approval again.</p>
+          <div class="row-wrap"><button type="submit" class="btn btn-primary">Send for approval</button>
+            <button type="button" class="btn btn-outline" data-cancel-post-edit>Cancel</button></div>
+        </form>` : ''}
+      <div class="stack-sm hidden" data-post-error><p class="card-danger compact-copy" role="alert"></p>
+        <button type="button" class="btn btn-outline hidden" data-reload-post>Reload post</button></div>
         ${
           store.isDemoMode()
             ? `<button type="button" class="btn btn-peach btn-sm" data-sim-consent="${escapeHtml(m.id)}">Simulate Partner Consent (Demo)</button>`
             : ''
         }
-      </div>
     </article>
   `;
 }

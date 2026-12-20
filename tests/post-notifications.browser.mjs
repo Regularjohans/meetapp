@@ -31,7 +31,8 @@ try {
     await renderFeed(document.querySelector('#app-view'), f.ctx);
   });
   assert.equal(await page.locator('[data-post-id="published"]').count(), 1);
-  assert.equal(await page.locator('[data-post-id="pending"]').count(), 0);
+  assert.equal(await page.locator('[data-post-id="pending"]').count(), 1);
+  assert.equal(await page.locator('[data-post-id="pending"]').isVisible(), false, 'Unfocused, already-approved drafts stay collapsed');
   const state = await page.evaluate(() => ({ calls: fixture.calls, unread: fixture.notifications.filter(n => !n.read_at).map(n => n.id), refreshed: fixture.refreshed }));
   assert.deepEqual(state.calls, [['published', '2026-12-20T18:00:00Z']]);
   assert.deepEqual(state.unread, ['draft', 'missing', 'arrived-during-fetch']);

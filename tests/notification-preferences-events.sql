@@ -130,22 +130,22 @@ insert into public.public_moments(id,activity_id,author_id,reflection,approved_b
 values(pg_temp.nid(2003),pg_temp.nid(1003),pg_temp.nid(2),'A jointly approved fixture story.',array[pg_temp.nid(1),pg_temp.nid(2)],true);
 reset role;
 select pg_temp.nassert((select not is_published and cardinality(approved_by)=1 from public.public_moments where id=pg_temp.nid(2003)),'Author bypassed publication consent');
-select pg_temp.nassert(not exists(select 1 from public.activity_notifications where post_id=pg_temp.nid(2003)),'Draft post generated notifications');
+select pg_temp.nassert(not exists(select 1 from public.activity_notifications where post_id=pg_temp.nid(2003) and kind='post_published'),'Draft post generated public notifications');
 set local role authenticated;
-select pg_temp.nuser(1); select public.approve_public_moment(pg_temp.nid(2003)); select public.approve_public_moment(pg_temp.nid(2003));
+select pg_temp.nuser(1); select public.approve_public_moment(pg_temp.nid(2003),(select content_revision from public.public_moments where id=pg_temp.nid(2003))); select public.approve_public_moment(pg_temp.nid(2003),(select content_revision from public.public_moments where id=pg_temp.nid(2003)));
 reset role;
 select pg_temp.nassert((select array_agg(user_id order by user_id)=array[pg_temp.nid(1),pg_temp.nid(3),pg_temp.nid(4),pg_temp.nid(6),pg_temp.nid(7),pg_temp.nid(10),pg_temp.nid(11),pg_temp.nid(12)]
-  from public.activity_notifications where post_id=pg_temp.nid(2003) and user_id::text like '98766000-%'),'Published-post fanout/once-only/author/type/master/host-block filtering failed');
-select pg_temp.nassert((select count(distinct event_id)=1 from public.activity_notifications where post_id=pg_temp.nid(2003)),'Repeat approval duplicated publication events');
+  from public.activity_notifications where post_id=pg_temp.nid(2003) and kind='post_published' and user_id::text like '98766000-%'),'Published-post fanout/once-only/author/type/master/host-block filtering failed');
+select pg_temp.nassert((select count(distinct event_id)=1 from public.activity_notifications where post_id=pg_temp.nid(2003) and kind='post_published'),'Repeat approval duplicated publication events');
 -- Likes on completed activities remain eligible; ended/cancelled activities do not.
 set local role authenticated;
 select pg_temp.nuser(4); insert into public.activity_likes(activity_id,user_id) values(pg_temp.nid(1003),pg_temp.nid(4));
 select pg_temp.nuser(1);
 select pg_temp.nassert(exists(select 1 from public.activity_notifications where activity_id=pg_temp.nid(1003) and kind='activity_liked' and actor_id=pg_temp.nid(4)),'Completed activity like did not notify host');
 select public.mark_activity_discovery_read(pg_temp.nid(1002),'infinity');
-select pg_temp.nassert(exists(select 1 from public.activity_notifications where post_id=pg_temp.nid(2003) and read_at is null),'Activity read consumed post notification');
+select pg_temp.nassert(exists(select 1 from public.activity_notifications where post_id=pg_temp.nid(2003) and kind='post_published' and read_at is null),'Activity read consumed post notification');
 select public.mark_post_notifications_read(pg_temp.nid(2003),'-infinity');
-select pg_temp.nassert(exists(select 1 from public.activity_notifications where post_id=pg_temp.nid(2003) and read_at is null),'Post cutoff consumed newer publication');
+select pg_temp.nassert(exists(select 1 from public.activity_notifications where post_id=pg_temp.nid(2003) and kind='post_published' and read_at is null),'Post cutoff consumed newer publication');
 do $$ begin
   begin insert into public.activity_notifications(user_id,activity_id,actor_id,created_at,kind,summary,event_id)
     values(pg_temp.nid(1),pg_temp.nid(1002),pg_temp.nid(2),now(),'activity_joined','Forged',gen_random_uuid()); raise exception 'Forged notification accepted'; exception when insufficient_privilege then null; end;
@@ -165,7 +165,7 @@ reset role;
 set local role authenticated;
 select pg_temp.nuser(1);
 select public.mark_post_notifications_read(pg_temp.nid(2003),'infinity');
-select pg_temp.nassert((select read_at is not null from public.activity_notifications where post_id=pg_temp.nid(2003)),'Post read did not consume its own notice');
+select pg_temp.nassert((select read_at is not null from public.activity_notifications where post_id=pg_temp.nid(2003) and kind='post_published'),'Post read did not consume its own notice');
 select pg_temp.nassert(exists(select 1 from public.activity_notifications where activity_id=pg_temp.nid(1003) and kind='activity_liked' and read_at is null),'Post read consumed host engagement');
 select pg_temp.nuser(1); insert into public.blocked_users(blocker_id,blocked_id) values(pg_temp.nid(1),pg_temp.nid(3));
 delete from public.blocked_users where blocker_id=pg_temp.nid(1) and blocked_id=pg_temp.nid(3);
@@ -189,7 +189,7 @@ select public.confirm_meetup(pg_temp.nid(1004));
 select pg_temp.nuser(2); select public.confirm_meetup(pg_temp.nid(1004)); select public.complete_activity(pg_temp.nid(1004));
 select pg_temp.nuser(1);
 insert into public.public_moments(id,activity_id,author_id,reflection) values(pg_temp.nid(2004),pg_temp.nid(1004),pg_temp.nid(1),'An authored deletion fixture.');
-select pg_temp.nuser(2); select public.approve_public_moment(pg_temp.nid(2004));
+select pg_temp.nuser(2); select public.approve_public_moment(pg_temp.nid(2004),(select content_revision from public.public_moments where id=pg_temp.nid(2004)));
 reset role;
 select set_config('request.jwt.claims','{}',true);
 delete from auth.users where id=pg_temp.nid(1);

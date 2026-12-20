@@ -72,11 +72,11 @@ end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub',current_setting('test.outsider'),true);
 do $$ declare rejected boolean:=false; begin
- begin perform public.approve_public_moment(current_setting('test.story')::uuid); exception when others then rejected:=true; end;
+ begin perform public.approve_public_moment(current_setting('test.story')::uuid,(select content_revision from public.public_moments where id=current_setting('test.story')::uuid)); exception when others then rejected:=true; end;
  if not rejected then raise exception 'FAIL: outsider approved story'; end if;
 end $$;
 select set_config('request.jwt.claim.sub',current_setting('test.guest'),true);
-select public.approve_public_moment(current_setting('test.story')::uuid);
+select public.approve_public_moment(current_setting('test.story')::uuid,(select content_revision from public.public_moments where id=current_setting('test.story')::uuid));
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
 do $$ begin

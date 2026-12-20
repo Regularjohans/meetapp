@@ -6,6 +6,7 @@ const FALLBACK_BODIES = {
   activity_joined: 'Someone joined your activity',
   activity_created: 'New activity to join',
   post_published: 'New post from an activity',
+  post_approval_requested: 'Review a shared experience',
 };
 const textId = value => typeof value === 'string' && value.length > 0 ? value : null;
 
@@ -15,11 +16,12 @@ export function createPushSender({ fcmProject, apnsTopic, apnsEnvironment = 'pro
       let response;
       const title = String(row.title || 'Wanna Join?').slice(0, 90);
       const kind = Object.hasOwn(FALLBACK_BODIES, row.kind) ? row.kind : 'comment';
-      const body = String(row.body || FALLBACK_BODIES[kind]).slice(0, 200);
+      const isPost = kind === 'post_published' || kind === 'post_approval_requested';
+      const body = kind === 'post_approval_requested' ? FALLBACK_BODIES[kind] : String(row.body || FALLBACK_BODIES[kind]).slice(0, 200);
       const activityId = textId(row.activity_id), postId = textId(row.post_id);
-      if (kind === 'post_published' ? !postId : !activityId) return result('retry', 'INVALID_DESTINATION');
+      if (isPost ? !postId : !activityId) return result('retry', 'INVALID_DESTINATION');
       const payloadData = { notification_id: String(row.notification_id), notification_kind: kind,
-        ...(activityId ? { activity_id: activityId } : {}), ...(kind === 'post_published' ? { post_id: postId } : {}) };
+        ...(activityId ? { activity_id: activityId } : {}), ...(isPost ? { post_id: postId } : {}) };
       if (row.platform === 'android') {
         const token = await getFcmAccessToken();
         response = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(fcmProject)}/messages:send`, {
@@ -46,7 +48,7 @@ export function createPushSender({ fcmProject, apnsTopic, apnsEnvironment = 'pro
             'apns-id': row.notification_id, 'apns-collapse-id': row.notification_id,
             'apns-expiration': String(Math.floor(Date.now() / 1000) + 86400),
           }, signal: AbortSignal.timeout(8000),
-          body: JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': kind === 'post_published' ? postId : activityId }, ...payloadData }),
+          body: JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': isPost ? postId : activityId }, ...payloadData }),
         });
         if (response.ok) return result('sent');
         const data = await response.json().catch(() => ({}));

@@ -5,7 +5,8 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
   let notifications = [], known = null, userId = null, stopped = true, loading = false;
   let unsubscribe = () => {}, interval = null, generation = 0, pending = false;
   let startRequest = 0, destroyed = false;
-  const open = note => note.kind === 'post_published'
+  const isPost = note => ['post_published', 'post_approval_requested'].includes(note.kind);
+  const open = note => isPost(note)
     ? navigate('feed', { postId: note.post_id })
     : navigate('comments', { activityId: note.activity_id, from: 'active', focusComments: !note.kind || note.kind === 'comment' });
   const engagement = note => note.kind === 'activity_liked' ? 'liked' : note.kind === 'activity_joined' ? 'joined' : null;
@@ -14,6 +15,7 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
     ? `${note.actor_name || 'Someone'} ${engagement(note)} your activity.`
     : note.kind === 'activity_created' ? `${note.actor_name || 'Someone'} posted a new activity.`
       : note.kind === 'post_published' ? `${note.actor_name || 'Someone'} shared a new post.`
+        : note.kind === 'post_approval_requested' ? `${note.actor_name || 'Someone'} wants your approval for a post.`
     : `${note.actor_name || 'Someone'}: ${body(note)}`;
 
   function paint() {
@@ -26,7 +28,7 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
     }
     const byActivity = new Map();
     for (const note of unread) {
-      const key = note.kind === 'post_published' ? `post:${note.post_id}` : note.activity_id;
+      const key = isPost(note) ? `post:${note.post_id}` : note.activity_id;
       const group = byActivity.get(key) || { latest: note, count: 0 };
       group.count++;
       byActivity.set(key, group);
@@ -61,13 +63,14 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
       notifications = next;
       known = new Set(next.map(n => n.id));
       paint();
-      const notice = fresh.find(n => n.kind === 'post_published' || n.activity_id !== currentActivity());
+      const notice = fresh.find(n => isPost(n) || n.activity_id !== currentActivity());
       if (notice && !document.hidden) {
         const message = notice.kind === 'activity_updated'
           ? `${notice.activity_title || 'Your activity'}: ${body(notice)}`
           : engagement(notice) ? `${notice.actor_name || 'Someone'} ${engagement(notice)} ${notice.activity_title || 'your activity'}`
             : notice.kind === 'activity_created' ? `${notice.actor_name || 'Someone'} posted ${notice.activity_title || 'a new activity'}`
               : notice.kind === 'post_published' ? `${notice.actor_name || 'Someone'} shared a new post`
+                : notice.kind === 'post_approval_requested' ? `${notice.actor_name || 'Someone'} wants your approval for a post`
           : `${notice.actor_name || 'Someone'} commented on ${notice.activity_title || 'your activity'}`;
         showToast(message, false, () => open(notice));
       }

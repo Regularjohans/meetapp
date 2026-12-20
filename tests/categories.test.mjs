@@ -102,7 +102,7 @@ test('new tags cannot change checked-in meetup type through a pure Phone Call se
 });
 
 test('live and demo create use identical category normalization and persist all requested tags', async () => {
-  const store = new LiveStore(); store.user = { id: 'host' }; let inserted;
+  const store = new LiveStore(); store.user = { id: 'host' }; store.profile = { id: 'host' }; let inserted;
   store.supabase = { from(table) {
     if (table === 'participants') return { insert: async () => ({ error: null }) };
     assert.equal(table, 'activities');
@@ -117,7 +117,7 @@ test('live and demo create use identical category normalization and persist all 
 });
 
 test('live create never retries by dropping categories when the server rejects them', async () => {
-  const store = new LiveStore(); store.user = { id: 'host' }; let calls = 0;
+  const store = new LiveStore(); store.user = { id: 'host' }; store.profile = { id: 'host' }; let calls = 0;
   const failure = { code: '23514', message: 'Choose valid activity categories' };
   store.supabase = { from(table) {
     assert.equal(table, 'activities');

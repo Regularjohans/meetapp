@@ -172,3 +172,18 @@ test('published-post taps route to the post and ignore malformed destinations',a
   assert.deepEqual(f.calls,[]);
  } finally {await cleanupNativeNotifications();delete globalThis.window;delete globalThis.localStorage;}
 });
+
+test('approval-request taps preserve the private-post destination and require a valid post ID',async()=>{
+ const f=lifecycleFixture({signedIn:true,permission:'prompt'}),opened=[];
+ const activity='00000000-0000-0000-0000-000000000001',post='00000000-0000-0000-0000-000000000002';
+ try {
+  await initNativeNotifications({store:f.store,onOpenActivity:(id,options)=>opened.push({id,...options})});
+  const tap=data=>f.listeners.pushNotificationActionPerformed({notification:{data}});
+  tap({activity_id:activity,post_id:post,notification_kind:'post_approval_requested'});
+  assert.deepEqual(opened,[{id:activity,kind:'post_approval_requested',postId:post}]);
+  tap({activity_id:activity,post_id:'invalid',notification_kind:'post_approval_requested'});
+  tap({activity_id:activity,notification_kind:'post_approval_requested'});
+  assert.equal(opened.length,1);
+  assert.deepEqual(f.calls,[],'Opening a notice must not prompt or change device registration');
+ } finally {await cleanupNativeNotifications();delete globalThis.window;delete globalThis.localStorage;}
+});

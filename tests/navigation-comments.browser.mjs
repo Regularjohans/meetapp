@@ -31,12 +31,12 @@ try {
  await walk.locator('[data-complete]').click();
  await page.locator('[data-history-meetup="demo-act-oslo-walk"]').waitFor();
  assert.equal(await page.locator('#upcoming-meetups [data-meetup="demo-act-oslo-walk"]').count(),0);
- await page.getByText('Share an experience',{exact:true}).click();
+ if(!(await page.locator('[data-share-prompt]').first().evaluate(el=>el.open))) await page.getByText('Share an experience',{exact:true}).click();
  await page.locator('[data-share-form] textarea').fill('A lovely walk.');
  await page.getByRole('button',{name:'Send for approval',exact:true}).click();
  await page.locator('#pending-posts').waitFor();
  assert.equal(await page.locator('[data-tab="feed"]').getAttribute('aria-current'),'page');
- await page.locator('#pending-posts summary').click();await page.locator('[data-sim-consent]').last().click();
+ if(!(await page.locator('#pending-posts').evaluate(el=>el.open))) await page.locator('#pending-posts summary').click();await page.locator('[data-sim-consent]').last().click();
  await page.locator('#published-posts').getByText('“A lovely walk.”',{exact:true}).waitFor();
  console.log('PASS: meetup confirmation retained; completion moves to history; shared experience appears in Posts.');
  // Model an already delivered server notification and comment for a joined activity.

@@ -29,8 +29,8 @@ test('end meetup uses one atomic server operation',async()=>{
  assert.deepEqual(calls,[{name:'end_meetup',args:{p_activity_id:'a'}}]);
 });
 test('approval uses atomic consent RPC',async()=>{
- const {s,calls}=live();await s.approvePublicMoment('story');
- assert.deepEqual(calls,[{name:'approve_public_moment',args:{p_moment_id:'story'}}]);
+ const {s,calls}=live();await s.approvePublicMoment('story','preview-revision');
+ assert.deepEqual(calls,[{name:'approve_public_moment',args:{p_moment_id:'story',p_expected_revision:'preview-revision'}}]);
 });
 test('saved safety report does not falsely report successful ending',async()=>{
  const {s}=live({error:new Error('Unavailable')});
@@ -50,7 +50,7 @@ test('photo-free demo requires both confirmations and both story approvals',asyn
  const story=await s.createPublicMoment(id,{reflection:'Ken and I went to the gym. Wanna join?!'});
  assert.equal(story.is_published,false);assert.equal(story.location_confirmed,true);
  assert.equal('photo_url' in story,false);
- await s.simulatePartnerApproval(story.id);assert.equal(story.is_published,true);
+ const approved=await s.simulatePartnerApproval(story.id);assert.equal(approved.is_published,true);
  assert.ok(s.state.participants.filter(p=>p.activity_id===id).every(p=>p.checkin_lat==null));
 });
 test('demo rejects stale and inaccurate positions',async()=>{

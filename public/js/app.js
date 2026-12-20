@@ -17,6 +17,7 @@ const modalRoot = document.getElementById('modal-root');
 const toastRoot = document.getElementById('toast-root');
 const profileButton = document.getElementById('profile-button');
 const navButtons = Array.from(document.querySelectorAll('.nav-tab'));
+const bottomNav = document.querySelector('.bottom-nav');
 
 let currentTab = 'explore';
 let pendingAuthRedirect = null;
@@ -24,6 +25,7 @@ try { pendingAuthRedirect = JSON.parse(sessionStorage.getItem('pending-route') |
 let currentParams = {};
 let booting = true;
 let bootTarget = null;
+let signedInUserId = null;
 const commentNotifications = createCommentNotifications({
   navigate, showToast, currentActivity: () => currentTab === 'comments' ? currentParams.activityId : null,
 });
@@ -82,6 +84,16 @@ function navigate(tab, params = {}) {
 
 async function renderRoute(tab, params = {}) {
   if (!ROUTES[tab]) tab = 'explore';
+  const user = await store.getSessionUser();
+  const signedOut = !store.isDemoMode() && !user;
+  bottomNav.classList.toggle('hidden', signedOut);
+  profileButton.classList.toggle('hidden', signedOut);
+  if (signedOut && tab !== 'me') {
+    pendingAuthRedirect = { tab, params };
+    try { sessionStorage.setItem('pending-route', JSON.stringify(pendingAuthRedirect)); } catch {}
+    tab = 'me';
+    params = {};
+  }
   cleanupCategoryPickers();
   if (currentTab === 'active' && tab !== 'active') {
     cleanupActiveResources();
@@ -126,11 +138,14 @@ async function renderRoute(tab, params = {}) {
     commentNotifications.paint();
   } catch (err) {
     viewEl.innerHTML = `
+      ${tab === 'explore' ? '<h1 class="section-heading">Activities</h1>' : ''}
       <div class="card-danger stack-sm">
-        <strong>Something went wrong</strong>
-        <span class="hint" style="color:var(--text);">${escapeHtml(err?.message || 'Unable to load view.')}</span>
+        <strong>${tab === 'explore' ? 'Could not load activities.' : 'Could not load this screen.'}</strong>
+        <span class="hint" style="color:var(--text);">${escapeHtml(tab === 'explore' ? 'Check your connection and try again.' : err?.message || 'Please try again.')}</span>
+        <button type="button" class="btn btn-primary" id="retry-view">Try again</button>
       </div>
     `;
+    viewEl.querySelector('#retry-view').onclick = () => navigate(tab, params);
   }
 }
 
@@ -205,38 +220,53 @@ async function bootstrap() {
   store.onAuthChange((event, user) => {
     if (event === 'SIGNED_IN' && user) {
       refreshNativeNotifications(store, { resume: true }).catch(() => {});
-      const target = pendingAuthRedirect || { tab: currentTab, params: currentParams };
+      const newSignIn = user.id !== signedInUserId;
+      signedInUserId = user.id;
+      if (!newSignIn && !pendingAuthRedirect) return;
+      const target = pendingAuthRedirect || { tab: 'explore', params: {} };
       pendingAuthRedirect = null;
       try { sessionStorage.removeItem('pending-route'); } catch {}
       commentNotifications.start().catch(() => {});
-      showToast('Signed in! Welcome to Wanna Join?');
+      if (!booting && newSignIn) showToast('Signed in! Welcome to Wanna Join?');
       if (booting) bootTarget = target;
       else navigate(target.tab, target.params);
     } else if (event === 'SIGNED_OUT') {
+      signedInUserId = null;
+      pendingAuthRedirect = null;
+      bootTarget = null;
+      try { sessionStorage.removeItem('pending-route'); } catch {}
       commentNotifications.stop();
-      if (!booting) navigate(currentTab, currentParams);
+      if (!booting) navigate('me');
     }
   });
 
-  await store.init();
+  const user = await store.init();
+  signedInUserId = user?.id || (await store.getSessionUser())?.id || null;
   navButtons.forEach(btn => { btn.disabled = false; });
   profileButton.disabled = false;
   registerServiceWorker();
   initNativeShell();
-  await initNativeNotifications({ store, onOpenActivity: (activityId, { kind, postId } = {}) => {
-    const target = kind === 'post_published'
+  // Push registration may wait for the OS/network. It must never gate opening
+  // the app; a launch notification can still navigate once its listener runs.
+  initNativeNotifications({ store, onOpenActivity: (activityId, { kind, postId } = {}) => {
+    const target = ['post_published', 'post_approval_requested'].includes(kind)
       ? { tab: 'feed', params: { postId } }
       : { tab: 'comments', params: { activityId, from: kind === 'activity_created' ? 'explore' : 'active', focusComments: !kind || kind === 'comment' } };
     if (booting) bootTarget = target;
     else navigate(target.tab, target.params);
   } }).catch(() => {});
   booting = false;
-  await navigate(bootTarget?.tab || 'explore', bootTarget?.params || {});
+  const target = bootTarget || (signedInUserId && pendingAuthRedirect) || { tab: signedInUserId ? 'explore' : 'me', params: {} };
+  if (signedInUserId) {
+    pendingAuthRedirect = null;
+    try { sessionStorage.removeItem('pending-route'); } catch {}
+  }
+  await navigate(target.tab, target.params || {});
   await commentNotifications.start().catch(() => {});
 }
 
 bootstrap().catch(() => {
-  viewEl.innerHTML = '<div class="card stack-md"><p>Could not open Wanna Join? Check your connection and try again.</p><button class="btn btn-primary" id="retry-start">Try Again</button></div>';
+  viewEl.innerHTML = '<div class="card stack-md"><p>Could not restore your sign-in. Check your connection and try again.</p><button class="btn btn-primary" id="retry-start">Try again</button></div>';
   document.getElementById('retry-start').onclick = () => window.location.reload();
 });
 

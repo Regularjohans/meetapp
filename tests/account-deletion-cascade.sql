@@ -23,13 +23,13 @@ insert into public.public_moments(id,activity_id,author_id,reflection) values('9
 insert into public.public_moments(id,activity_id,author_id,reflection) values('98764000-0000-4000-8000-000000000031','98764000-0000-4000-8000-000000000021','98764000-0000-4000-8000-000000000002','Still awaiting one approval.');
 do $$ begin
  begin update public.public_moments set participant_ids=array['98764000-0000-4000-8000-000000000002'::uuid] where id='98764000-0000-4000-8000-000000000030'; raise exception 'Client removed story participant';
- exception when raise_exception then if sqlerrm<>'Cannot change story participants or confirmation' then raise; end if; end;
+ exception when insufficient_privilege then null; end;
  begin perform private.scrub_deleted_profile_story_references(); raise exception 'Cleanup callable by client'; exception when insufficient_privilege then null; end;
 end $$;
 select set_config('request.jwt.claims','{"sub":"98764000-0000-4000-8000-000000000003","role":"authenticated"}',true);
-select public.approve_public_moment('98764000-0000-4000-8000-000000000031');
+select public.approve_public_moment('98764000-0000-4000-8000-000000000031',(select content_revision from public.public_moments where id='98764000-0000-4000-8000-000000000031'));
 select set_config('request.jwt.claims','{"sub":"98764000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-select public.approve_public_moment('98764000-0000-4000-8000-000000000030');
+select public.approve_public_moment('98764000-0000-4000-8000-000000000030',(select content_revision from public.public_moments where id='98764000-0000-4000-8000-000000000030'));
 insert into public.public_moments(id,activity_id,author_id,reflection) values('98764000-0000-4000-8000-000000000032','98764000-0000-4000-8000-000000000022','98764000-0000-4000-8000-000000000001','Own story to remove.');
 insert into public.activity_comments(id,activity_id,author_id,body) values('98764000-0000-4000-8000-000000000040','98764000-0000-4000-8000-000000000020','98764000-0000-4000-8000-000000000001','Thanks for the conversation.');
 insert into public.activity_likes(activity_id,user_id) values('98764000-0000-4000-8000-000000000020','98764000-0000-4000-8000-000000000001');
@@ -64,7 +64,7 @@ end $$;
 -- Remaining participants may still explicitly approve; deletion itself never grants publication.
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"98764000-0000-4000-8000-000000000003","role":"authenticated"}',true);
-select public.approve_public_moment('98764000-0000-4000-8000-000000000031');
+select public.approve_public_moment('98764000-0000-4000-8000-000000000031',(select content_revision from public.public_moments where id='98764000-0000-4000-8000-000000000031'));
 reset role;
 do $$ begin
  if not exists(select 1 from public.public_moments where id='98764000-0000-4000-8000-000000000031' and is_published) then raise exception 'Remaining participants cannot approve'; end if;

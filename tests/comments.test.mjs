@@ -60,7 +60,7 @@ test('validation rejects empty and overlong comments',async()=>{
  const s=await fixture();for(const text of ['  ','x'.repeat(2001)])await assert.rejects(s.addActivityComment(activity,text),/2000/);
 });
 test('live read cutoff and push registration call scoped RPCs',async()=>{
- const s=new LiveStore();s.user={id:'me'};const calls=[];
+ const s=new LiveStore();s.user={id:'me'};s.profile={id:'me'};const calls=[];
  s.supabase={rpc:async(name,args)=>{calls.push({name,args});return {error:null};}};
  await s.markActivityCommentsRead('activity','2026-12-20T12:00:00Z');await s.setActivityMuted('activity',true);
  await s.registerPushDevice({platform:'android',token:'device'});await s.unregisterPushDevice({platform:'android',token:'device'});

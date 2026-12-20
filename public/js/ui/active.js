@@ -46,7 +46,7 @@ export async function renderActive(container, ctx) {
     </section>
     <section class="stack-md" id="meetup-history" aria-labelledby="history-heading">
       <h2 class="sub-heading" id="history-heading">History · ${history.length}</h2>
-      ${history.length ? history.map(a => historyCard(a, user.id, canShare(a))).join('') : '<p class="hint compact-copy">Your past meetups will appear here.</p>'}
+      ${history.length ? history.map(a => historyCard(a, user.id, canShare(a), moments.find(m => m.activity_id === a.id))).join('') : '<p class="hint compact-copy">Your past meetups will appear here.</p>'}
     </section>`;
   const exploreBtn = container.querySelector('#meetups-explore');
   if (exploreBtn) exploreBtn.onclick = () => ctx.navigate('explore');
@@ -54,13 +54,16 @@ export async function renderActive(container, ctx) {
   container.querySelectorAll('[data-comments]').forEach(button => {
     button.onclick = () => ctx.navigate('comments', { activityId: button.dataset.comments, from: 'active' });
   });
+  container.querySelectorAll('[data-view-post]').forEach(button => {
+    button.onclick = () => ctx.navigate('feed', { postId: button.dataset.viewPost });
+  });
   ctx.refreshNotifications?.();
 
-  const perform = (selector, fn) => container.querySelectorAll(selector).forEach(button => {
+  const perform = (selector, fn, afterRender) => container.querySelectorAll(selector).forEach(button => {
     button.onclick = async () => {
       if (busy) return;
       busy = true; button.disabled = true;
-      try { await fn(button); if (currentRender()) await renderActive(container, ctx); }
+      try { await fn(button); if (currentRender()) { await renderActive(container, ctx); afterRender?.(button); } }
       catch (err) { ctx.showToast(err.message || 'Please try again.', true); button.disabled = false; }
       finally { busy = false; }
     };
@@ -117,7 +120,12 @@ export async function renderActive(container, ctx) {
   }
   perform('[data-complete]', async button => {
     await store.completeActivity(button.dataset.complete);
-    ctx.showToast('Meetup completed. Share a story if you both want to.');
+    ctx.showToast('Meetup completed.');
+  }, button => {
+    const card = [...container.querySelectorAll('[data-history-meetup]')].find(item => item.dataset.historyMeetup === button.dataset.complete);
+    const prompt = card?.querySelector('[data-share-prompt]');
+    if (prompt) prompt.open = true;
+    card?.scrollIntoView({ block: 'start' });
   });
   perform('[data-leave]', async button => {
     await store.leaveActivity(button.dataset.leave);
@@ -180,8 +188,8 @@ export async function renderActive(container, ctx) {
       e.preventDefault(); busy = true;
       const button = form.querySelector('button[type="submit"]'); button.disabled = true;
       try {
-        await store.createPublicMoment(form.dataset.shareForm, { reflection: form.reflection.value });
-        ctx.showToast('Post saved. Everyone in it must approve before it is public.'); ctx.navigate('feed');
+        const post = await store.createPublicMoment(form.dataset.shareForm, { reflection: form.reflection.value });
+        ctx.showToast('Sent for approval.'); ctx.navigate('feed', { postId: post.id });
       } catch (err) { ctx.showToast(err.message, true); button.disabled = false; }
       finally { busy = false; }
     };
@@ -237,7 +245,7 @@ function meetupCard(a, uid, past = false) {
   </section>`;
 }
 
-function historyCard(a, uid, canShare) {
+function historyCard(a, uid, canShare, post) {
   const left = ['left', 'walked_away'].includes(a.my_participation.status);
   const manageable = ['open', 'active'].includes(a.status) && !left;
   const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? 'Left' : 'Past';
@@ -249,19 +257,20 @@ function historyCard(a, uid, canShare) {
     <p class="hint compact-copy">${escapeHtml(place)}</p>
     <button type="button" class="btn-link" data-comments="${escapeHtml(a.id)}">Comments <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>
     ${canShare ? shareCard(a) : ''}
+    ${post ? `<button type="button" class="btn btn-outline" data-view-post="${escapeHtml(post.id)}">View experience</button>` : ''}
     ${manageable ? `<details class="disclosure"><summary>Manage this past meetup</summary><div class="disclosure-body">${meetupCard(a, uid, true)}</div></details>` : ''}
   </article>`;
 }
 
 function shareCard(a) {
-  return `<details class="disclosure"><summary>Share an experience</summary>
+  return `<details class="disclosure experience-share" data-share-prompt="${escapeHtml(a.id)}"><summary class="btn btn-outline btn-full">Share an experience</summary>
     <div class="stack-md disclosure-body">
-      <p class="hint compact-copy">Optional. Everyone included must approve before your post is public. Exact locations are never shared.</p>
+      <p class="hint compact-copy">Everyone included will preview and approve the post before it is shared.</p>
       <form data-share-form="${escapeHtml(a.id)}" class="stack-sm">
         <label for="story-${escapeHtml(a.id)}">What did you do together?</label>
         <textarea class="textarea" id="story-${escapeHtml(a.id)}" name="reflection" maxlength="1000" required placeholder="A good walk and a good conversation."></textarea>
         <button type="submit" class="btn btn-primary">Send for approval</button>
-        <button type="button" class="btn btn-outline" data-skip="${escapeHtml(a.id)}">Skip</button>
+        <button type="button" class="btn btn-outline" data-skip="${escapeHtml(a.id)}">Not now</button>
       </form>
     </div></details>`;
 }

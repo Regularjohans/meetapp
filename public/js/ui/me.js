@@ -6,6 +6,11 @@ import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.j
 export async function renderMe(container, ctx) {
   cleanupCategoryPickers();
   const user = await store.getSessionUser();
+  if (!store.isDemoMode() && !user) {
+    container.innerHTML = renderLiveSignInCard();
+    bindLiveSignIn(container, ctx);
+    return;
+  }
   const [profile, blockedUsers, appInfo, preferences, phoneStatus] = await Promise.all([
     user ? store.getProfile() : Promise.resolve(null),
     user ? store.listBlockedUsers() : Promise.resolve([]),
@@ -258,28 +263,6 @@ export async function renderMe(container, ctx) {
     });
   }
 
-  const signInCard = container.querySelector('#live-signin-card');
-  if (signInCard) {
-    const termsCheckbox = container.querySelector('#live-terms-agree');
-    container.querySelectorAll('[data-oauth-provider]').forEach((button) => {
-      button.addEventListener('click', async () => {
-        if (!termsCheckbox.checked) {
-          ctx.showToast('Confirm you are 18 or older and agree to the Terms and Privacy Policy.', true);
-          return;
-        }
-        const buttons = container.querySelectorAll('[data-oauth-provider]');
-        buttons.forEach((b) => { b.disabled = true; });
-        try {
-          await store.signInWithOAuth(button.getAttribute('data-oauth-provider'));
-        } catch (err) {
-          ctx.showToast(err.message || 'Could not start sign-in. Please try again.', true);
-        } finally {
-          buttons.forEach((b) => { b.disabled = false; });
-        }
-      });
-    });
-  }
-
   const signOutBtn = container.querySelector('#btn-sign-out');
   if (signOutBtn) {
     signOutBtn.addEventListener('click', async () => {
@@ -354,6 +337,31 @@ export async function renderMe(container, ctx) {
       };
     });
   }
+}
+
+function bindLiveSignIn(container, ctx) {
+  const signInCard = container.querySelector('#live-signin-card');
+  if (signInCard) {
+    const termsCheckbox = container.querySelector('#live-terms-agree');
+    container.querySelectorAll('[data-oauth-provider]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        if (!termsCheckbox.checked) {
+          ctx.showToast('Confirm you are 18 or older and agree to the Terms and Privacy Policy.', true);
+          return;
+        }
+        const buttons = container.querySelectorAll('[data-oauth-provider]');
+        buttons.forEach((b) => { b.disabled = true; });
+        try {
+          await store.signInWithOAuth(button.getAttribute('data-oauth-provider'));
+        } catch (err) {
+          ctx.showToast(err.message || 'Could not start sign-in. Please try again.', true);
+        } finally {
+          buttons.forEach((b) => { b.disabled = false; });
+        }
+      });
+    });
+  }
+
 }
 
 export function renderLiveSignInCard() {

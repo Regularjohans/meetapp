@@ -139,6 +139,9 @@ class StoreFacade {
   async markPostNotificationsRead(postId, throughCreatedAt) {
     await this.impl.markPostNotificationsRead(postId, throughCreatedAt); this.notify();
   }
+  async markPostApprovalRequestsRead(postId, throughCreatedAt) {
+    await this.impl.markPostApprovalRequestsRead(postId, throughCreatedAt); this.notify();
+  }
   async getNotificationPreferences() { return this.impl.getNotificationPreferences(); }
   async setNotificationPreferences(preferences) {
     const result = await this.impl.setNotificationPreferences(preferences); this.notify(); return result;
@@ -160,8 +163,20 @@ class StoreFacade {
     return res;
   }
 
-  async approvePublicMoment(momentId) {
-    const res = await this.impl.approvePublicMoment(momentId);
+  async approvePublicMoment(momentId, expectedRevision) {
+    const res = await this.impl.approvePublicMoment(momentId, expectedRevision);
+    this.notify();
+    return res;
+  }
+
+  async declinePublicMoment(momentId, expectedRevision) {
+    const res = await this.impl.declinePublicMoment(momentId, expectedRevision);
+    this.notify();
+    return res;
+  }
+
+  async updatePublicMoment(momentId, payload, expectedRevision) {
+    const res = await this.impl.updatePublicMoment(momentId, payload, expectedRevision);
     this.notify();
     return res;
   }

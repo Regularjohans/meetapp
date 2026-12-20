@@ -634,7 +634,7 @@ export class DemoStore {
 
   #hasActivityInterest(activityId, userId, kind) {
     if (['activity_liked', 'activity_joined'].includes(kind)) return this.state.activities.some(activity => activity.id === activityId && activity.creator_id === userId);
-    if (['activity_created', 'post_published'].includes(kind)) return true;
+    if (['activity_created', 'post_published', 'post_approval_requested'].includes(kind)) return true;
     return this.state.participants.some(p => p.activity_id === activityId && p.user_id === userId && ['joined', 'checked_in'].includes(p.status)) ||
       (kind === 'activity_updated' && (this.state.activity_likes.some(like => like.activity_id === activityId && like.user_id === userId) ||
         this.state.activity_comments.some(comment => comment.activity_id === activityId && comment.author_id === userId)));
@@ -667,6 +667,15 @@ export class DemoStore {
     })) return false;
     const activity = this.state.activities.find(item => item.id === note.activity_id);
     if (!activity || activity.status === 'cancelled') return false;
+    if (note.kind === 'post_approval_requested') {
+      if (this.state.blocked_users.some(item => {
+        const blocker = item.blocker_id || this.state.profile.id;
+        return (blocker === note.user_id && item.blocked_id === activity.creator_id) || (blocker === activity.creator_id && item.blocked_id === note.user_id);
+      })) return false;
+      return activity.status === 'completed' && this.state.public_moments.some(post => post.id === note.post_id && post.author_id === note.actor_id &&
+        post.author_id !== note.user_id && !post.is_published && !(post.declined_by || []).length && post.content_revision === note.event_id &&
+        post.participant_ids.includes(note.user_id) && !post.approved_by.includes(note.user_id));
+    }
     if (note.kind === 'activity_created') return prefs.new_activities && ['open', 'active'].includes(activity.status) &&
       (!prefs.activity_categories.length || prefs.activity_categories.some(category => (activity.categories || [activity.category]).includes(category)));
     if (note.kind === 'post_published') return prefs.new_posts && this.state.public_moments.some(post => post.id === note.post_id && post.is_published);
@@ -859,13 +868,14 @@ export class DemoStore {
   }
 
   async listPublicMoments() {
+    this.#momentData();
     const uid = this.state.profile.id;
     const blockedIds = new Set((this.state.blocked_users || []).map((b) => b.blocked_id));
     return this.state.public_moments
       .filter(
         (m) => !blockedIds.has(m.author_id) && (m.is_published || m.participant_ids.includes(uid))
       )
-      .map((m) => ({ ...m }))
+      .map((m) => structuredClone(m))
       .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   }
 
@@ -922,6 +932,7 @@ export class DemoStore {
   }
 
   async createPublicMoment(activityId, { reflection }) {
+    this.#momentData();
     const uid = this.state.profile.id;
     const act = this.state.activities.find((a) => a.id === activityId);
     if (!act) throw new Error('Activity not found');
@@ -931,16 +942,9 @@ export class DemoStore {
     if (activeParticipants.length < 2) throw new Error('Both participants must confirm.');
     const participantIds = activeParticipants.map((p) => p.user_id);
     const participantNames = activeParticipants.map((p) => p.display_name);
-
-    const existing = this.state.public_moments.find((m) => m.activity_id === activityId);
-    if (existing) {
-      existing.reflection = String(reflection || '').trim();
-      existing.approved_by = [uid];
-      if (!existing.approved_by.includes(uid)) existing.approved_by.push(uid);
-      this.#syncMomentPublication(existing);
-      this.save();
-      return existing;
-    }
+    if (!participantIds.includes(uid)) throw new Error('Only confirmed meetup participants can share a story.');
+    if (this.state.public_moments.some(moment => moment.activity_id === activityId)) throw new Error('A post already exists for this meetup. Open it to review or edit.');
+    const text = this.#momentText(reflection);
 
     const moment = {
       id: uuid(),
@@ -950,11 +954,14 @@ export class DemoStore {
       city: act.city,
       activity_date: act.activity_date,
       author_id: uid,
+      author_name: this.state.profile.display_name,
       participant_ids: participantIds.length ? participantIds : [uid],
       participant_names: participantNames.length ? participantNames : [this.state.profile.display_name],
-      reflection: String(reflection || '').trim(),
+      reflection: text,
       location_confirmed: !act.is_phone_call,
       approved_by: [uid],
+      declined_by: [],
+      content_revision: uuid(),
       is_published: false,
       published_at: null,
       created_at: new Date().toISOString(),
@@ -962,20 +969,105 @@ export class DemoStore {
 
     this.#syncMomentPublication(moment);
     this.state.public_moments.unshift(moment);
+    this.#notifyPostApprovalRequests(moment);
     this.save();
-    return moment;
+    return structuredClone(moment);
   }
 
-  async approvePublicMoment(momentId) {
+  #momentData() {
+    for (const moment of this.state.public_moments) {
+      moment.content_revision ||= uuid();
+      moment.declined_by ||= [];
+      moment.author_name ||= moment.participant_names?.[moment.participant_ids.indexOf(moment.author_id)] || 'Participant';
+    }
+  }
+
+  #momentText(reflection) {
+    const text = String(reflection || '').trim();
+    if (!text || text.length > 1000) throw new Error('Write an experience between 1 and 1000 characters.');
+    return text;
+  }
+
+  #reviewMoment(momentId, expectedRevision) {
+    this.#momentData();
     const uid = this.state.profile.id;
     const m = this.state.public_moments.find((item) => item.id === momentId);
     if (!m) throw new Error('Moment not found');
-    if (!m.approved_by.includes(uid)) {
-      m.approved_by.push(uid);
-    }
-    this.#syncMomentPublication(m);
-    this.save();
+    if (!uid || !m.participant_ids.includes(uid)) throw new Error('Only story participants can respond.');
+    if (!expectedRevision || expectedRevision !== m.content_revision) throw Object.assign(new Error('This post changed. Open it again before responding.'), { code: '40001' });
+    const hostId = this.state.activities.find(activity => activity.id === m.activity_id)?.creator_id;
+    if (this.state.blocked_users.some(block => {
+      const blocker = block.blocker_id || uid;
+      return (blocker === uid && [m.author_id, hostId].includes(block.blocked_id)) || (block.blocked_id === uid && [m.author_id, hostId].includes(blocker));
+    })) throw new Error('This post is unavailable.');
     return m;
+  }
+
+  async approvePublicMoment(momentId, expectedRevision) {
+    return this.#respondToMoment(momentId, expectedRevision, true);
+  }
+
+  async declinePublicMoment(momentId, expectedRevision) {
+    return this.#respondToMoment(momentId, expectedRevision, false);
+  }
+
+  #respondToMoment(momentId, expectedRevision, approve) {
+    const m = this.#reviewMoment(momentId, expectedRevision), uid = this.state.profile.id;
+    if (m.is_published) {
+      if (approve) return structuredClone(m);
+      throw new Error('This post has already been published.');
+    }
+    if (m.declined_by.length) {
+      if (!approve && m.declined_by.includes(uid)) return structuredClone(m);
+      throw new Error('This post was declined. The author must edit it before requesting approval again.');
+    }
+    m.approved_by = m.approved_by.filter(id => id !== uid);
+    m.declined_by = m.declined_by.filter(id => id !== uid);
+    (approve ? m.approved_by : m.declined_by).push(uid);
+    this.#syncMomentPublication(m);
+    this.#retirePostApprovalRequests(m);
+    this.save();
+    this.#commentNotify(m.activity_id);
+    return structuredClone(m);
+  }
+
+  async updatePublicMoment(momentId, { reflection }, expectedRevision) {
+    this.#momentData();
+    const m = this.state.public_moments.find(item => item.id === momentId);
+    if (!m || m.author_id !== this.state.profile.id) throw new Error('Only the author can edit this post.');
+    if (m.is_published) throw new Error('Published posts cannot be edited.');
+    if (!expectedRevision || expectedRevision !== m.content_revision) throw Object.assign(new Error('This post changed. Open it again before editing.'), { code: '40001' });
+    const text = this.#momentText(reflection);
+    if (m.reflection !== text) {
+      m.reflection = text; m.content_revision = uuid(); m.approved_by = [m.author_id]; m.declined_by = [];
+      this.#syncMomentPublication(m); this.#notifyPostApprovalRequests(m); this.save();
+    }
+    return structuredClone(m);
+  }
+
+  #retirePostApprovalRequests(moment) {
+    this.#commentData();
+    for (const note of this.state.activity_notifications) if (note.kind === 'post_approval_requested' && note.post_id === moment.id && !note.read_at && !this.#allowsNotification(note)) note.read_at = new Date().toISOString();
+  }
+
+  #notifyPostApprovalRequests(moment) {
+    this.#retirePostApprovalRequests(moment);
+    for (const userId of moment.participant_ids) {
+      if (this.state.activity_notifications.some(note => note.user_id === userId && note.kind === 'post_approval_requested' && note.post_id === moment.id && note.event_id === moment.content_revision)) continue;
+      const note = { id: uuid(), user_id: userId, activity_id: moment.activity_id, post_id: moment.id, comment_id: null,
+        actor_id: moment.author_id, actor_name: moment.author_name, activity_title: moment.activity_title,
+        kind: 'post_approval_requested', summary: 'Review a shared experience.', body: 'Review a shared experience.', change_fields: [],
+        event_id: moment.content_revision, created_at: new Date().toISOString(), read_at: null };
+      if (this.#allowsNotification(note)) this.state.activity_notifications.push(note);
+    }
+    this.#commentNotify(moment.activity_id);
+  }
+
+  async markPostApprovalRequestsRead(postId, throughCreatedAt) {
+    this.#commentData();
+    if (!throughCreatedAt) return;
+    for (const note of this.state.activity_notifications) if (note.user_id === this.state.profile.id && note.post_id === postId && note.kind === 'post_approval_requested' && !note.read_at && note.created_at <= throughCreatedAt) note.read_at = new Date().toISOString();
+    this.save();
   }
 
   /**
@@ -997,6 +1089,7 @@ export class DemoStore {
       }
     }
     this.#syncMomentPublication(m);
+    this.#retirePostApprovalRequests(m);
     this.save();
     return m;
   }
@@ -1005,7 +1098,7 @@ export class DemoStore {
     const wasPublished = moment.is_published;
     const required = moment.participant_ids.length >= 2 ? moment.participant_ids : [];
     const allApproved =
-      required.length >= 2 && required.every((pid) => moment.approved_by.includes(pid));
+      required.length >= 2 && !(moment.declined_by || []).length && required.every((pid) => moment.approved_by.includes(pid));
     moment.is_published = allApproved;
     if (wasPublished && !allApproved) {
       this.#commentData();

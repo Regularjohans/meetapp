@@ -171,7 +171,7 @@ test('live edits preserve conflict errors and read exact update revision without
 });
 
 test('live likes tolerate duplicate inserts and use authoritative counts and current-user state', async () => {
-  const store = new LiveStore(); store.user = { id: 'me' };
+  const store = new LiveStore(); store.user = { id: 'me' }; store.profile = { id: 'me' };
   const likes = new Set(), calls = [];
   store.supabase = { from(table) {
     const filters = {};

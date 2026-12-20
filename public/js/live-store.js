@@ -11,6 +11,7 @@ export class LiveStore {
     this.supabase = null;
     this.user = null;
     this.profile = null;
+    this.profileTask = null;
     this.onAuthChangeCallback = null;
   }
 
@@ -19,44 +20,48 @@ export class LiveStore {
   }
 
   async init() {
-    const mod = await import('../vendor/supabase.js');
-    this.supabase = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: !isNativeApp(),
-        flowType: 'pkce',
-      },
-    });
+    if (!this.supabase) {
+      const mod = await import('../vendor/supabase.js');
+      this.supabase = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: !isNativeApp(),
+          flowType: 'pkce',
+        },
+      });
 
-    const { data: sessionData } = await this.supabase.auth.getSession();
-    const { data, error } = await this.supabase.auth.getUser();
-    if (!error && data?.user) {
-      this.user = data.user;
-      await this.saveAppleSignIn(sessionData?.session).catch(() => {});
-      await this.#ensureProfile();
+      this.supabase.auth.onAuthStateChange((event, session) => {
+        const nextUser = session?.user || null;
+        if (nextUser?.id !== this.user?.id) this.profile = null;
+        this.user = nextUser;
+        if (nextUser) {
+          this.#cleanAuthParamsFromUrl();
+        } else {
+          this.profile = null;
+        }
+        if (this.onAuthChangeCallback) {
+          // Supabase holds the auth lock while notifying listeners. Database reads
+          // (including those triggered by rendering) must run after it releases it.
+          setTimeout(() => {
+            if (this.user?.id !== nextUser?.id) return;
+            if (nextUser) this.#prepareProfile().catch(() => {});
+            this.onAuthChangeCallback(event, nextUser);
+          }, 0);
+        }
+      });
     }
 
+    const { data, error } = await this.supabase.auth.getSession();
+    if (error) throw error;
+    this.user = data?.session?.user || null;
     this.#cleanAuthParamsFromUrl();
-
-    this.supabase.auth.onAuthStateChange((event, session) => {
-      const nextUser = session?.user || null;
-      if (nextUser?.id !== this.user?.id) this.profile = null;
-      this.user = nextUser;
-      if (nextUser) {
-        this.#cleanAuthParamsFromUrl();
-      } else {
-        this.profile = null;
-      }
-      if (this.onAuthChangeCallback) {
-        // Supabase holds the auth lock while notifying listeners. Database reads
-        // (including those triggered by rendering) must run after it releases it.
-        setTimeout(() => {
-          if (this.user?.id === nextUser?.id) this.onAuthChangeCallback(event, nextUser);
-        }, 0);
-      }
-    });
-
+    if (this.user) {
+      // Account setup must not stop the Activities screen from opening. Writes
+      // wait for it below; a failed read can be retried without losing sign-in.
+      this.#prepareProfile().catch(() => {});
+      this.saveAppleSignIn(data.session).catch(() => {});
+    }
     return this.user;
   }
 
@@ -73,9 +78,8 @@ export class LiveStore {
   }
 
   async getSessionUser() {
-    if (!this.supabase) return null;
-    const { data } = await this.supabase.auth.getUser();
-    this.user = data?.user || null;
+    // UI routing uses the SDK-restored session, kept current by auth events.
+    // Supabase still verifies credentials and RLS on every protected request.
     return this.user;
   }
 
@@ -96,7 +100,7 @@ export class LiveStore {
       // OAuth uses PKCE; never accept sessions supplied directly in a link.
       return null;
     }
-    if (this.user) await this.#ensureProfile();
+    if (this.user) await this.#prepareProfile();
     return this.user;
   }
 
@@ -138,25 +142,40 @@ export class LiveStore {
     try { window.localStorage?.removeItem('wannajoin.oauth-provider'); } catch {}
   }
 
-  async #ensureProfile() {
-    if (!this.user) return null;
+  #prepareProfile() {
+    if (!this.user) return Promise.resolve(null);
+    if (this.profile?.id === this.user.id) return Promise.resolve(this.profile);
+    if (this.profileTask?.userId === this.user.id) return this.profileTask.promise;
+    const user = this.user;
+    const task = { userId: user.id };
+    task.promise = this.#ensureProfile(user).then(profile => {
+      if (this.user?.id !== user.id) throw new Error('Your sign-in changed. Please try again.');
+      return profile;
+    }).finally(() => {
+      if (this.profileTask === task) this.profileTask = null;
+    });
+    this.profileTask = task;
+    return task.promise;
+  }
+
+  async #ensureProfile(user) {
     const { data, error } = await this.supabase
       .from('profiles')
       .select('id, display_name, home_city, completed_count')
-      .eq('id', this.user.id)
+      .eq('id', user.id)
       .maybeSingle();
 
     if (error) throw error;
     if (data) {
-      this.profile = data;
+      if (this.user?.id === user.id) this.profile = data;
       return data;
     }
 
-    const fallbackName = String(this.user.user_metadata?.full_name || this.user.user_metadata?.name || 'Human').trim().slice(0, 24) || 'Human';
+    const fallbackName = String(user.user_metadata?.full_name || user.user_metadata?.name || 'Human').trim().slice(0, 24) || 'Human';
     const { data: inserted, error: insErr } = await this.supabase
       .from('profiles')
       .insert({
-        id: this.user.id,
+        id: user.id,
         display_name: fallbackName,
         home_city: 'Oslo',
         completed_count: 0,
@@ -164,22 +183,32 @@ export class LiveStore {
       .select('id, display_name, home_city, completed_count')
       .single();
 
+    if (insErr?.code === '23505') {
+      // Another callback or device may have created the same account meanwhile.
+      const existing = await this.supabase.from('profiles')
+        .select('id, display_name, home_city, completed_count').eq('id', user.id).single();
+      if (existing.error) throw existing.error;
+      if (this.user?.id === user.id) this.profile = existing.data;
+      return existing.data;
+    }
     if (insErr) throw insErr;
-    this.profile = inserted;
+    if (this.user?.id === user.id) this.profile = inserted;
     return inserted;
   }
 
   async getProfile() {
     if (!this.user) return null;
     if (!this.profile) {
-      return this.#ensureProfile();
+      return this.#prepareProfile();
     }
+    const userId = this.user.id;
     const { data, error } = await this.supabase
       .from('profiles')
       .select('id, display_name, home_city, completed_count')
-      .eq('id', this.user.id)
+      .eq('id', userId)
       .single();
     if (error) throw error;
+    if (this.user?.id !== userId) throw new Error('Your sign-in changed. Please try again.');
     this.profile = data;
     return data;
   }
@@ -266,6 +295,7 @@ export class LiveStore {
 
   async createActivity(input) {
     if (!this.user) throw new Error('Please sign in under the Me tab to post an activity.');
+    await this.#prepareProfile();
     const payload = {
       creator_id: this.user.id,
       ...normalizeNewActivity(input),
@@ -303,6 +333,7 @@ export class LiveStore {
 
   async setActivityLiked(activityId, liked) {
     if (!this.user) throw new Error('Sign in to like an activity.');
+    await this.#prepareProfile();
     const userId = this.user.id;
     const mutation = liked
       ? this.supabase.from('activity_likes').insert({ activity_id: activityId, user_id: userId })
@@ -321,6 +352,7 @@ export class LiveStore {
 
   async joinActivity(activityId) {
     if (!this.user) throw new Error('Please sign in under the Me tab to join an activity.');
+    await this.#prepareProfile();
     const { error } = await this.supabase.from('participants').upsert(
       {
         activity_id: activityId,
@@ -414,6 +446,7 @@ export class LiveStore {
     if (!this.user) throw new Error('Sign in to comment.');
     const text = String(body || '').trim();
     if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
+    await this.#prepareProfile();
     const payload = { activity_id: activityId, author_id: this.user.id, body: text };
     if (clientId) payload.id = clientId;
     const { data, error } = await this.supabase.from('activity_comments').insert(payload).select('*').single();
@@ -469,7 +502,8 @@ export class LiveStore {
         : row.kind === 'activity_liked' ? row.summary || 'Liked your activity.'
           : row.kind === 'activity_joined' ? row.summary || 'Joined your activity.'
             : row.kind === 'activity_created' ? row.summary || 'Posted a new activity.'
-              : row.kind === 'post_published' ? row.summary || 'Shared a new post.' : row.comment?.body || '' }));
+              : row.kind === 'post_published' ? row.summary || 'Shared a new post.'
+                : row.kind === 'post_approval_requested' ? 'Review a shared experience.' : row.comment?.body || '' }));
   }
 
   async markActivityCommentsRead(activityId, throughCreatedAt) {
@@ -502,6 +536,12 @@ export class LiveStore {
     if (error) throw error;
   }
 
+  async markPostApprovalRequestsRead(postId, throughCreatedAt) {
+    if (!this.user || !throughCreatedAt) return;
+    const { error } = await this.supabase.rpc('mark_post_approval_requests_read', { p_post_id: postId, p_through_created_at: throughCreatedAt });
+    if (error) throw error;
+  }
+
   async getNotificationPreferences() {
     if (!this.user) throw new Error('Sign in to change notifications.');
     const { data, error } = await this.supabase.rpc('get_notification_preferences');
@@ -511,6 +551,7 @@ export class LiveStore {
 
   async setNotificationPreferences(preferences) {
     if (!this.user) throw new Error('Sign in to change notifications.');
+    await this.#prepareProfile();
     const { data, error } = await this.supabase.rpc('set_notification_preferences', {
       p_enabled: preferences.enabled, p_new_activities: preferences.new_activities,
       p_new_posts: preferences.new_posts, p_activity_categories: preferences.activity_categories,
@@ -529,6 +570,7 @@ export class LiveStore {
 
   async setActivityMuted(activityId, muted) {
     if (!this.user) throw new Error('Sign in first.');
+    await this.#prepareProfile();
     const { error } = await this.supabase.rpc('set_activity_comment_muted', { p_activity_id: activityId, p_muted: Boolean(muted) });
     if (error) throw error;
   }
@@ -558,6 +600,7 @@ export class LiveStore {
 
   async registerPushDevice({ platform, token }) {
     if (!this.user) throw new Error('Sign in to enable notifications.');
+    await this.#prepareProfile();
     const { error } = await this.supabase.rpc('register_push_device', { p_platform: platform, p_token: token });
     if (error) throw error;
   }
@@ -577,7 +620,7 @@ export class LiveStore {
     const { data, error } = await this.supabase
       .from('public_moments')
       .select(
-        'id, activity_id, author_id, reflection, participant_ids, location_confirmed, approved_by, is_published, published_at, created_at, activity:activities(title, category, city, activity_date)'
+        'id, activity_id, author_id, reflection, participant_ids, location_confirmed, approved_by, declined_by, content_revision, is_published, published_at, created_at, author:profiles!author_id(display_name), activity:activities(title, category, city, activity_date)'
       )
       .order('created_at', { ascending: false });
 
@@ -589,12 +632,14 @@ export class LiveStore {
       .filter((m) => !blockedIds.has(m.author_id))
       .map((m) => ({
         ...m,
+        author_name: m.author?.display_name || 'Participant',
         activity_title: m.activity?.title || 'Meetup',
         category: m.activity?.category || 'Other',
         city: m.activity?.city || '',
         activity_date: m.activity?.activity_date || '',
         participant_names: [],
         participant_ids: m.participant_ids || [],
+        declined_by: m.declined_by || [],
       }));
   }
 
@@ -604,13 +649,33 @@ export class LiveStore {
       activity_id: activityId, author_id: this.user.id,
       reflection: String(reflection || '').trim(), approved_by: [this.user.id],
     }).select('*').single();
+    if (error?.code === '23505') throw new Error('A post already exists for this meetup. Open it to review or edit.');
     if (error) throw error;
     return data;
   }
 
-  async approvePublicMoment(momentId) {
+  async approvePublicMoment(momentId, expectedRevision) {
     if (!this.user) throw new Error('Please sign in first.');
-    const { data, error } = await this.supabase.rpc('approve_public_moment', { p_moment_id: momentId });
+    if (!expectedRevision) throw new Error('Open the post before approving.');
+    const { data, error } = await this.supabase.rpc('approve_public_moment', { p_moment_id: momentId, p_expected_revision: expectedRevision });
+    if (error) throw error;
+    return data;
+  }
+
+  async declinePublicMoment(momentId, expectedRevision) {
+    if (!this.user) throw new Error('Please sign in first.');
+    if (!expectedRevision) throw new Error('Open the post before declining.');
+    const { data, error } = await this.supabase.rpc('decline_public_moment', { p_moment_id: momentId, p_expected_revision: expectedRevision });
+    if (error) throw error;
+    return data;
+  }
+
+  async updatePublicMoment(momentId, { reflection }, expectedRevision) {
+    if (!this.user) throw new Error('Please sign in first.');
+    if (!expectedRevision) throw new Error('Open the post before editing.');
+    const { data, error } = await this.supabase.rpc('update_public_moment', {
+      p_moment_id: momentId, p_reflection: String(reflection || '').trim(), p_expected_revision: expectedRevision,
+    });
     if (error) throw error;
     return data;
   }
@@ -642,6 +707,7 @@ export class LiveStore {
 
   async blockUser(blockedId) {
     if (!this.user) throw new Error('Please sign in first.');
+    await this.#prepareProfile();
     const { error } = await this.supabase.from('blocked_users').upsert(
       { blocker_id: this.user.id, blocked_id: blockedId },
       { onConflict: 'blocker_id,blocked_id' }
@@ -663,6 +729,7 @@ export class LiveStore {
 
   async reportContent({ targetType, targetId, reason, details = '' }) {
     if (!this.user) throw new Error('Please sign in first.');
+    await this.#prepareProfile();
     const { error } = await this.supabase.from('content_reports').insert({
       reporter_id: this.user.id,
       target_type: targetType,

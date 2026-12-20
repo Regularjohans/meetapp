@@ -62,8 +62,25 @@ test('published posts carry their post destination without null FCM data, with o
   else assert.equal(payload.aps['thread-id'],'published-post');
  }
 });
+test('approval requests open their private post and never include its reflection in provider payloads',async()=>{
+ for(const platform of ['android','ios']) for(const activity_id of ['activity',null]) {
+  let payload;
+  const reflection='Private shared-experience reflection';
+  const result=await sender(async(_url,options)=>{payload=JSON.parse(options.body);return new Response('{}',{status:200});})({...row,platform,kind:'post_approval_requested',post_id:'private-post',activity_id,body:reflection});
+  assert.equal(result.outcome,'sent');
+  const data=platform==='android'?payload.message.data:payload;
+  const alert=platform==='android'?payload.message.notification:payload.aps.alert;
+  assert.equal(data.notification_kind,'post_approval_requested');
+  assert.equal(data.post_id,'private-post');
+  assert.equal(data.activity_id,activity_id||undefined);
+  assert.equal(alert.body,'Review a shared experience');
+  assert.equal(JSON.stringify(payload).includes(reflection),false);
+  if(platform==='android') assert.ok(Object.values(data).every(value=>typeof value==='string'));
+  else assert.equal(payload.aps['thread-id'],'private-post');
+ }
+});
 test('missing message bodies use event-specific fallback text on both providers',async()=>{
- const expected={comment:'New activity comment',activity_updated:'Activity details changed',activity_liked:'Someone liked your activity',activity_joined:'Someone joined your activity',activity_created:'New activity to join',post_published:'New post from an activity'};
+ const expected={comment:'New activity comment',activity_updated:'Activity details changed',activity_liked:'Someone liked your activity',activity_joined:'Someone joined your activity',activity_created:'New activity to join',post_published:'New post from an activity',post_approval_requested:'Review a shared experience'};
  for(const platform of ['android','ios']) for(const [kind,body] of Object.entries(expected)) {
   let payload;
   await sender(async(_url,options)=>{payload=JSON.parse(options.body);return new Response('{}',{status:200});})({...row,platform,kind,post_id:'published-post',body:''});
@@ -71,7 +88,7 @@ test('missing message bodies use event-specific fallback text on both providers'
  }
 });
 test('missing destinations are retried without sending an unopenable alert',async()=>{
- for(const invalid of [{kind:'post_published',post_id:null},{kind:'activity_created',activity_id:null}]) {
+ for(const invalid of [{kind:'post_published',post_id:null},{kind:'post_approval_requested',post_id:null},{kind:'activity_created',activity_id:null}]) {
   const result=await sender(async()=>{throw new Error('Provider must not be called');})({...row,...invalid});
   assert.deepEqual(result,{outcome:'retry',error:'INVALID_DESTINATION'});
  }

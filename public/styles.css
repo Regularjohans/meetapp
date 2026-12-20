@@ -642,6 +642,8 @@ button:focus-visible {
 }
 
 .moment-quote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 0.96rem;
   color: var(--text);
@@ -1037,6 +1039,10 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outl
 .card > .pill { align-self: flex-start; }
 
 #meetup-history { scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px)); margin-top: 10px; }
+[data-post-id], [data-history-meetup] { scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px)); }
+.post-decision-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.experience-share > summary { display: flex; justify-content: center; min-height: 44px; padding: 10px 12px; list-style: none; }
+.experience-share > summary::-webkit-details-marker { display: none; }
 .history-entry { border-color: var(--border); }
 
 .header-right { display: flex; align-items: center; gap: 8px; }
