@@ -8,6 +8,18 @@ Status: **20 December 2026, build 15 delivered to both tester platforms**. Andro
 
 Canonical project: `/home/johan/meetapp`, branch `codex/launch-readiness` in `Regularjohans/meetapp`. Public app: https://regularjohans.github.io/wannajoin/ . Support, deletion and safety contact: **regularjohans@gmail.com**.
 
+## First 20 testers — invitation setup, 21 December 2026
+
+Johan authorized preparing public TestFlight access and Android invitations for a small beta on 22 December. Feature development remains paused for this distribution task.
+
+Android's current **internal** invitation is **https://play.google.com/apps/internaltest/4700027638385299020**. Play Console shows the track active with **1.0.14 (15)** and the existing **Wanna Join?** list selected with **2 accounts**. The invitation landing page correctly identifies Wanna Join? and offers the test-app download to the already-enrolled owner. No new addresses have been supplied or added yet. Add consenting testers' Google-account addresses used in the Play Store, preserving the existing list members; each person then opens this link with the same account and opts in. The unrelated tester list remains unselected. This internal test does not count toward the separate closed-test production requirement.
+
+Apple external group **Wanna Join? Beta** (`403924e4-b935-446f-9060-77fbc678114a`) now has **build 15 assigned**, a **50-person** public-link limit and no device filters. Its enabled invitation is **https://testflight.apple.com/join/n2vRQNBH**, but the public landing page currently says **“This beta isn't accepting any new testers right now.”** Build 15 remains `READY_FOR_BETA_SUBMISSION`, with **no beta review submitted**. The group, link, beta purpose description and What to Test were saved by preparation run `50693435155`. Julie's internal group, the manual public-store draft and mainland-China exclusion were verified unchanged.
+
+Final preparation run `50693621838` succeeded at **21 December 00:17 Oslo**, including refreshed beta-review notes explaining the current social sign-in, one-time physical meetup location check and participant approvals. All four review contact fields, description, privacy URL, feedback email and What to Test are populated. The beta review's sign-in requirement remains correctly enabled.
+
+A working separate Google/Apple reviewer login must replace the obsolete app email/password route before beta review submission. No reviewer credential was read, changed or shared. Google signup is open for Johan to complete the separate review account; password entry, verification and terms remain with him. After that account is verified in the app, enter it directly in **TestFlight → Test Information → Beta App Review Information → Username/Password** (`demoAccountName` / `demoAccountPassword`) and submit beta review. Only describe the public invitation as ready to share for installation after Apple approves external testing and the landing page offers the build. Public App Store submission remains separate.
+
 ## Store status and next actions
 
 | Store | Verified state | Next action |
