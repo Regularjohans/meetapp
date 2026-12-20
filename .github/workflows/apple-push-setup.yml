@@ -2,6 +2,11 @@ name: Prepare Wanna Join Apple Push Profile
 
 on:
   workflow_dispatch:
+  push:
+    branches: [codex/launch-readiness]
+    paths:
+      - .github/workflows/apple-push-setup.yml
+      - .github/scripts/prepare-apple-push.mjs
 
 permissions:
   contents: read
