@@ -2,6 +2,15 @@ name: Prepare Wanna Join External TestFlight Build 15
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Inspect only or prepare external group and public beta metadata (never submit review)
+        type: choice
+        required: true
+        default: inspect
+        options:
+          - inspect
+          - prepare
   push:
     branches: [codex/launch-readiness]
     paths:
@@ -27,12 +36,12 @@ jobs:
           node-version: '22'
       - name: Install existing Apple API signing library
         run: npm install --no-save --package-lock=false jose@6.3.1
-      - name: Inspect external TestFlight setup without credentials
+      - name: Prepare or inspect external testing without reading credentials
         env:
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          EXTERNAL_TESTFLIGHT_MODE: inspect
+          EXTERNAL_TESTFLIGHT_MODE: ${{ inputs.mode }}
         run: node .github/scripts/prepare-external-testflight-build15.mjs
       - name: Save redacted external testing evidence
         uses: actions/upload-artifact@v4
