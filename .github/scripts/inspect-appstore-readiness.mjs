@@ -58,10 +58,11 @@ for (const version of versions) {
       for (const set of screenshots) {
         const images = await all(`/v1/appScreenshotSets/${set.id}/appScreenshots?limit=200`);
         sets.push({ displayType: set.attributes.screenshotDisplayType, count: images.length,
-          deliveryStates: images.map(image => image.attributes.assetDeliveryState?.state || 'UNKNOWN') });
+          images: images.map(image => ({ width: image.attributes.imageAsset?.width, height: image.attributes.imageAsset?.height,
+            deliveryState: image.attributes.assetDeliveryState?.state || 'UNKNOWN' })) });
       }
-      entry.locales.push({ locale: info.locale, descriptionLength: info.description?.length || 0,
-        keywordsPresent: Boolean(info.keywords), supportUrl: info.supportUrl || null,
+      entry.locales.push({ locale: info.locale, description: info.description || null, descriptionLength: info.description?.length || 0,
+        keywords: info.keywords || null, promotionalText: info.promotionalText || null, whatsNew: info.whatsNew || null, supportUrl: info.supportUrl || null,
         marketingUrl: info.marketingUrl || null, screenshots: sets });
     }
     entry.review = await optional('reviewDetail', async () => {
@@ -83,7 +84,7 @@ for (const info of infos) {
   }
   report.appInformation.push({ id: info.id, state: info.attributes.appStoreState, appStoreAgeRating: info.attributes.appStoreAgeRating,
     ...categories, locales: locales.map(locale => ({ locale: locale.attributes.locale, name: locale.attributes.name,
-      privacyPolicyUrl: locale.attributes.privacyPolicyUrl || null, subtitlePresent: Boolean(locale.attributes.subtitle) })) });
+      privacyPolicyUrl: locale.attributes.privacyPolicyUrl || null, subtitle: locale.attributes.subtitle || null })) });
 }
 report.submissions = await optional('reviewSubmissions', async () => (await all(`/v1/reviewSubmissions?${new URLSearchParams({ 'filter[app]': app.id, 'filter[platform]': 'IOS', limit: '200' })}`))
   .map(item => ({ id: item.id, ...item.attributes })), []);
