@@ -1,6 +1,6 @@
-# Wanna Join? — build 10 preparation and public release handoff
+# Wanna Join? — build 10 delivered to testers and public release handoff
 
-Status: **20 December 2026, build 10 preparation**. Build 10 includes the release audit fixes below; native build/upload work is in progress and delivery is not yet verified. No new store review has been submitted and neither store is verified as publicly released.
+Status: **20 December 2026, build 10 delivered to internal testers**. Android **1.0.9 (10)** is available in Google Play internal testing (release 5, verified 17:06). iOS **1.0 (10)** is valid and in TestFlight beta testing; App Store version 1.0 selects build 10 in its manual-release draft. No new store review has been submitted and neither store is verified as publicly released.
 
 **Purpose:** Post activities you’re about to start, so people nearby can join if they want to. The audience is adults 18+ looking for spontaneous activities nearby.
 
@@ -10,16 +10,16 @@ Canonical project: `/home/johan/meetapp`, branch `codex/launch-readiness` in `Re
 
 | Store | Verified state | Next action |
 | --- | --- | --- |
-| Google Play | Production access remains unavailable. The latest verified closed-test count is **0 opt-ins**, with **2 people** on the selected list. Closed build 6 remains the last verified active release; build 10 is being prepared. Data Safety changes are now saved pending review, including OAuth-only account creation and required, non-ephemeral Device IDs for app functionality. | Deliver the final tested candidate to the closed track and enroll at least **12 testers continuously for 14 days**, then apply for production access. Being on the email list is not an opt-in. |
-| App Store Connect | App `6849314407`, version `1.0`, remains a draft with build 9 selected and a known physical-iPhone recording request from the earlier unresolved review. App Privacy now publishes eight collected data types, including account-linked Device ID for app functionality with no tracking. | Select the final processed build 10 when available. Resolve the recorded reviewer-access and physical-iPhone recording requests against current correspondence, then submit the updated version. |
+| Google Play | Production access remains unavailable. The latest verified closed-test count is **0 opt-ins**, with **2 people** on the selected list. Build 10 is available to internal testers. Closed build 6 remains the last verified active closed release; replacing the closed build 9 draft with build 10 is in progress and is not yet confirmed saved. Data Safety changes are now saved pending review, including OAuth-only account creation and required, non-ephemeral Device IDs for app functionality. | Deliver the final tested candidate to the closed track and enroll at least **12 testers continuously for 14 days**, then apply for production access. Being on the email list is not an opt-in. |
+| App Store Connect | App `6849314407`, version `1.0`, is `PREPARE_FOR_SUBMISSION` with build 10 selected and `MANUAL` release mode and a known physical-iPhone recording request from the earlier unresolved review. App Privacy now publishes eight collected data types, including account-linked Device ID for app functionality with no tracking. | Complete the physical-iPhone checks/recording and verified reviewer access, then submit the prepared version. No public submission has been sent. |
 
 Closed-test opt-in: **https://play.google.com/apps/testing/app.meetapp.mobile** . An internal tester must first opt out of the internal test, then opt into the closed test; internal participation does not satisfy the closed-test requirement. [Google's testing-track instructions](https://support.google.com/googleplay/android-developer/answer/9845334).
 
-Two review items remain unresolved: a tested dedicated Google reviewer account and Apple’s requested physical-iPhone recording. No recording was found in the local release assets. The old app email/password review credentials do not work in the current social-login interface. See `SOCIAL_SIGNIN_SETUP.md`.
+Two review items remain unresolved: a tested dedicated Google reviewer account and Apple’s requested physical-iPhone recording. No recording was found in the local release assets. The old app email/password review credentials do not work in the current social-login interface. The attempted Antigravity CLI inquiry failed before delivering a message; no Google reviewer account was verified through it. See `SOCIAL_SIGNIN_SETUP.md`.
 
 ## Release identity and implemented behavior
 
-Build 10 configuration is prepared and native build/upload work is in progress. Verify the built artifacts and processed store builds before delivery; configuration does not establish upload.
+Both exported build 10 artifacts passed checks against 15 packaged app source files, including Google deletion, updated legal pages and service worker v17. The iOS app privacy manifest is present in the exported IPA. Android internal availability and iOS TestFlight status are verified; this is test distribution.
 
 | Platform | Identifier | Build 10 version |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ For adults 18 and over. Support: regularjohans@gmail.com
 
 **What's new:** Three simple tabs, shared activity comments, likes, editable plans, optional meetup pins and activity notifications.
 
-Current listing screenshots show the three-tab social-login interface. Updated purpose wording is saved in both stores; Google listing changes and refreshed screenshots are saved pending review. Older build 6 assets remain historical references only. Apple mainland China is excluded and verified. Google’s closed-track “Kina” territory was removed, reducing selected territories from 178 to 177; that change is saved pending review. Hong Kong, Macao and Taiwan are unchanged.
+Current listing screenshots show the three-tab social-login interface. Apple metadata and all four current screenshots were verified in run `50647130423`. Updated purpose wording is saved in both stores; Google listing changes and refreshed screenshots are saved pending review. Older build 6 assets remain historical references only. Apple mainland China is excluded and verified. Google’s closed-track “Kina” territory was removed, reducing selected territories from 178 to 177; that change is saved pending review. Hong Kong, Macao and Taiwan are unchanged.
 
 ## Privacy and app-content facts
 
@@ -99,7 +99,7 @@ Apple’s recording request covers launch, login, browsing/posting, report/block
 
 ## Release audit fixes and ongoing responsibilities
 
-The build 10 source includes the Device ID privacy manifest declaration, accurate Firebase installation-identifier wording, account deletion cleanup for participant/approval identifiers on retained shared stories, and Google OAuth access revocation when the existing session token is available. Google verification matches both the authenticated user’s Google subject and this app’s OAuth audience before revocation; no new provider-token persistence was added. Missing or expired provider tokens do not prevent deleting app data; the app supplies manual provider-disconnection instructions. The updated `delete-account` Edge Function is deployed as version 7 with JWT verification enabled and both shared provider helpers. Packaging fix `a3aaa66` adds `PrivacyInfo.xcprivacy` to the Xcode app resources and makes CI fail if the exported IPA omits the app manifest. The actual build 10 IPA check is still pending.
+The build 10 source includes the Device ID privacy manifest declaration, accurate Firebase installation-identifier wording, account deletion cleanup for participant/approval identifiers on retained shared stories, and Google OAuth access revocation when the existing session token is available. Google verification matches both the authenticated user’s Google subject and this app’s OAuth audience before revocation; no new provider-token persistence was added. Missing or expired provider tokens do not prevent deleting app data; the app supplies manual provider-disconnection instructions. The updated `delete-account` Edge Function is deployed as version 7 with JWT verification enabled and both shared provider helpers. Packaging fix `a3aaa66` adds `PrivacyInfo.xcprivacy` to the Xcode app resources and makes CI fail if the exported IPA omits the app manifest. The exported build 10 IPA passed verification, including the app manifest and linked, nontracking Device ID.
 
 The hosted deletion migration `20261220155134_clear_deleted_story_participants.sql` is applied. Its rollback-only regression passed: owned activities/pins, comments, likes, notifications/preferences, push jobs/devices, Apple tokens and shared-story identifiers were removed; other authors’ content and publication/consent state were preserved. The 48 targeted auth/deletion unit tests and Deno check passed; the complete 120-test unit suite also passed before commit `9951482`. These tests do not substitute for disposable-account deletion on a phone.
 
@@ -108,6 +108,10 @@ The hosted deletion migration `20261220155134_clear_deleted_story_participants.s
 Still outstanding: tested private Google reviewer access, Apple’s requested physical-iPhone recording, and physical-phone confirmation/completion, disposable-account deletion and background push checks. The owner can use an iPhone tonight. Store approval remains a store decision.
 
 ## Verification and historical evidence
+
+- **Build 10 Android delivery, 20 December:** run `50647541620`, source `66f69c8`, produced verified Android `1.0.9 (10)`. Google Play internal release 5 is available to testers, verified at 17:06. Closed-track draft replacement is tracked separately above.
+- **Build 10 iOS delivery, 20 December:** run `50647078664`, source `a3aaa66`, produced and uploaded verified iOS `1.0 (10)`. Build `2b55ba73-3354-441a-bcee-52f4c2a30a54` is `VALID` / `IN_BETA_TESTING`; version 1.0 selects it in a `PREPARE_FOR_SUBMISSION`, `MANUAL` draft. TestFlight verification run `50646944872` attempt 2 and metadata/screenshot run `50647130423` passed.
+- **Canonical web:** deployment `0daf3fc` is live with service worker v17; a persistent browser upgraded from cache v16 and the legal pages matched current source.
 
 - **Build 9 backend:** rollback-only activity-editing, comments-permissions, push-delivery and meetup-handshake SQL fixtures all passed on 20 December. Temporary accounts, activities and device tokens were removed by rollback. These tests do not establish physical-phone behavior.
 - **Build 7 physical sign-in, user-reported on 20 December:** the owner signed in with Google and posted on Android; Julie signed in with Apple on iPhone, saw the post and joined. This evidence applies to those build 7 flows; build 10 phone testing remains outstanding. Physical meetup completion, disposable-account deletion and native background alerts remain unverified in this handoff.
