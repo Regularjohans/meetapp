@@ -2,6 +2,8 @@
 
 Lightweight activities and meetups. The canonical working folder is `/home/johan/meetapp`.
 
+The agreed product scope and simplicity preferences are saved in [PRODUCT_DECISIONS.md](PRODUCT_DECISIONS.md). Check that document before reopening navigation, sign-in or communication choices.
+
 - Continue with Google or Apple; display name and city. No email/password or email-code authentication UI.
 - Three tabs: **Activities** for current plans, **Posts** for shared experiences, **Meetups** for upcoming plans (nearest first) and history (newest first). Profile is in the header.
 - Create and join activities or arrange a phone call. Each activity has one shared comment thread; any signed-in person can read/comment without joining.

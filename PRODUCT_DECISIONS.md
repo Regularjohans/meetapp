@@ -1,0 +1,39 @@
+# Wanna Join? — agreed app setup
+
+Confirmed with Johan, 20 December 2026. Keep these choices when continuing work; current build and store status live in `STORE_LAUNCH_GUIDE.md`.
+
+## Purpose and audience
+
+**Post activities you’re about to start, so people nearby can join if they want to.**
+
+For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, understandable app and getting the working concept released. Fix important issues before release; other improvements can follow in updates.
+
+## Navigation and sign-in
+
+- Three main tabs: **Activities**, **Posts**, **Meetups**. Profile stays at the top.
+- Activities shows current listings to scroll through and join.
+- Posts shows people’s experiences from their activities.
+- Meetups shows the nearest upcoming meetup first, then later upcoming plans, with past meetups below in newest-first order.
+- **Continue with Google** and **Continue with Apple** sign in or create the app account. No separate app email/password flow or mandatory profile-creation screen. Preserve the existing age/Terms consent.
+
+## Activities and communication
+
+- Anyone signed in can read and write activity comments, including people who have not joined.
+- Keep communication in the activity’s shared comments. **No private messages.**
+- New comments notify joined participants, respecting mute/block settings and excluding the author.
+- Activities support likes independently of joining.
+- Hosts can edit their activity text, location, date, time, categories and duration, including after creation or completion.
+- Saved changes notify the distinct set of current participants, people who like the activity and people who have commented, respecting mute/block settings and excluding the editor. Unchanged saves do not create alerts.
+- A GPS meetup pin is optional. A written meeting description also works. Keep choosing the pin lightweight.
+- Keep meetup confirmation. Preserve reporting, blocking, account deletion and the existing consent for publishing shared experiences.
+
+## Keep it clean
+
+- Avoid unnecessary navigation buttons, extra login steps and explanatory clutter.
+- Do not add copy such as “visible to everyone signed in”; the user explicitly rejected it.
+- Make routine implementation decisions within this agreed scope without repeatedly reopening settled choices.
+- Do not launch in mainland China.
+
+## Reviewer access
+
+The personal Google account remains private. A working reviewer login is still unresolved and belongs on the release checklist. Do not change the ordinary user login flow to work around this administrative task. The unfinished new-account signup was closed; no new reviewer account was confirmed created.
