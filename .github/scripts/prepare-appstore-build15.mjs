@@ -90,7 +90,7 @@ await mkdir('work/appstore-draft18', { recursive: true });
 
 if (mode === 'prepare') {
   const current = (await api(`/v1/appStoreVersions/${version.id}`)).data;
-  if (current.attributes.appStoreState !== 'PREPARE_FOR_SUBMISSION' || current.attributes.versionString !== '1.0' || current.attributes.platform !== 'IOS') throw new Error(`Draft is not editable (${current.attributes.appStoreState}); no changes made`);
+  if (!['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED'].includes(current.attributes.appStoreState) || current.attributes.versionString !== '1.0' || current.attributes.platform !== 'IOS') throw new Error(`Draft is not editable (${current.attributes.appStoreState}); no changes made`);
   writablePaths.add(`/v1/territoryAvailabilities/${china[0].id}`);
   writablePaths.add(`/v1/appStoreVersions/${version.id}/relationships/build`);
   writablePaths.add(`/v1/appStoreVersions/${version.id}`);

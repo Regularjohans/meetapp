@@ -67,10 +67,19 @@ test('preparation selects exact build 18 and automatic release without submittin
   assert.equal(report.otherTerritoriesUnchanged, true); assert.equal(report.submittedForReview, false);
 });
 test('locked review state or unexpected build stops preparation before any change', async () => {
-  for (const options of [{ state: 'READY_FOR_REVIEW', chinaAvailable: true }, { wrongBuild: true }]) {
+  for (const options of ['READY_FOR_REVIEW', 'WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE'].map(state => ({ state, chinaAvailable: true })).concat({ wrongBuild: true })) {
     const result = await run({ mode: 'prepare', ...options });
     assert.ok(result.error); assert.ok(result.requests.every(request => request.method === 'GET'));
   }
+});
+test('withdrawn version accepts build 18 and automatic release without restarting review', async () => {
+  const result = await run({ mode: 'prepare', state: 'DEVELOPER_REJECTED' });
+  assert.ifError(result.error);
+  assert.deepEqual(result.requests.filter(request => request.method === 'PATCH').map(request => request.path), ['/v1/appStoreVersions/version/relationships/build', '/v1/appStoreVersions/version']);
+  assert.equal(result.reports[0].value.state, 'DEVELOPER_REJECTED');
+  assert.equal(result.reports[0].value.selectedBuild.number, '18');
+  assert.equal(result.reports[0].value.releaseType, 'AFTER_APPROVAL');
+  assert.equal(result.reports[0].value.submittedForReview, false);
 });
 test('already prepared draft is verified without redundant writes', async () => {
   const result = await run({ mode: 'prepare', alreadyPrepared: true });
