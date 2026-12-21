@@ -35,6 +35,24 @@ const apps = await all(`/v1/apps?${new URLSearchParams({ 'filter[bundleId]': bun
 if (apps.length !== 1 || apps[0].attributes.bundleId !== bundleIdentifier) throw new Error('Expected exactly one Wanna Join app');
 const app = apps[0];
 const versions = await all(`/v1/apps/${app.id}/appStoreVersions?${new URLSearchParams({ 'filter[platform]': 'IOS', limit: '200' })}`);
+if (process.env.REVIEWER_FIELDS_ONLY === 'true') {
+  const candidates = versions.filter(version => version.attributes.versionString === '1.0');
+  if (app.id !== '6849314407' || candidates.length !== 1) throw new Error('Expected the existing Wanna Join iOS 1.0 version');
+  const fields = type => new URLSearchParams({ [`fields[${type}]`]: 'demoAccountName,demoAccountPassword' });
+  const presence = async (path, type) => {
+    const attributes = (await api(`${path}?${fields(type)}`)).data?.attributes;
+    return { usernameMatchesExpected: attributes?.demoAccountName === 'wannajoinsupport@gmail.com',
+      passwordPresent: typeof attributes?.demoAccountPassword === 'string' && attributes.demoAccountPassword.trim().length > 0 };
+  };
+  const production = await presence(`/v1/appStoreVersions/${candidates[0].id}/appStoreReviewDetail`, 'appStoreReviewDetails');
+  const beta = await presence(`/v1/apps/${app.id}/betaAppReviewDetail`, 'betaAppReviewDetails');
+  const presenceReport = { productionUsernameMatchesExpected: production.usernameMatchesExpected,
+    productionPasswordPresent: production.passwordPresent,
+    betaUsernameMatchesExpected: beta.usernameMatchesExpected, betaPasswordPresent: beta.passwordPresent };
+  await mkdir('work/appstore-readiness', { recursive: true });
+  await writeFile('work/appstore-readiness/readiness.json', JSON.stringify(presenceReport, null, 2) + '\n');
+  console.log(JSON.stringify(presenceReport, null, 2));
+} else {
 const report = {
   bundleIdentifier, appId: app.id, appName: app.attributes.name, primaryLocale: app.attributes.primaryLocale,
   contentRightsDeclaration: app.attributes.contentRightsDeclaration, checkedAt: new Date().toISOString(),
@@ -93,3 +111,4 @@ report.build10 = (await all(`/v1/builds?${new URLSearchParams({ 'filter[app]': a
 await mkdir('work/appstore-readiness', { recursive: true });
 await writeFile('work/appstore-readiness/readiness.json', JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
+}

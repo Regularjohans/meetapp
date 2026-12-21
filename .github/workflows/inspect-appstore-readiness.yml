@@ -2,6 +2,12 @@ name: Inspect Wanna Join App Store Readiness
 
 on:
   workflow_dispatch:
+    inputs:
+      reviewer_fields_only:
+        description: Check saved reviewer usernames and password presence; report booleans only
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [codex/launch-readiness]
     paths:
@@ -13,6 +19,7 @@ permissions:
 
 jobs:
   inspect-app-store:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -24,6 +31,7 @@ jobs:
         run: npm install --no-save --package-lock=false jose@6.3.1
       - name: Read exact app production metadata and submission state
         env:
+          REVIEWER_FIELDS_ONLY: ${{ inputs.reviewer_fields_only }}
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
