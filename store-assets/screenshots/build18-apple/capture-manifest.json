@@ -1,0 +1,52 @@
+{
+  "source": "325d018f9cdc81878c8c512894cd602248dff3d3",
+  "sourceDirectory": "work/screenshot18-source/public",
+  "capture": "Actual build18 HTML/CSS renderer with isolated fictional demo data; production-only controls; no image editing, real-account writes, or physical-device verification claims.",
+  "records": [
+    {
+      "path": "ios-activities.png",
+      "screen": "activities",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "2164518aebaeb0a59608b376a061ce84050c82874bb2549e7974d84d47726193",
+      "runtimeErrors": [],
+      "externalRequests": 0
+    },
+    {
+      "path": "ios-posts.png",
+      "screen": "posts",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "86ef0d78d0c020bd6d79d0e16cfa1e0130b78a37188c37e31d8c9f0fd15d02bd",
+      "runtimeErrors": [],
+      "externalRequests": 0
+    },
+    {
+      "path": "ios-meetups.png",
+      "screen": "meetups",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "cfa07bd6be2a93056fe30c2b356ebbcf2414bec4bac43e551eddc1aa4206360f",
+      "runtimeErrors": [],
+      "externalRequests": 0
+    },
+    {
+      "path": "ipad-activities.png",
+      "screen": "activities",
+      "width": 2048,
+      "height": 2732,
+      "sha256": "558e67cce7c2cb9d407b27f68d811869b34e180e0a91cbfd610ccc444b97ac18",
+      "runtimeErrors": [],
+      "externalRequests": 0
+    }
+  ],
+  "checks": [
+    "No horizontal overflow",
+    "App header at viewport top",
+    "Three-tab navigation visible",
+    "Demo controls hidden",
+    "No runtime errors",
+    "No external requests",
+    "PNG dimensions match current App Store screenshot sets"
+  ]
+}

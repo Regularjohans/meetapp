@@ -1,19 +1,13 @@
-name: Update Wanna Join Build 10 Draft Listing
+name: Update Wanna Join Build 18 Draft Listing
 
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/launch-readiness]
-    paths:
-      - .github/workflows/update-appstore-build10-listing.yml
-      - .github/scripts/update-appstore-build10-listing.mjs
-      - store-assets/screenshots/build9-apple/**
 
 permissions:
   contents: read
 
 concurrency:
-  group: wannajoin-build10-listing
+  group: wannajoin-build18-listing
   cancel-in-progress: false
 
 jobs:
@@ -36,6 +30,6 @@ jobs:
       - name: Save verified draft listing status
         uses: actions/upload-artifact@v4
         with:
-          name: wannajoin-build10-listing
+          name: wannajoin-build18-listing
           retention-days: 7
-          path: work/appstore-build10-listing/verified.json
+          path: work/appstore-build18-listing/verified.json
