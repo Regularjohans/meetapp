@@ -1,10 +1,10 @@
-name: Prepare Wanna Join External TestFlight Build 17
+name: Prepare Wanna Join External TestFlight Build 18
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Inspect only or prepare external group and public beta metadata (never submit review)
+        description: Inspect only or add build 18 to the existing external group (never submit review)
         type: choice
         required: true
         default: inspect
@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: wannajoin-external-testflight-build17
+  group: wannajoin-external-testflight-build18
   cancel-in-progress: false
 
 jobs:
@@ -46,6 +46,6 @@ jobs:
       - name: Save redacted external testing evidence
         uses: actions/upload-artifact@v4
         with:
-          name: wannajoin-external-testflight-build17
+          name: wannajoin-external-testflight-build18
           retention-days: 7
-          path: work/external-testflight-build17/*.json
+          path: work/external-testflight-build18/*.json
