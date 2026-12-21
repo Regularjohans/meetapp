@@ -181,6 +181,12 @@ class StoreFacade {
     return res;
   }
 
+  async deletePublicMoment(momentId) {
+    const res = await this.impl.deletePublicMoment(momentId);
+    this.notify();
+    return res;
+  }
+
   async simulatePartnerApproval(momentId) {
     if (!this.isDemoMode()) throw new Error('Only available in Demo Mode.');
     const res = await this.impl.simulatePartnerApproval(momentId);

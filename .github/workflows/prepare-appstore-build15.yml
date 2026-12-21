@@ -1,4 +1,4 @@
-name: Prepare Wanna Join App Store Draft Build 15
+name: Prepare Wanna Join App Store Draft Build 16
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: wannajoin-store-draft15
+  group: wannajoin-store-draft16
   cancel-in-progress: false
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
           node-version: '22'
       - name: Install Apple token signing library
         run: npm install --no-save --package-lock=false jose@6.3.1
-      - name: Exclude only China mainland and select valid build 15 for existing manual-release draft
+      - name: Exclude only China mainland and select valid build 16 for existing manual-release draft
         env:
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -38,6 +38,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wannajoin-appstore-draft15
+          name: wannajoin-appstore-draft16
           retention-days: 7
-          path: work/appstore-draft15/*.json
+          path: work/appstore-draft16/*.json

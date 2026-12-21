@@ -145,6 +145,53 @@ export async function renderFeed(container, ctx) {
     });
   });
 
+  container.querySelectorAll('[data-remove-post]').forEach(button => {
+    button.onclick = () => {
+      const post = published.find(item => item.id === button.dataset.removePost && item.author_id === user?.id);
+      const card = button.closest('[data-post-id]');
+      if (!post || !card?.isConnected) return;
+      ctx.showModal(`<div class="stack-md" id="remove-post-dialog">
+        <h3 class="modal-title">Remove post?</h3>
+        <p class="compact-copy">This removes the post for everyone.</p>
+        <p class="card-danger compact-copy hidden" role="alert" data-remove-error></p>
+        <div class="row-wrap">
+          <button type="button" class="btn btn-outline" data-remove-cancel>Cancel</button>
+          <button type="button" class="btn btn-danger" data-remove-confirm>Remove post</button>
+        </div>
+      </div>`);
+      const dialog = document.getElementById('remove-post-dialog');
+      const confirm = dialog.querySelector('[data-remove-confirm]');
+      const cancel = dialog.querySelector('[data-remove-cancel]');
+      const error = dialog.querySelector('[data-remove-error]');
+      cancel.onclick = () => ctx.closeModal();
+      confirm.onclick = async () => {
+        if (confirm.disabled) return;
+        confirm.disabled = cancel.disabled = true;
+        confirm.textContent = 'Removing…';
+        error.classList.add('hidden');
+        try {
+          await store.deletePublicMoment(post.id);
+          if (dialog.isConnected) ctx.closeModal();
+          // Navigation may have replaced this card while the request was pending.
+          if (!card.isConnected) return;
+          card.remove();
+          const list = container.querySelector('#published-posts');
+          if (list && !list.children.length && !pending.length) {
+            list.innerHTML = '<div class="card empty-state">No posts yet. Complete a meetup, then share your experience.</div>';
+          }
+          ctx.showToast('Post removed.');
+          ctx.refreshNotifications?.();
+        } catch (err) {
+          if (!dialog.isConnected) return;
+          error.textContent = err.message || 'Could not remove the post. Try again.';
+          error.classList.remove('hidden');
+          confirm.disabled = cancel.disabled = false;
+          confirm.textContent = 'Remove post';
+        }
+      };
+    };
+  });
+
   const reads = new Set();
   const markDisplayedRead = async (kind, displayed, method, revisions) => {
     if (!user || document.hidden) return;
@@ -251,7 +298,7 @@ function renderPublishedMoment(m, currentUserId) {
           ${
             !isOwner
               ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>`
-              : ''
+              : `<button type="button" class="btn-link" data-remove-post="${escapeHtml(m.id)}">Remove post</button>`
           }
           <span class="pill pill-neutral">${m.location_confirmed ? "Met · location checked" : "Mutually confirmed"}</span>
         </div>

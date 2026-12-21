@@ -12,6 +12,7 @@ function installFixture(options) {
   const user = { id: '98767000-0000-4000-8000-000000000001', email: 'startup@example.invalid', user_metadata: { full_name: 'Startup tester' }, app_metadata: { provider: 'google' } };
   const profile = { id: user.id, display_name: 'Startup tester', home_city: 'Oslo', completed_count: 0 };
   const f = window.startupFixture = { options, calls: [], user: options.signedIn === false ? null : user, profile: options.newProfile ? null : profile, listeners: {}, appListeners: {} };
+  if (options.pendingRoute) sessionStorage.setItem('pending-route', JSON.stringify(options.pendingRoute));
   const never = () => new Promise(() => {});
   let authCallback;
   f.emit = (event, nextUser = user) => { f.user = nextUser; authCallback(event, nextUser ? { user: nextUser } : null); };
@@ -58,13 +59,17 @@ function installFixture(options) {
         f.calls.push({ auth: 'getSession' });
         const attempts = Number(sessionStorage.getItem('startup-session-attempts') || 0);
         sessionStorage.setItem('startup-session-attempts', String(attempts + 1));
+        if (options.terminalSession && attempts === 0) {
+          f.emit('SIGNED_OUT', null);
+          return { data: { session: null }, error: { name: 'AuthApiError', code: 'refresh_token_not_found', status: 400, message: 'Invalid refresh token.' } };
+        }
         if (options.sessionErrorOnce && attempts === 0) return { data: { session: null }, error: { message: 'Transient refresh outage' } };
         return { data: { session: f.user ? { user: f.user } : null }, error: null };
       },
       async getUser() { f.calls.push({ auth: 'getUser' }); throw new Error('Startup must not fetch a remote auth user'); },
       async signInWithOAuth({ provider }) { f.calls.push({ auth: 'signInWithOAuth', provider }); return { data: { url: 'https://oauth.example.invalid/authorize' }, error: null }; },
       async exchangeCodeForSession() { f.emit('SIGNED_IN'); return { data: { user, session: { user } }, error: null }; },
-      async signOut() { f.emit('SIGNED_OUT', null); return { error: null }; },
+      async signOut() { f.calls.push({ auth: 'signOut' }); f.emit('SIGNED_OUT', null); return { error: null }; },
     },
     from: query,
     async rpc(name, args) {
@@ -98,14 +103,15 @@ function installFixture(options) {
     isNativePlatform: () => true, getPlatform: () => 'ios',
     Plugins: {
       PushNotifications: push,
-      StatusBar: { setStyle: async () => {}, setBackgroundColor: async () => {} },
-      App: { addListener: async (name, callback) => { f.appListeners[name] = callback; return { remove: async () => {} }; }, getLaunchUrl: async () => ({}), getInfo: async () => ({ version: '1.0', build: '15' }), exitApp: async () => {} },
+      StatusBar: { setStyle: () => { if (options.nativeShellThrows) throw new Error('Status bar unavailable'); return Promise.resolve(); }, setBackgroundColor: () => { if (options.nativeShellThrows) throw new Error('Status bar unavailable'); return Promise.resolve(); } },
+      App: { addListener: (name, callback) => { if (options.nativeShellThrows && name === 'backButton') throw new Error('Back button unavailable'); f.appListeners[name] = callback; return Promise.resolve({ remove: async () => {} }); }, getLaunchUrl: async () => ({}), getInfo: async () => ({ version: '1.0', build: '15' }), exitApp: async () => {} },
       Browser: { open: async () => { await f.appListeners.appUrlOpen({ url: 'app.wannajoin.mobile://auth-callback?code=fixture-only' }); }, close: async () => {} },
     },
   };
 }
 
 async function scenario(name, options, check) {
+  if (process.env.STARTUP_SCENARIO && !name.includes(process.env.STARTUP_SCENARIO)) return;
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const blockedRequests = [], errors = [];
   await context.route('**/*', async route => {
@@ -126,6 +132,9 @@ async function scenario(name, options, check) {
     assert.deepEqual(blockedRequests, [], `${name}: attempted external requests`);
     assert.equal(await page.evaluate(() => startupFixture.calls.some(call => call.auth === 'getUser')), false, `${name}: remote getUser was called`);
     console.log(`PASS: ${name}`);
+  } catch (error) {
+    if (process.env.STARTUP_SCENARIO) console.error(await page.locator('#app-view').innerText());
+    throw error;
   } finally { await context.close(); }
 }
 const activities = page => page.locator('#create-activity').waitFor();
@@ -182,8 +191,31 @@ try {
   await scenario('transient session refresh error offers retry without showing a false signed-out state', { sessionErrorOnce: true }, async page => {
     await page.locator('#retry-start').waitFor();
     assert.equal(await page.locator('#live-signin-card').count(), 0);
+    assert.equal(await page.locator('.bottom-nav').isVisible(), false);
+    assert.equal(await page.locator('#profile-button').isVisible(), false);
     assert.match(await page.locator('#app-view').innerText(), /Could not restore your sign-in/);
+    await page.evaluate(() => { localStorage.setItem('fixture-preserved-session', 'retained'); window.beforeStartupRetry = true; });
     await page.locator('#retry-start').click(); await activities(page);
+    assert.equal(await page.evaluate(() => localStorage.getItem('fixture-preserved-session')), 'retained');
+    assert.equal(await page.evaluate(() => Boolean(window.beforeStartupRetry)), false, 'Retry uses a fresh SDK instance rather than its cached refresh failure');
+    assert.equal(await page.evaluate(() => startupFixture.calls.some(call => call.auth === 'signOut')), false);
+  });
+  await scenario('terminal invalid session opens social login and preserves a pending approval target', { terminalSession: true, pendingRoute: { tab: 'feed', params: { postId } } }, async page => {
+    await login(page);
+    assert.equal(await page.locator('#retry-start').count(), 0);
+    assert.ok(await page.evaluate(() => startupFixture.calls.filter(call => call.auth === 'getSession').length <= 2));
+    assert.equal(await page.evaluate(() => startupFixture.calls.some(call => call.auth === 'signOut')), false);
+    assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('pending-route') || '{}').params?.postId), postId);
+    await page.locator('#live-terms-agree').check();
+    await page.locator('[data-oauth-provider="google"]').click();
+    await page.locator(`[data-post-id="${postId}"] [data-approve-moment]`).waitFor();
+    assert.equal(await page.locator('[data-tab="feed"]').getAttribute('aria-current'), 'page');
+  });
+  await scenario('optional native shell failures cannot turn a restored session into an auth error', { nativeShellThrows: true }, async page => {
+    await activities(page);
+    assert.equal(await page.locator('#retry-start, #live-signin-card').count(), 0);
+    assert.equal(await page.locator('.bottom-nav').isVisible(), true);
+    assert.equal(await page.evaluate(() => startupFixture.calls.some(call => call.auth === 'signOut')), false);
   });
   await scenario('signed-in activity read failure retries locally without restarting auth', { activityError: true, seedActivity: true }, async page => {
     await page.locator('#retry-view').waitFor();

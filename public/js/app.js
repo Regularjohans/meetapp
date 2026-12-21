@@ -175,15 +175,15 @@ function initNativeShell() {
 
   const plugins = window.Capacitor.Plugins || {};
   if (plugins.StatusBar) {
-    plugins.StatusBar.setStyle({ style: 'LIGHT' }).catch(() => {});
-    plugins.StatusBar.setBackgroundColor({ color: '#FAF8F5' }).catch(() => {});
+    Promise.resolve().then(() => plugins.StatusBar.setStyle({ style: 'LIGHT' })).catch(() => {});
+    Promise.resolve().then(() => plugins.StatusBar.setBackgroundColor({ color: '#FAF8F5' })).catch(() => {});
   }
 
   if (plugins.App) {
     registerNativeAuth(store, (message) => showToast(message, true))
       .catch(() => showToast('Could not prepare sign-in. Please restart the app.', true));
 
-    plugins.App.addListener('backButton', () => {
+    Promise.resolve().then(() => plugins.App.addListener('backButton', () => {
       if (document.getElementById('modal-backdrop')) {
         closeModal();
         return;
@@ -193,7 +193,7 @@ function initNativeShell() {
         return;
       }
       plugins.App.exitApp().catch(() => {});
-    }).catch(() => {});
+    })).catch(() => {});
   }
 }
 
@@ -204,6 +204,8 @@ async function bootstrap() {
   modeBadgeEl.classList.toggle('mode-demo', isDemo);
   modeBadgeEl.classList.toggle('mode-live', !isDemo);
 
+  bottomNav.classList.add('hidden');
+  profileButton.classList.add('hidden');
   profileButton.disabled = true;
   profileButton.onclick = () => navigate('me');
   navButtons.forEach((btn) => {
@@ -231,10 +233,15 @@ async function bootstrap() {
       if (booting) bootTarget = target;
       else navigate(target.tab, target.params);
     } else if (event === 'SIGNED_OUT') {
+      const hadSession = Boolean(signedInUserId);
       signedInUserId = null;
-      pendingAuthRedirect = null;
-      bootTarget = null;
-      try { sessionStorage.removeItem('pending-route'); } catch {}
+      // Removing an invalid startup session is not a deliberate sign-out from
+      // an open account. Keep its notification destination for the next login.
+      if (!booting && hadSession) {
+        pendingAuthRedirect = null;
+        bootTarget = null;
+        try { sessionStorage.removeItem('pending-route'); } catch {}
+      }
       commentNotifications.stop();
       if (!booting) navigate('me');
     }
@@ -265,8 +272,15 @@ async function bootstrap() {
   await commentNotifications.start().catch(() => {});
 }
 
-bootstrap().catch(() => {
-  viewEl.innerHTML = '<div class="card stack-md"><p>Could not restore your sign-in. Check your connection and try again.</p><button class="btn btn-primary" id="retry-start">Try again</button></div>';
+bootstrap().catch(error => {
+  bottomNav.classList.add('hidden');
+  profileButton.classList.add('hidden');
+  const restoring = error?.code === 'SESSION_RESTORE_RETRYABLE';
+  const connection = restoring && ['network', 'timeout'].includes(error.reason);
+  const message = connection ? 'Could not connect to restore your sign-in. Check your connection and try again.'
+    : restoring ? 'Could not restore your sign-in yet. Try again.' : 'Could not open the app. Try again.';
+  viewEl.innerHTML = `<div class="card stack-md"><p role="alert">${message}</p><button class="btn btn-primary" id="retry-start">Try again</button></div>`;
+  // Reload keeps saved credentials while giving the SDK a fresh refresh attempt.
   document.getElementById('retry-start').onclick = () => window.location.reload();
 });
 

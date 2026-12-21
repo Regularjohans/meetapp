@@ -32,6 +32,7 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - A GPS meetup pin is optional. A written meeting description also works. Keep choosing the pin lightweight.
 - Keep meetup confirmation. Preserve reporting, blocking, account deletion and the existing consent for publishing shared experiences.
 - After confirming and completing a meetup, make **Share an experience** easy to find. Other confirmed participants receive a private request, read the full proposed post, then choose **Approve** or **Decline**. The shared post stays private unless everyone included approves. Editing a pending or declined draft resets consent and requests approval of the new text; approvals of an older preview cannot authorize edited text.
+- Authors can remove their own published posts with **Remove post** and a short confirmation. Removing the post leaves its activity and meetup history intact. Keep Johan's existing Fiskesuppe post until he tests the new control himself.
 
 ## Notification choices
 
@@ -50,4 +51,4 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 
 ## Reviewer access
 
-The personal Google account remains private. A working reviewer login is still unresolved and belongs on the release checklist. Do not change the ordinary user login flow to work around this administrative task. The unfinished new-account signup was closed; no new reviewer account was confirmed created.
+The personal Google account remains private. On 21 December, Johan completed and the Google account page confirmed **wannajoinsupport@gmail.com** as a separate account. He wants this address for app support and reviewer access; the app login check, store-review sign-in fields and support-address rollout are still pending. Never put passwords in project files or release notes. Keep reviewer-access administration separate from the ordinary Google/Apple app login flow.

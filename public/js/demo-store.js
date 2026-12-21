@@ -1045,6 +1045,18 @@ export class DemoStore {
     return structuredClone(m);
   }
 
+  async deletePublicMoment(momentId) {
+    const post = this.state.public_moments.find(item => item.id === momentId);
+    if (!post || !this.state.profile?.id || post.author_id !== this.state.profile.id) {
+      throw new Error('Post unavailable, or you are not its author.');
+    }
+    this.state.public_moments = this.state.public_moments.filter(item => item.id !== momentId);
+    this.state.activity_notifications = (this.state.activity_notifications || []).filter(note => note.post_id !== momentId);
+    this.save();
+    this.#commentNotify(post.activity_id);
+    return { id: momentId };
+  }
+
   #retirePostApprovalRequests(moment) {
     this.#commentData();
     for (const note of this.state.activity_notifications) if (note.kind === 'post_approval_requested' && note.post_id === moment.id && !note.read_at && !this.#allowsNotification(note)) note.read_at = new Date().toISOString();

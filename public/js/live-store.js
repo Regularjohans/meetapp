@@ -2,6 +2,23 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { authRedirectUrl, isAuthCallback, isNativeApp } from './auth.js';
 import { activityChanges, normalizeNewActivity } from './activity-data.js';
 
+const endedSessionCodes = new Set([
+  'refresh_token_not_found', 'refresh_token_already_used', 'session_expired', 'session_not_found',
+]);
+const isEndedSession = error => error?.name === 'AuthSessionMissingError' || endedSessionCodes.has(error?.code);
+
+function sessionRestoreError(error) {
+  const failure = new Error('Could not restore your sign-in. Please try again.');
+  failure.name = 'SessionRestoreError';
+  failure.code = 'SESSION_RESTORE_RETRYABLE';
+  failure.retryable = true;
+  failure.reason = error?.name === 'LockAcquireTimeoutError' ? 'busy'
+    : error?.name === 'AbortError' || error?.code === 'request_timeout' ? 'timeout'
+    : error?.name === 'AuthRetryableFetchError' && !error?.status ? 'network'
+    : 'unavailable';
+  return failure;
+}
+
 /**
  * LiveStore connects directly to Supabase when credentials are provided in public/config.js.
  * The pinned Supabase bundle ships with the app and loads only in Live Mode.
@@ -13,13 +30,25 @@ export class LiveStore {
     this.profile = null;
     this.profileTask = null;
     this.onAuthChangeCallback = null;
+    this.initTask = null;
+    this.authSubscription = null;
+    this.authRevision = 0;
   }
 
   setAuthChangeHandler(fn) {
     this.onAuthChangeCallback = fn;
   }
 
-  async init() {
+  init() {
+    if (!this.initTask) {
+      this.initTask = this.#initialize().catch(error => {
+        throw error?.code === 'SESSION_RESTORE_RETRYABLE' ? error : sessionRestoreError(error);
+      }).finally(() => { this.initTask = null; });
+    }
+    return this.initTask;
+  }
+
+  async #initialize() {
     if (!this.supabase) {
       const mod = await import('../vendor/supabase.js');
       this.supabase = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -31,7 +60,14 @@ export class LiveStore {
         },
       });
 
-      this.supabase.auth.onAuthStateChange((event, session) => {
+    }
+
+    if (!this.authSubscription) {
+      this.authSubscription = this.supabase.auth.onAuthStateChange((event, session) => {
+        // The SDK also emits INITIAL_SESSION(null) when an offline refresh
+        // fails. Only getSession's result can resolve startup in that case.
+        if (event === 'INITIAL_SESSION') return;
+        this.authRevision++;
         const nextUser = session?.user || null;
         if (nextUser?.id !== this.user?.id) this.profile = null;
         this.user = nextUser;
@@ -52,17 +88,34 @@ export class LiveStore {
       });
     }
 
-    const { data, error } = await this.supabase.auth.getSession();
-    if (error) throw error;
-    this.user = data?.session?.user || null;
+    const revision = this.authRevision;
+    let result = await this.#readSession();
+    if (isEndedSession(result.error) && revision === this.authRevision) {
+      // Refresh rejection normally removes the expired SDK session. Re-read
+      // once so a newer sign-in/rotation is never cleared by an older error.
+      result = await this.#readSession();
+    }
+    const { data, error } = result;
+    if (revision === this.authRevision) {
+      if (error && !isEndedSession(error)) throw sessionRestoreError(error);
+      // A missing refresh token can throw rather than return session:null.
+      // It requires a new sign-in, not repeated refreshes or global sign-out.
+      this.user = error ? null : data?.session?.user || null;
+      if (this.profile?.id !== this.user?.id) this.profile = null;
+    }
     this.#cleanAuthParamsFromUrl();
     if (this.user) {
       // Account setup must not stop the Activities screen from opening. Writes
       // wait for it below; a failed read can be retried without losing sign-in.
       this.#prepareProfile().catch(() => {});
-      this.saveAppleSignIn(data.session).catch(() => {});
+      if (data?.session?.user?.id === this.user.id) this.saveAppleSignIn(data.session).catch(() => {});
     }
     return this.user;
+  }
+
+  async #readSession() {
+    try { return await this.supabase.auth.getSession(); }
+    catch (error) { return { data: { session: null }, error }; }
   }
 
   #cleanAuthParamsFromUrl() {
@@ -677,6 +730,15 @@ export class LiveStore {
       p_moment_id: momentId, p_reflection: String(reflection || '').trim(), p_expected_revision: expectedRevision,
     });
     if (error) throw error;
+    return data;
+  }
+
+  async deletePublicMoment(momentId) {
+    if (!this.user) throw new Error('Sign in first.');
+    const { data, error } = await this.supabase.from('public_moments')
+      .delete().eq('id', momentId).eq('author_id', this.user.id).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data?.id) throw new Error('Post unavailable, or you are not its author.');
     return data;
   }
 
