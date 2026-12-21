@@ -35,11 +35,13 @@ try {
   assert.equal(await page.locator('[data-remove-post]').count(), 1);
   assert.equal(await page.locator('[data-post-id="other"] [data-remove-post]').count(), 0);
   assert.equal(await page.locator('[data-post-id="pending"] [data-remove-post]').count(), 0);
+  if (!(await page.locator('[data-post-id="own"]').evaluate(card => card.open))) await page.locator('[data-post-id="own"] > summary').click();
   await page.locator('[data-remove-post="own"]').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   assert.equal(await page.locator('[data-post-id="own"]').count(), 1);
   assert.deepEqual(await page.evaluate(() => fixture.calls), []);
   await page.evaluate(() => { fixture.fail = true; });
+  if (!(await page.locator('[data-post-id="own"]').evaluate(card => card.open))) await page.locator('[data-post-id="own"] > summary').click();
   await page.locator('[data-remove-post="own"]').click();
   await page.locator('[data-remove-confirm]').click();
   await page.getByRole('alert').filter({ hasText: 'Connection failed. Try again.' }).waitFor();
@@ -52,10 +54,12 @@ try {
   assert.equal(await page.locator('[role="dialog"]').count(), 0);
   assert.equal(await page.evaluate(() => fixture.toast), 'Post removed.');
   await page.evaluate(async () => { fixture.posts = [{ ...fixture.posts[0], id: 'last', author_id: 'author' }]; await fixture.render(); });
+  if (!(await page.locator('[data-post-id="last"]').evaluate(card => card.open))) await page.locator('[data-post-id="last"] > summary').click();
   await page.locator('[data-remove-post="last"]').click();
   await page.locator('[data-remove-confirm]').click();
   await page.getByText('No posts yet. Complete a meetup, then share your experience.', { exact: true }).waitFor();
   await page.evaluate(async () => { fixture.posts = [{ id: 'slow', author_id: 'author', is_published: true }]; fixture.hold = true; await fixture.render(); });
+  if (!(await page.locator('[data-post-id="slow"]').evaluate(card => card.open))) await page.locator('[data-post-id="slow"] > summary').click();
   await page.locator('[data-remove-post="slow"]').click();
   await page.locator('[data-remove-confirm]').click();
   await page.waitForFunction(() => Boolean(fixture.resolve));

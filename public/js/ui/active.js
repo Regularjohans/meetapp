@@ -18,6 +18,9 @@ export function cleanupActiveResources() {
 }
 
 export async function renderActive(container, ctx) {
+  const expanded = new Set(Array.from(container.querySelectorAll('details[data-meetup][open], details[data-history-meetup][open]'))
+    .map(card => card.dataset.meetup || card.dataset.historyMeetup));
+  if (ctx.params?.activityId) expanded.add(ctx.params.activityId);
   cleanupActiveResources();
   const generation = activeGeneration;
   const currentRender = () => generation === activeGeneration;
@@ -42,11 +45,11 @@ export async function renderActive(container, ctx) {
     <div id="meetup-notices" class="stack-sm"></div>
     <section class="stack-md" id="upcoming-meetups" aria-labelledby="upcoming-heading">
       <h2 class="sub-heading" id="upcoming-heading">Upcoming · ${upcoming.length}</h2>
-      ${upcoming.length ? upcoming.map(a => meetupCard(a, user.id)).join('') : `<div class="card empty-state stack-md"><p class="compact-copy">No upcoming plans yet.</p><button class="btn btn-primary" id="meetups-explore">Find an activity</button></div>`}
+      ${upcoming.length ? upcoming.map(a => meetupCard(a, user.id, false, expanded.has(a.id) || errors.has(a.id))).join('') : `<div class="card empty-state stack-md"><p class="compact-copy">No upcoming plans yet.</p><button class="btn btn-primary" id="meetups-explore">Find an activity</button></div>`}
     </section>
     <section class="stack-md" id="meetup-history" aria-labelledby="history-heading">
       <h2 class="sub-heading" id="history-heading">History · ${history.length}</h2>
-      ${history.length ? history.map(a => historyCard(a, user.id, canShare(a), moments.find(m => m.activity_id === a.id))).join('') : '<p class="hint compact-copy">Your past meetups will appear here.</p>'}
+      ${history.length ? history.map(a => historyCard(a, user.id, canShare(a), moments.find(m => m.activity_id === a.id), expanded.has(a.id) || errors.has(a.id))).join('') : '<p class="hint compact-copy">Your past meetups will appear here.</p>'}
     </section>`;
   const exploreBtn = container.querySelector('#meetups-explore');
   if (exploreBtn) exploreBtn.onclick = () => ctx.navigate('explore');
@@ -206,21 +209,23 @@ export async function renderActive(container, ctx) {
   }, 10000);
 }
 
-function meetupCard(a, uid, past = false) {
+function meetupCard(a, uid, past = false, expanded = false) {
   const mine = a.my_participation;
   const confirmed = Boolean(mine.met_confirmed_at);
   const others = (a.participants || []).filter(p => p.user_id !== uid && !['left', 'walked_away'].includes(p.status));
   const status = confirmed ? 'Together' : mine.checked_in_at ? 'Waiting for confirmation' : others.length ? 'Ready to meet' : 'Waiting for someone to join';
   const place = a.is_phone_call ? 'Phone call · Join from anywhere' : [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   const next = past ? 'The scheduled time has passed. You can still finish or leave this meetup.' : confirmed ? 'Enjoy your time together. Tap complete when you’re done.' : !others.length ? 'Your activity is in Activities. Check back here for anyone who joins.' : mine.checked_in_at ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.' : a.is_phone_call ? 'When your call starts, both tap below to confirm.' : 'When you’re together, both tap “We’ve met” to confirm.';
-  return `<section class="card stack-md" data-meetup="${escapeHtml(a.id)}">
-    <span class="pill">${status}</span>
-    <div class="stack-sm">
-      <h2 class="activity-title">${escapeHtml(a.title)}</h2>
-      <p class="meetup-place"><strong>${escapeHtml(formatFriendlyDate(a.activity_date))} · ${escapeHtml(String(a.start_time || '').slice(0,5))}–${escapeHtml(String(a.end_time || '').slice(0,5))}</strong></p>
-      <p class="meetup-place">${escapeHtml(place)}</p>
-      ${others.length ? `<p class="meetup-people">With ${others.map(p => escapeHtml(p.display_name || 'a participant')).join(', ')}</p>` : ''}
-    </div>
+  return `<details class="card compact-card" data-meetup="${escapeHtml(a.id)}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
+    <summary class="compact-card-summary">
+      <h3 class="card-title">${escapeHtml(a.title)}</h3>
+      <p class="card-time">${escapeHtml(formatFriendlyDate(a.activity_date))} · ${escapeHtml(String(a.start_time || '').slice(0,5))}–${escapeHtml(String(a.end_time || '').slice(0,5))}</p>
+      <p class="card-meta card-place">${escapeHtml(place)}</p>
+      <span class="pill pill-xs">${past ? 'Past · ' : ''}${status}</span>
+    </summary>
+    <div class="compact-card-body stack-sm">
+    <p class="meetup-place">${escapeHtml(place)}</p>
+    ${others.length ? `<p class="meetup-people">With ${others.map(p => escapeHtml(p.display_name || 'a participant')).join(', ')}</p>` : ''}
     <button type="button" class="btn btn-outline btn-full" data-comments="${escapeHtml(a.id)}">Comments <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>
     <p class="meetup-next">${next}</p>
     ${!confirmed && others.length ? `
@@ -242,24 +247,30 @@ function meetupCard(a, uid, past = false) {
       ${a.status === 'open' ? `<button class="btn-link" data-leave="${escapeHtml(a.id)}">Leave activity</button>` : `<button class="btn-link" data-end="${escapeHtml(a.id)}">End meetup early</button>`}
       <button class="btn-link" data-report="${escapeHtml(a.id)}">Report a problem</button>
     </div>
-  </section>`;
+    </div>
+  </details>`;
 }
 
-function historyCard(a, uid, canShare, post) {
+function historyCard(a, uid, canShare, post, expanded) {
   const left = ['left', 'walked_away'].includes(a.my_participation.status);
   const manageable = ['open', 'active'].includes(a.status) && !left;
+  if (manageable) return meetupCard(a, uid, true, expanded);
   const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? 'Left' : 'Past';
   const place = a.is_phone_call ? 'Phone call' : [a.meeting_spot, a.city].filter(Boolean).join(' · ');
-  return `<article class="card stack-sm history-entry" data-history-meetup="${escapeHtml(a.id)}">
-    <span class="pill pill-neutral">${label}</span>
-    <h3 class="activity-title">${escapeHtml(a.title)}</h3>
-    <p class="hint compact-copy">${escapeHtml(formatFriendlyDate(a.activity_date))} · ${escapeHtml(String(a.start_time || '').slice(0,5))}–${escapeHtml(String(a.end_time || '').slice(0,5))}</p>
-    <p class="hint compact-copy">${escapeHtml(place)}</p>
+  return `<details class="card compact-card history-entry" data-history-meetup="${escapeHtml(a.id)}" ${expanded ? 'open' : ''}>
+    <summary class="compact-card-summary">
+      <h3 class="card-title">${escapeHtml(a.title)}</h3>
+      <p class="card-time">${escapeHtml(formatFriendlyDate(a.activity_date))} · ${escapeHtml(String(a.start_time || '').slice(0,5))}–${escapeHtml(String(a.end_time || '').slice(0,5))}</p>
+      <p class="card-meta card-place">${escapeHtml(place)}</p>
+      <span class="pill pill-xs pill-neutral">${label}${canShare ? ' · Share an experience' : ''}</span>
+    </summary>
+    <div class="compact-card-body stack-sm">
+    <p class="meetup-place">${escapeHtml(place)}</p>
     <button type="button" class="btn-link" data-comments="${escapeHtml(a.id)}">Comments <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline" data-view-post="${escapeHtml(post.id)}">View experience</button>` : ''}
-    ${manageable ? `<details class="disclosure"><summary>Manage this past meetup</summary><div class="disclosure-body">${meetupCard(a, uid, true)}</div></details>` : ''}
-  </article>`;
+    </div>
+  </details>`;
 }
 
 function shareCard(a) {

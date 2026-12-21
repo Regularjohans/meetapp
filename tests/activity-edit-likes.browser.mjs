@@ -4,6 +4,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 const origin = process.env.APP_ORIGIN || 'http://127.0.0.1:3010';
+await context.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') }));
 await context.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL='';export const SUPABASE_ANON_KEY='';export const isLiveConfigured=()=>false;" }));
 await context.route('**/activity-ui-test', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><main id="app-view"></main><div id="modal-root"></div>' }));
 const page = await context.newPage();
@@ -36,7 +37,7 @@ try {
     store.markActivityCommentsRead = async () => {};
     store.markActivityUpdatesRead = async (id, cutoff) => f.calls.push(['read-updates', id, cutoff]);
     store.addActivityComment = async (id, body, clientId) => { const row = { id: clientId, activity_id: id, author_id: f.user.id, display_name: 'Julie', body, created_at: new Date().toISOString() }; f.comments.push(row); return row; };
-    f.ctx = { params: { activityId: 'walk', from: 'explore' }, navigate: (...args) => f.calls.push(['navigate', ...args]), requireAuth: (...args) => f.calls.push(['auth', ...args]), showToast: (...args) => f.calls.push(['toast', ...args]), onJoined: () => f.calls.push(['push']), showModal: html => { document.querySelector('#modal-root').innerHTML = html; }, closeModal: () => { document.querySelector('#modal-root').innerHTML = ''; } };
+    f.ctx = { params: { activityId: 'walk', from: 'explore' }, navigate: (...args) => f.calls.push(['navigate', ...args]), requireAuth: (...args) => f.calls.push(['auth', ...args]), showToast: (...args) => f.calls.push(['toast', ...args]), onJoined: () => f.calls.push(['push']), showModal: html => { document.querySelector('#modal-root').innerHTML = `<div class="modal-backdrop"><div class="modal-card" role="dialog" aria-modal="true">${html}</div></div>`; }, closeModal: () => { document.querySelector('#modal-root').innerHTML = ''; } };
     f.render = async screen => { cleanupCommentsResources(); window.scrollTo(0, 0); await ({ post: renderPost, explore: renderExplore, comments: renderComments })[screen](document.querySelector('#app-view'), f.ctx); };
   });
 
@@ -102,10 +103,12 @@ try {
   await render('post');
   await page.evaluate(() => { fixture.gpsDenied = true; });
   await page.locator('#post-pin-location').click();
-  assert.match(await page.locator('#post-pin-error').innerText(), /permission was denied/);
+  await page.locator('#meeting-map-locate').click();
+  assert.match(await page.locator('#meeting-map-error').innerText(), /permission was denied/);
   assert.equal(await page.locator('#post-title').inputValue(), 'Old riverside walk');
   await page.evaluate(() => { fixture.gpsDenied = false; });
-  await page.locator('#post-pin-location').click();
+  await page.locator('#meeting-map-locate').click();
+  await page.locator('#meeting-map-confirm').click();
   assert.equal(await page.locator('#post-pin-status').isVisible(), true);
   await page.locator('#post-spot').fill('');
   await page.locator('#post-submit-btn').click();
@@ -151,6 +154,7 @@ try {
   console.log('PASS: completed activity details show host edit, description/categories, exact update read cutoff; other users cannot edit.');
 
   await render('explore');
+  await page.locator('.activity-booking-card > summary').click();
   const like = page.locator('[data-like-activity="walk"]');
   assert.equal(await page.locator('button button').count(), 0);
   const navigationsBefore = (await calls('navigate')).length;
@@ -191,6 +195,7 @@ try {
 
   await page.evaluate(() => { fixture.user = null; });
   await render('explore');
+  await page.locator('.activity-booking-card > summary').click();
   const likesBefore = (await calls('like')).length;
   await page.locator('[data-like-activity]').click();
   assert.equal((await calls('like')).length, likesBefore);

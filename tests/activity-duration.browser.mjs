@@ -48,6 +48,7 @@ async function assertInvalid(expectedStart, expectedHours, expectedMinutes) {
 
 async function openEdit(id) {
   await page.locator('[data-tab="explore"]').click();
+  await page.locator('.activity-booking-card').filter({ has: page.locator(`[data-open-activity="${id}"]`) }).locator(':scope > summary').click();
   await page.locator(`[data-open-activity="${id}"]`).click();
   await page.locator('#comments-activity summary').click();
   await page.locator('#comments-edit-activity').click();

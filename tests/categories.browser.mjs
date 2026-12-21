@@ -103,6 +103,7 @@ try {
   await page.locator('[data-category-clear]').click();
   console.log('PASS: filters require all selected categories, combine with text and day counts, and clear/remove recover empty results.');
 
+  await page.locator('.activity-booking-card').filter({ has: page.locator(`[data-open-activity="${activity.id}"]`) }).locator(':scope > summary').click();
   await page.locator(`[data-open-activity="${activity.id}"]`).click();
   await page.locator('#comments-activity summary').click();
   await page.locator('#comments-edit-activity').click();
@@ -145,6 +146,7 @@ try {
   await nav('explore');
   assert.equal(await page.locator('[data-category-remove]').count(), 3);
   assert.deepEqual(await visibleIds(), [activity.id]);
+  await page.locator('.activity-booking-card').filter({ has: page.locator(`[data-open-activity="${activity.id}"]`) }).locator(':scope > summary').click();
   await page.locator(`[data-open-activity="${activity.id}"]`).click();
   await page.locator('#comments-activity summary').click();
   await page.locator('#comments-edit-activity').click();

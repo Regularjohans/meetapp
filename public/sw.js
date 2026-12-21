@@ -1,9 +1,10 @@
-const CACHE_NAME = 'wannajoin-shell-v24';
+const CACHE_NAME = 'wannajoin-shell-v25';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './meeting-map.css',
   './assets/auth/google-logo.png',
   './assets/auth/apple-logo.svg',
   './assets/auth/google-sans-medium.ttf',
@@ -17,6 +18,8 @@ const APP_SHELL_ASSETS = [
   './js/app.js',
   './js/auth.js',
   './vendor/supabase.js',
+  './vendor/leaflet/leaflet.js',
+  './vendor/leaflet/leaflet.css',
   './js/constants.js',
   './js/categories.js',
   './js/activity-order.js',
@@ -31,6 +34,7 @@ const APP_SHELL_ASSETS = [
   './js/live-store.js',
   './js/ui/explore.js',
   './js/ui/post.js',
+  './js/ui/meeting-map.js',
   './js/ui/category-picker.js',
   './js/ui/active.js',
   './js/ui/feed.js',

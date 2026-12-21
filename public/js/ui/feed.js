@@ -35,7 +35,7 @@ export async function renderFeed(container, ctx) {
       <details class="disclosure card" id="pending-posts" ${pending.some(m => m.id === focusedId || needsApproval(m, user.id)) ? 'open' : ''}>
       <summary>Post approvals (${pending.length})</summary>
       <div class="stack-md disclosure-body">
-        ${pending.map((m) => renderPendingMoment(m, user?.id)).join('')}
+        ${pending.map((m) => renderPendingMoment(m, user?.id, m.id === focusedId || needsApproval(m, user?.id))).join('')}
       </div></details>`
         : ''
     }
@@ -44,7 +44,7 @@ export async function renderFeed(container, ctx) {
       ${
         published.length === 0
           ? pending.length ? '' : `<div class="card empty-state">No posts yet. Complete a meetup, then share your experience.</div>`
-          : published.map((m) => renderPublishedMoment(m, user?.id)).join('')
+          : published.map((m) => renderPublishedMoment(m, user?.id, m.id === focusedId)).join('')
       }
     </div>
   `;
@@ -201,8 +201,9 @@ export async function renderFeed(container, ctx) {
       if (revisions && notice.event_id !== revisions.get(notice.post_id)) continue;
       if ((notice.created_at || '') > (cutoffs.get(notice.post_id) || '')) cutoffs.set(notice.post_id, notice.created_at);
     }
-    if (cutoffs.size) {
-      await Promise.allSettled([...cutoffs].filter(([postId, through]) => !reads.has(`${kind}:${postId}:${through}`)).map(async ([postId, through]) => {
+    const unread = [...cutoffs].filter(([postId, through]) => !reads.has(`${kind}:${postId}:${through}`));
+    if (unread.length) {
+      await Promise.allSettled(unread.map(async ([postId, through]) => {
         const key = `${kind}:${postId}:${through}`;
         reads.add(key);
         try { await store[method](postId, through); }
@@ -212,12 +213,20 @@ export async function renderFeed(container, ctx) {
     }
   };
   const approvals = container.querySelector('#pending-posts');
+  const expandedPostIds = selector => new Set(Array.from(container.querySelectorAll(selector)).map(card => card.dataset.postId));
   const markApprovalsRead = () => approvals?.open
-    ? markDisplayedRead('post_approval_requested', new Set(pending.map(post => post.id)), 'markPostApprovalRequestsRead',
+    ? markDisplayedRead('post_approval_requested', expandedPostIds('#pending-posts [data-post-id][open]'), 'markPostApprovalRequestsRead',
       new Map(pending.map(post => [post.id, post.content_revision]))) : Promise.resolve();
+  const markPublishedRead = () => markDisplayedRead('post_published',
+    expandedPostIds('#published-posts [data-post-id][open]'), 'markPostNotificationsRead');
   approvals?.addEventListener('toggle', () => { if (approvals.isConnected) markApprovalsRead(); });
+  container.querySelectorAll('[data-post-id]').forEach(card => card.addEventListener('toggle', () => {
+    if (!card.isConnected || !card.open) return;
+    if (card.closest('#pending-posts')) markApprovalsRead();
+    else markPublishedRead();
+  }));
   await Promise.all([
-    markDisplayedRead('post_published', new Set(published.map(post => post.id)), 'markPostNotificationsRead'),
+    markPublishedRead(),
     markApprovalsRead(),
   ]);
 }
@@ -227,7 +236,7 @@ function needsApproval(post, userId) {
     !(post.approved_by || []).includes(userId) && !(post.declined_by || []).length);
 }
 
-function renderPendingMoment(m, userId) {
+function renderPendingMoment(m, userId, expanded) {
   const isOwner = userId === m.author_id;
   const iApproved = userId ? (m.approved_by || []).includes(userId) : false;
   const declined = m.declined_by || [];
@@ -241,13 +250,14 @@ function renderPendingMoment(m, userId) {
       : `${authorName} wants to share this experience from your activity together. Is that OK?`;
 
   return `
-    <article class="card-peach stack-md" data-post-id="${escapeHtml(m.id)}">
-      <div class="row-between">
-        <span class="pill ${declined.length ? 'pill-danger' : 'pill-peach'}">${status}</span>
-        <span class="hint">${approvedCount} / ${neededCount} approved</span>
-      </div>
-      <div class="stack-sm"><h3 class="activity-title">${escapeHtml(m.activity_title)}</h3>
-        <p class="hint compact-copy">${escapeHtml(m.city || 'Any city')} · ${escapeHtml(formatFriendlyDate(m.activity_date))}</p></div>
+    <details class="card-peach compact-card" data-post-id="${escapeHtml(m.id)}" ${expanded ? 'open' : ''}>
+      <summary class="compact-card-summary">
+        <h3 class="card-title">${escapeHtml(m.activity_title)}</h3>
+        <p class="card-meta">${escapeHtml(formatFriendlyDate(m.activity_date))} · ${escapeHtml(m.city || 'Any city')}</p>
+        <span class="pill pill-xs ${declined.length ? 'pill-danger' : 'pill-peach'}">${status}</span>
+      </summary>
+      <div class="compact-card-body stack-sm">
+      <p class="hint compact-copy">${approvedCount} / ${neededCount} approved</p>
       <p class="compact-copy">${escapeHtml(message)}</p>
       <div class="stack-sm" data-post-preview>
         <p class="hint compact-copy">${isOwner ? 'Your experience' : `By ${escapeHtml(authorName)}`} · ${escapeHtml(m.category || 'Other')}</p>
@@ -273,22 +283,22 @@ function renderPendingMoment(m, userId) {
             ? `<button type="button" class="btn btn-peach btn-sm" data-sim-consent="${escapeHtml(m.id)}">Simulate Partner Consent (Demo)</button>`
             : ''
         }
-    </article>
+      </div>
+    </details>
   `;
 }
 
-function renderPublishedMoment(m, currentUserId) {
+function renderPublishedMoment(m, currentUserId, expanded) {
   const names = (m.participant_names || []).filter(Boolean);
   const isOwner = currentUserId && m.author_id === currentUserId;
   return `
-    <article class="card stack-sm" data-post-id="${escapeHtml(m.id)}">
-      <div class="row-between">
-        <span class="pill">${escapeHtml(m.category)}</span>
-        <span class="hint">${escapeHtml(m.city || 'Any city')} · ${escapeHtml(formatFriendlyDate(m.activity_date))}</span>
-      </div>
-
-      <h3 class="activity-title">${escapeHtml(m.activity_title)}</h3>
-
+    <details class="card compact-card" data-post-id="${escapeHtml(m.id)}" ${expanded ? 'open' : ''}>
+      <summary class="compact-card-summary">
+        <h3 class="card-title">${escapeHtml(m.activity_title)}</h3>
+        <p class="card-meta">${escapeHtml(formatFriendlyDate(m.activity_date))} · ${escapeHtml(m.city || 'Any city')}</p>
+        <span class="pill pill-xs">${escapeHtml(m.category || 'Other')}</span>
+      </summary>
+      <div class="compact-card-body stack-sm">
       ${m.reflection ? `<p class="moment-quote">“${escapeHtml(m.reflection)}”</p>` : ''}
 
 
@@ -303,7 +313,8 @@ function renderPublishedMoment(m, currentUserId) {
           <span class="pill pill-neutral">${m.location_confirmed ? "Met · location checked" : "Mutually confirmed"}</span>
         </div>
       </div>
-    </article>
+      </div>
+    </details>
   `;
 }
 

@@ -21,6 +21,6 @@
       "style": "LIGHT",
       "backgroundColor": "#FAF8F5"
     }
-  }
+  },
+  "appendUserAgent": "WannaJoin/1.0 (+https://regularjohans.github.io/wannajoin/)"
 }
-

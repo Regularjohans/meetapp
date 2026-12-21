@@ -1078,3 +1078,30 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .activity-like[aria-pressed="true"] { color: var(--primary); }
 .activity-like[aria-pressed="true"] svg { fill: currentColor; }
 .activity-like:disabled { opacity: .5; cursor: wait; }
+
+/* Compact list cards. Summaries contain text only; actions live in the body. */
+.compact-card { padding: 0; min-width: 0; }
+.compact-card > summary { position: relative; list-style: none; cursor: pointer; padding: 11px 34px 11px 12px; }
+.compact-card > summary::-webkit-details-marker { display: none; }
+.compact-card > summary::after { content: ''; position: absolute; right: 14px; top: 18px; width: 6px; height: 6px; border-right: 1.5px solid var(--primary); border-bottom: 1.5px solid var(--primary); transform: rotate(45deg); }
+.compact-card[open] > summary::after { transform: rotate(225deg); top: 21px; }
+.compact-card > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; border-radius: var(--radius-md); }
+.compact-card-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.compact-card .card-title { margin: 0; font-size: .98rem; line-height: 1.3; font-weight: 750; color: var(--text); overflow-wrap: anywhere; }
+.compact-card:not([open]) .card-title, .compact-card:not([open]) .booking-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-meta { margin: 0; font-size: .79rem; line-height: 1.35; color: var(--text-muted); overflow-wrap: anywhere; }
+.card-time { margin: 0; font-size: .8rem; line-height: 1.35; font-weight: 650; color: var(--primary); }
+.card-place { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compact-card-body { padding: 12px; border-top: 1px solid var(--border); }
+.card-peach > .compact-card-body { border-top-color: var(--accent); }
+.card-description { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .91rem; line-height: 1.45; }
+.card-tags { gap: 4px; }
+.card-more-tags { font-size: .72rem; font-weight: 600; color: var(--text-muted); }
+.compact-card > .booking-card { gap: 9px; }
+.compact-card .booking-time { min-width: 49px; padding: 6px 4px; }
+.compact-card .booking-body { gap: 4px; }
+.compact-card .booking-footer { gap: 4px; margin-top: 0; }
+.compact-card .booking-footer .hint { font-size: .72rem; }
+.compact-card .booking-footer .pill { max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compact-card-body .host-line { flex-wrap: wrap; }
+#upcoming-meetups, #meetup-history, #published-posts { gap: 8px; }

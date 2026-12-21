@@ -1,7 +1,6 @@
 import { MAX_ACTIVITY_CATEGORIES, escapeHtml, localDateISO } from '../constants.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { store } from '../store.js';
-import { requestLiveGPS } from '../safety.js';
 
 function minutes(time) {
   const [hours, mins] = String(time || '').split(':').map(Number);
@@ -61,11 +60,11 @@ export async function renderPost(container, ctx) {
         <div class="field"><label class="label" for="post-city">City</label>
           <input id="post-city" class="input" name="city" type="text" maxlength="120" ${isPhone ? '' : 'required'}
             value="${escapeHtml(isPhone ? '' : existing?.city || profile?.home_city || '')}" placeholder="e.g. Oslo" /></div>
-        <div class="field"><label class="label" for="post-spot">Public meeting spot</label>
+        <div class="field"><label class="label" for="post-spot">Meeting place</label>
           <input id="post-spot" class="input" name="meeting_spot" type="text" maxlength="300" ${isPhone ? '' : 'required'}
-            value="${escapeHtml(existing?.meeting_spot || '')}" placeholder="e.g. The park entrance" /></div>
+            value="${escapeHtml(existing?.meeting_spot || '')}" placeholder="Address or meeting-place description" /></div>
         <div class="stack-sm">
-          <div class="row-wrap"><button type="button" id="post-pin-location" class="btn btn-outline btn-sm">Use my location</button><span id="post-pin-status" class="hint hidden">Location pinned</span><button type="button" id="post-remove-pin" class="btn-link hidden">Remove pin</button></div>
+          <div class="row-wrap"><button type="button" id="post-pin-location" class="btn btn-outline btn-sm">Choose on map</button><span id="post-pin-status" class="hint hidden">Pin selected</span><button type="button" id="post-remove-pin" class="btn-link hidden">Remove pin</button></div>
           <p id="post-pin-error" class="hint comments-error hidden" role="alert"></p>
         </div>
       </div>
@@ -129,7 +128,7 @@ export async function renderPost(container, ctx) {
   const removePin = container.querySelector('#post-remove-pin');
   const pinError = container.querySelector('#post-pin-error');
   const syncPin = () => {
-    pinButton.textContent = meetingPin ? 'Change to my location' : 'Use my location';
+    pinButton.textContent = meetingPin ? 'Change pin' : 'Choose on map';
     removePin.classList.toggle('hidden', !meetingPin);
     container.querySelector('#post-pin-status').classList.toggle('hidden', !meetingPin);
     spotInput.required = !phoneToggle.checked && !meetingPin;
@@ -138,16 +137,18 @@ export async function renderPost(container, ctx) {
   pinButton.onclick = async () => {
     if (locating) return;
     locating = true; pinButton.disabled = true; removePin.disabled = true; submitBtn.disabled = true;
-    pinButton.textContent = 'Getting location…'; pinError.classList.add('hidden');
+    pinButton.textContent = 'Opening map…'; pinError.classList.add('hidden');
     try {
-      const point = await requestLiveGPS();
-      if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180) throw new Error('Could not determine your location. Try again.');
-      meetingPin = { lat: point.lat, lng: point.lng };
+      const { chooseMeetingPoint } = await import('./meeting-map.js');
+      if (!form.isConnected) return;
+      const point = await chooseMeetingPoint({ initialPin: meetingPin, ctx, isCurrent: () => form.isConnected });
+      if (point && form.isConnected) meetingPin = point;
     } catch (err) {
-      pinError.textContent = [err.title || err.message || 'Could not get your location.', err.recovery].filter(Boolean).join('. ');
+      pinError.textContent = err.message || 'Could not open the map. Please try again.';
       pinError.classList.remove('hidden');
     } finally {
       locating = false; pinButton.disabled = false; removePin.disabled = false; submitBtn.disabled = saving; syncPin();
+      if (form.isConnected) pinButton.focus({ preventScroll: true });
     }
   };
   removePin.onclick = () => { meetingPin = null; pinError.classList.add('hidden'); syncPin(); };

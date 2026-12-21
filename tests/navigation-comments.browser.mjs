@@ -9,6 +9,7 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const origin=process.env.APP_ORIGIN||'http://127.0.0.1:3010';
 const out=process.env.SCREENSHOT_DIR;
 const nav=tab=>page.locator(`[data-tab="${tab}"]`).click();
+const openActivity=async id=>{ const card=page.locator('.activity-booking-card').filter({has:page.locator(`[data-open-activity="${id}"]`)}); if(!(await card.evaluate(el=>el.open)))await card.locator(':scope > summary').click(); await card.locator('[data-open-activity]').click(); };
 try {
  await page.goto(origin);
  await page.locator('#create-activity').waitFor();
@@ -16,7 +17,7 @@ try {
  assert.equal(await page.locator('.app-header #profile-button').count(),1);
  await page.locator('#profile-button').click();await page.locator('#me-meetups').waitFor();
  await nav('explore');
- await page.locator('[data-open-activity="demo-act-oslo-music"]').click();
+ await openActivity('demo-act-oslo-music');
  await page.locator('#comment-body').fill('Can a beginner join?');
  await page.locator('#comment-send').click();
  await page.getByText('Can a beginner join?',{exact:true}).waitFor();
@@ -27,6 +28,7 @@ try {
  assert.equal(await upcoming.first().getAttribute('data-meetup'),'demo-act-oslo-walk');
  console.log('PASS: three tabs, header profile, nonparticipant comment, joining, chronological upcoming.');
  const walk=page.locator('[data-meetup="demo-act-oslo-walk"]');
+ if(!(await walk.evaluate(el=>el.open)))await walk.locator(':scope > summary').click();
  await walk.locator('[data-demo-confirm]').click();await walk.locator('[data-demo-partner]').click();
  await walk.locator('[data-complete]').click();
  await page.locator('[data-history-meetup="demo-act-oslo-walk"]').waitFor();
@@ -71,15 +73,15 @@ try {
     if(width===390)await page.screenshot({path:`${out}/${{explore:'activities',feed:'posts',active:'meetups'}[tab]}-comments-update.png`});
    }
   }
-  await page.setViewportSize({width:390,height:844});await nav('explore');await page.locator('[data-open-activity="demo-act-oslo-music"]').click();await page.locator('#comment-body').waitFor();
+  await page.setViewportSize({width:390,height:844});await nav('explore');await openActivity('demo-act-oslo-music');await page.locator('#comment-body').waitFor();
   await page.screenshot({path:`${out}/activity-comments-update.png`,fullPage:true});
  }
- await nav('explore');await page.locator('[data-open-activity="demo-act-oslo-music"]').waitFor();
+ await nav('explore');await page.locator('[data-open-activity="demo-act-oslo-music"]').waitFor({state:'attached'});
  await page.evaluate(async()=>{
    const {store}=await import('/js/store.js');const original=store.listActivities.bind(store);let reads=0;
    store.listActivities=async()=>{reads++;return reads===2?[]:original();};
  });
- await page.locator('[data-open-activity="demo-act-oslo-music"]').click();
+ await openActivity('demo-act-oslo-music');
  await page.locator('#create-activity').waitFor();
  await nav('feed');await page.locator('#share-experience').waitFor();
  console.log('PASS: an activity disappearing during initial thread render redirects without locking navigation.');

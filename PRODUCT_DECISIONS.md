@@ -29,7 +29,7 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - Categories use a broad predefined list in a searchable dropdown. Activities can have multiple removable category pills, including activity types, group formats (Pair, One on one, 2 on 2), skill levels, cost (Free, Fee) and mood. No custom hashtags for now.
 - Activities has the same searchable category filter. Multiple selected filters narrow the list to activities containing every selected category; text and day filters work together with them.
 - Saved changes notify the distinct set of current participants, people who like the activity and people who have commented, respecting mute/block settings and excluding the editor. Unchanged saves do not create alerts.
-- A GPS meetup pin is optional. A written meeting description also works. Keep choosing the pin lightweight.
+- A meeting place can be a typed address/description, a manually chosen map pin, or both. Opening the picker never requests GPS; **Use my location** is an optional explicit action. Hosts can pan/zoom and choose a meeting point away from their current location. Preserve an existing pin until a replacement is confirmed; Cancel leaves it unchanged.
 - Keep meetup confirmation. Preserve reporting, blocking, account deletion and the existing consent for publishing shared experiences.
 - After confirming and completing a meetup, make **Share an experience** easy to find. Other confirmed participants receive a private request, read the full proposed post, then choose **Approve** or **Decline**. The shared post stays private unless everyone included approves. Editing a pending or declined draft resets consent and requests approval of the new text; approvals of an older preview cannot authorize edited text.
 - Authors can remove their own published posts with **Remove post** and a short confirmation. Removing the post leaves its activity and meetup history intact. Keep Johan's existing Fiskesuppe post until he tests the new control himself.
@@ -43,6 +43,8 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - No separate notifications navigation tab, private messages, frequency controls or extra onboarding.
 
 ## Keep it clean
+
+- Keep the green/cream palette. List cards in Activities, Posts and Meetups are compact and expand on tap. Titles have stronger weight than dates, places and secondary text. Long text and secondary controls live inside the expanded card; deliberate notification targets and consent previews still reveal the relevant details.
 
 - Avoid unnecessary navigation buttons, extra login steps and explanatory clutter.
 - Do not add copy such as “visible to everyone signed in”; the user explicitly rejected it.

@@ -219,13 +219,8 @@ function renderBookingCard(a) {
     : `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
 
   return `
-    <article class="activity-booking-card ${joined ? 'is-joined' : ''}">
-    <button
-      type="button"
-      class="booking-card ${joined ? 'is-joined' : ''}"
-      data-open-activity="${escapeHtml(a.id)}"
-      aria-label="Open ${escapeHtml(a.title)}"
-    >
+    <details class="activity-booking-card compact-card ${joined ? 'is-joined' : ''}">
+    <summary class="booking-card ${joined ? 'is-joined' : ''}">
       <div class="booking-time">
         <span class="booking-time-start">${escapeHtml(formatTimeShort(a.start_time))}</span>
         <span class="booking-time-end">${escapeHtml(formatTimeShort(a.end_time))}</span>
@@ -236,21 +231,30 @@ function renderBookingCard(a) {
         <div class="booking-spot">${spotLine}</div>
         <div class="booking-footer">
           <div class="row-wrap" style="gap:4px;">
-            ${cats
+            ${cats.slice(0, 2)
               .map(
                 (c) =>
                   `<span class="pill pill-xs ${c === 'Phone Call' ? 'pill-peach' : ''}">${escapeHtml(c)}</span>`
               )
               .join('')}
+            ${cats.length > 2 ? `<span class="card-more-tags">+${cats.length - 2}</span>` : ''}
           </div>
           <span class="hint" style="font-weight:600;color:${joined ? 'var(--primary)' : full ? 'var(--danger)' : 'var(--text-muted)'};">
             ${joined ? 'Joined' : full ? 'Full' : `${a.max_people - a.participant_count} spot${a.max_people - a.participant_count === 1 ? '' : 's'} left`}
           </span>
         </div>
       </div>
-    </button>
-    <div class="activity-card-actions">${renderActivityLike(a)}</div>
-    </article>
+    </summary>
+    <div class="compact-card-body stack-sm">
+      ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
+      <p class="card-meta compact-copy">${spotLine}</p>
+      ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
+      <div class="row-between">
+        <button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">${joined ? 'Comments & details' : 'Join & details'}</button>
+        ${renderActivityLike(a)}
+      </div>
+    </div>
+    </details>
   `;
 }
 

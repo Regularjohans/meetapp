@@ -148,6 +148,8 @@ try {
   assert.equal((await calls('read-approval')).length, 0);
   await page.evaluate(() => { fixture.notices.push({ ...fixture.notices[0], id: 'newer-request', created_at: '2026-12-20T19:00:00.000002Z' }); });
   await page.locator('#pending-posts > summary').click();
+  assert.equal((await calls('read-approval')).length, 0, 'A collapsed post summary must not read its request');
+  await preview().locator(':scope > summary').click();
   await page.waitForFunction(() => fixture.calls.some(call => call[0] === 'read-approval'));
   assert.deepEqual(await calls('read-approval'), [['read-approval', 'proposal', '2026-12-20T19:00:00.000001Z']]);
   assert.deepEqual(await page.evaluate(() => fixture.notices.filter(n => !n.read_at).map(n => n.id)), ['newer-request']);
@@ -159,6 +161,7 @@ try {
   console.log('PASS: collapsed/hidden previews do not read notices; opening preserves a later revision request.');
 
   await page.evaluate(async () => { fixture.user = 'johan'; fixture.posts = []; fixture.notices = []; fixture.ctx.params = {}; await fixture.renderActive(); });
+  await page.locator('[data-meetup="walk"] > summary').click();
   await page.getByRole('button', { name: 'Complete meetup', exact: true }).click();
   await page.locator('[data-history-meetup="walk"]').waitFor();
   assert.equal(await page.locator('[data-share-prompt="walk"]').getAttribute('open'), '');

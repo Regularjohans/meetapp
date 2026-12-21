@@ -12,7 +12,10 @@ page.on('pageerror', error => runtimeErrors.push(error.message));
 const confirm = () => page.locator('[data-confirm="meetup-fixture"]');
 const recovery = () => page.locator('[data-checkin-error="meetup-fixture"]');
 const calls = kind => page.evaluate(kind => fixture.calls.filter(call => call[0] === kind), kind);
-const render = () => page.evaluate(() => fixture.render());
+const render = async () => {
+  await page.evaluate(() => fixture.render());
+  if (!(await page.locator('[data-meetup="meetup-fixture"]').evaluate(card => card.open))) await page.locator('[data-meetup="meetup-fixture"] > summary').click();
+};
 try {
   await page.goto(`${origin}/meetup-location-fixture`);
   await page.clock.install();

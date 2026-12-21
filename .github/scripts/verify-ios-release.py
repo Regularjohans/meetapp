@@ -19,6 +19,7 @@ with zipfile.ZipFile(ipas[0]) as archive:
     config = json.loads(archive.read('Payload/App.app/capacitor.config.json'))
     assert config['ios']['contentInset'] == 'never', 'iOS safe-area spacing must be owned by CSS'
     assert config['plugins']['StatusBar']['overlaysWebView'] is True, 'Status bar overlay must match CSS safe-area layout'
+    assert config['appendUserAgent'] == 'WannaJoin/1.0 (+https://regularjohans.github.io/wannajoin/)', 'Map requests must identify the app'
     privacy = plistlib.loads(archive.read('Payload/App.app/PrivacyInfo.xcprivacy'))
     assert privacy == expected_privacy, 'Bundled privacy manifest differs from release source'
     device_ids = [item for item in privacy['NSPrivacyCollectedDataTypes'] if item['NSPrivacyCollectedDataType'] == 'NSPrivacyCollectedDataTypeDeviceID']
@@ -35,6 +36,8 @@ with zipfile.ZipFile(ipas[0]) as archive:
         'public/js/notifications.js', 'public/js/comment-notifications.js', 'public/js/store.js',
         'public/js/safety.js', 'public/js/ui/active.js',
         'public/styles.css', 'public/sw.js', 'public/legal/privacy.html',
+        'public/js/ui/meeting-map.js', 'public/meeting-map.css',
+        'public/vendor/leaflet/leaflet.js', 'public/vendor/leaflet/leaflet.css',
     ]:
         assert archive.read('Payload/App.app/' + relative) == (repo / relative).read_bytes(), f'Bundled release code differs: {relative}'
 print('Verified exported IPA: app privacy manifest includes linked, nontracking Device ID for app functionality; release version, categories, notification settings and deep links, account deletion, service worker and privacy policy match source.')
