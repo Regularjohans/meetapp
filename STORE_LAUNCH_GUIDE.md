@@ -10,6 +10,12 @@ Status: **21 December 2026, build 17 delivered to both tester platforms**. Andro
 
 Canonical project: `/home/johan/meetapp`, branch `codex/launch-readiness` in `Regularjohans/meetapp`. Public app: https://regularjohans.github.io/wannajoin/ . Support, deletion and safety contact: **regularjohans@gmail.com**.
 
+## Build 18 preparation — post editing and comments
+
+Johan approved keeping **Comment** visible on expanded posts and moving author-only **Edit / Remove** into the **⋯** menu, including pending posts. The “Mutual-consent reflection” label is removed. Post comments load inline when opened, with authenticated access, owner removal and report/block support. Editing a published post withdraws it until its included participants approve the new revision; unchanged saves preserve approval. Existing approval notifications are reused.
+
+Android **1.0.17 (18)**, iOS **1.0 (18)** and cache **v26** are prepared. All **220 unit tests** pass. Focused browser tests for post actions/comments, existing experience approvals, post removal and compact cards pass. Hosted migration `20261221134658_post_editing_and_comments.sql` is applied; new comment/edit and existing approval/removal SQL fixtures passed with every synthetic change rolled back and push dispatch disabled. Security advisor findings are unchanged. The real Fiskesuppe post is untouched. Native build/upload and tester delivery are pending; build 17 remains the last verified tester release below.
+
 ## First 20 testers — invitation setup, 21 December 2026
 
 Johan authorized preparing public TestFlight access and Android invitations for a small beta on 22 December. Feature development remains paused for this distribution task.

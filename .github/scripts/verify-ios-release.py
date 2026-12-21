@@ -32,7 +32,7 @@ with zipfile.ZipFile(ipas[0]) as archive:
         'public/js/app.js', 'public/js/constants.js', 'public/js/categories.js',
         'public/js/activity-data.js', 'public/js/live-store.js', 'public/js/demo-store.js',
         'public/js/ui/category-picker.js', 'public/js/ui/post.js', 'public/js/ui/explore.js',
-        'public/js/ui/me.js', 'public/js/ui/comments.js', 'public/js/ui/feed.js',
+        'public/js/ui/me.js', 'public/js/ui/comments.js', 'public/js/ui/post-comments.js', 'public/js/ui/feed.js',
         'public/js/notifications.js', 'public/js/comment-notifications.js', 'public/js/store.js',
         'public/js/safety.js', 'public/js/ui/active.js',
         'public/styles.css', 'public/sw.js', 'public/legal/privacy.html',

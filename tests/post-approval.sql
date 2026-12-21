@@ -122,9 +122,8 @@ select set_config('request.jwt.claims','{"role":"anon"}',true);
 select pg_temp.passert((select reflection='Final approved experience.' from public.public_moments where id=pg_temp.pid(200)),'Existing published read access changed');
 set local role authenticated;
 select pg_temp.puser(2);
-do $$ begin
-  begin perform public.update_public_moment(pg_temp.pid(200),'Changed public text',(select value from approval_state where name='third')); raise exception 'Published content edited'; exception when insufficient_privilege then null; end;
-end $$;
+select public.update_public_moment(pg_temp.pid(200),'Changed public text',(select value from approval_state where name='third'));
+select pg_temp.passert((select not is_published and published_at is null and approved_by=array[pg_temp.pid(2)] and content_revision<>(select value from approval_state where name='third') from public.public_moments where id=pg_temp.pid(200)),'Published edit did not withdraw and reset approval');
 -- Deleting a declined participant scrubs their private response without publishing.
 reset role;
 select set_config('request.jwt.claims','{}',true);

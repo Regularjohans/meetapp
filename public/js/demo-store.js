@@ -775,6 +775,51 @@ export class DemoStore {
     this.save(); this.#commentNotify(row.activity_id);
   }
 
+  #canReadPostComments(postId, commentAuthor) {
+    const uid = this.state.profile?.id;
+    const post = this.state.public_moments.find(item => item.id === postId);
+    if (!uid || !post?.is_published) return false;
+    const host = this.state.activities.find(activity => activity.id === post.activity_id)?.creator_id;
+    return !(this.state.blocked_users || []).some(block => {
+      const blocker = block.blocker_id || uid, authors = [post.author_id, host, commentAuthor];
+      return (blocker === uid && authors.includes(block.blocked_id)) || (block.blocked_id === uid && authors.includes(blocker));
+    });
+  }
+
+  async listPostComments(postId, { before, limit = 50 } = {}) {
+    if (!this.state.profile?.id) throw new Error('Sign in to read comments.');
+    return (this.state.post_comments || []).filter(comment => comment.post_id === postId && this.#canReadPostComments(postId, comment.author_id))
+      .filter(comment => !before || comment.created_at < before.created_at || (comment.created_at === before.created_at && comment.id < before.id))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+      .slice(0, Math.min(100, Math.max(1, Number(limit) || 50))).reverse().map(comment => ({ ...comment }));
+  }
+
+  async addPostComment(postId, body, clientId = uuid()) {
+    const uid = this.state.profile?.id;
+    if (!uid) throw new Error('Sign in to comment.');
+    const text = String(body || '').trim();
+    if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
+    if (!this.#canReadPostComments(postId, uid)) throw new Error('This post is unavailable.');
+    this.state.post_comments ||= [];
+    const existing = this.state.post_comments.find(comment => comment.id === clientId);
+    if (existing) {
+      if (existing.author_id === uid && existing.post_id === postId && existing.body === text) return { ...existing };
+      throw new Error('This comment could not be sent. Please try again.');
+    }
+    const created = new Date().toISOString();
+    const comment = { id: clientId, post_id: postId, author_id: uid, display_name: this.state.profile.display_name,
+      body: text, created_at: created, updated_at: created };
+    this.state.post_comments.push(comment); this.save(); return { ...comment };
+  }
+
+  async deletePostComment(commentId) {
+    const uid = this.state.profile?.id;
+    const comment = (this.state.post_comments || []).find(item => item.id === commentId && item.author_id === uid);
+    if (!uid || !comment || !this.#canReadPostComments(comment.post_id, uid)) throw new Error('Comment unavailable, or you are not its author.');
+    this.state.post_comments = this.state.post_comments.filter(item => item.id !== commentId);
+    this.save(); return { id: commentId };
+  }
+
   async listNotifications() {
     this.#commentData();
     const uid = this.state.profile.id;
@@ -1035,7 +1080,6 @@ export class DemoStore {
     this.#momentData();
     const m = this.state.public_moments.find(item => item.id === momentId);
     if (!m || m.author_id !== this.state.profile.id) throw new Error('Only the author can edit this post.');
-    if (m.is_published) throw new Error('Published posts cannot be edited.');
     if (!expectedRevision || expectedRevision !== m.content_revision) throw Object.assign(new Error('This post changed. Open it again before editing.'), { code: '40001' });
     const text = this.#momentText(reflection);
     if (m.reflection !== text) {
@@ -1051,6 +1095,7 @@ export class DemoStore {
       throw new Error('Post unavailable, or you are not its author.');
     }
     this.state.public_moments = this.state.public_moments.filter(item => item.id !== momentId);
+    this.state.post_comments = (this.state.post_comments || []).filter(comment => comment.post_id !== momentId);
     this.state.activity_notifications = (this.state.activity_notifications || []).filter(note => note.post_id !== momentId);
     this.save();
     this.#commentNotify(post.activity_id);
@@ -1112,6 +1157,7 @@ export class DemoStore {
     const allApproved =
       required.length >= 2 && !(moment.declined_by || []).length && required.every((pid) => moment.approved_by.includes(pid));
     moment.is_published = allApproved;
+    if (!allApproved) moment.published_at = null;
     if (wasPublished && !allApproved) {
       this.#commentData();
       for (const note of this.state.activity_notifications) if (note.kind === 'post_published' && note.post_id === moment.id && !note.read_at) note.read_at = new Date().toISOString();

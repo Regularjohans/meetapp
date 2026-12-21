@@ -4,7 +4,7 @@ import { SignJWT, importPKCS8 } from 'jose';
 // This tester release is deliberately scoped to one app, version and existing group.
 const bundleIdentifier = 'app.wannajoin.mobile';
 const version = '1.0';
-const buildNumber = '17';
+const buildNumber = '18';
 const groupName = 'Internal Testers';
 const required = name => {
   if (!process.env[name]) throw new Error(`Missing ${name}`);
@@ -90,7 +90,7 @@ if (!linked || detail?.internalBuildState !== 'IN_BETA_TESTING') throw new Error
 const existingTesters = await all(`/v1/betaGroups/${group.id}/betaTesters?${new URLSearchParams({ 'fields[betaTesters]': 'firstName', limit: '200' })}`);
 const julieMatches = existingTesters.filter(tester => String(tester.attributes?.firstName || '').trim().toLowerCase() === 'julie').length;
 await mkdir('work/testflight-status', { recursive: true });
-await writeFile('work/testflight-status/build17.json', JSON.stringify({
+await writeFile('work/testflight-status/build18.json', JSON.stringify({
   bundleIdentifier, version, buildNumber, appId, buildId: build.id,
   processingState: build.attributes.processingState, internalBuildState: detail.internalBuildState,
   groupName, groupId: group.id, automaticAccess, linked, assigned, checkedAt: new Date().toISOString(),

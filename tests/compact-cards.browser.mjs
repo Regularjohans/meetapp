@@ -92,6 +92,7 @@ try {
   await page.locator('[data-post-id="own"] > summary').click();
   await page.waitForFunction(() => fixture.calls.some(call => call[0] === 'read-post'));
   assert.deepEqual(await page.evaluate(() => fixture.calls.filter(call => call[0] === 'read-post')), [['read-post', 'own', '2026-12-21T10:00:00.000001Z']]);
+  await page.locator('[data-post-id="own"] [data-post-menu] > summary').click();
   await page.locator('[data-remove-post="own"]').click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   assert.equal(await page.locator('[data-post-id="own"]').count(), 1);

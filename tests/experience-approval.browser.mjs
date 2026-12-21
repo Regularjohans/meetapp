@@ -126,7 +126,8 @@ try {
   assert.equal(await preview().locator('[data-approve-moment]').count(), 0);
   await page.evaluate(async () => { fixture.user = 'johan'; await fixture.render(); });
   assert.match(await preview().innerText(), /A participant declined this post/);
-  await preview().getByRole('button', { name: 'Edit post', exact: true }).click();
+  await preview().locator('[data-post-menu] > summary').click();
+  await preview().getByRole('button', { name: 'Edit', exact: true }).click();
   await preview().getByLabel('Your experience', { exact: true }).fill('A revised story for everyone to review.');
   await page.evaluate(() => { fixture.failSave = true; });
   await preview().getByRole('button', { name: 'Send for approval', exact: true }).click();

@@ -123,6 +123,13 @@ class StoreFacade {
   async deleteActivityComment(commentId) {
     const result = await this.impl.deleteActivityComment(commentId); this.notify(); return result;
   }
+  async listPostComments(postId, options) { return this.impl.listPostComments(postId, options); }
+  async addPostComment(postId, body, clientId) {
+    const result = await this.impl.addPostComment(postId, body, clientId); this.notify(); return result;
+  }
+  async deletePostComment(commentId) {
+    const result = await this.impl.deletePostComment(commentId); this.notify(); return result;
+  }
   async listNotifications() { return this.impl.listNotifications(); }
   async markActivityCommentsRead(activityId, throughCreatedAt) {
     await this.impl.markActivityCommentsRead(activityId, throughCreatedAt); this.notify();

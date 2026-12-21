@@ -1,6 +1,7 @@
 import { escapeHtml, formatFriendlyDate } from '../constants.js';
 import { store } from '../store.js';
 import { openModerationModal } from './moderation-modal.js';
+import { bindPostComments } from './post-comments.js';
 
 export async function renderFeed(container, ctx) {
   // Capture the read cutoff before loading the posts; a later publication stays unread.
@@ -73,7 +74,8 @@ export async function renderFeed(container, ctx) {
           : await store.updatePublicMoment(post.id, { reflection }, post.content_revision);
       saved = true;
       if (!card.isConnected) return;
-      ctx.showToast(action === 'decline' ? 'Declined. The post will stay private.' : action === 'edit' ? 'Post updated.' :
+      ctx.showToast(action === 'decline' ? 'Declined. The post will stay private.' : action === 'edit' ?
+        result?.is_published ? 'Post unchanged.' : 'Post updated. Waiting for approval.' :
         result?.is_published ? 'Everyone approved. The post is now published.' : 'Approved. Waiting for everyone else.');
       await renderFeed(container, { ...ctx, params: { ...ctx.params, postId: post.id } });
     } catch (err) {
@@ -88,11 +90,11 @@ export async function renderFeed(container, ctx) {
       reload.disabled = false;
     } finally { saving.delete(post.id); }
   };
-  for (const post of pending) {
+  for (const post of [...pending, ...published]) {
     const card = [...container.querySelectorAll('[data-post-id]')].find(el => el.dataset.postId === post.id);
     card.querySelector('[data-approve-moment]')?.addEventListener('click', () => saveDecision(post, 'approve'));
     card.querySelector('[data-decline-moment]')?.addEventListener('click', () => saveDecision(post, 'decline'));
-    card.querySelector('[data-reload-post]').onclick = () => ctx.navigate('feed', { postId: post.id });
+    card.querySelector('[data-reload-post]')?.addEventListener('click', () => ctx.navigate('feed', { postId: post.id }));
     const editForm = card.querySelector('[data-edit-post-form]');
     const editButton = card.querySelector('[data-edit-post]');
     if (editForm) {
@@ -100,7 +102,10 @@ export async function renderFeed(container, ctx) {
       const toggleEditor = editing => {
         editForm.classList.toggle('hidden', !editing);
         preview.classList.toggle('hidden', editing);
-        editButton.classList.toggle('hidden', editing);
+        card.querySelector('[data-post-actions]')?.classList.toggle('hidden', editing);
+        card.querySelector('[data-post-comment-area]')?.classList.toggle('hidden', editing);
+        const menu = editButton.closest('details');
+        if (menu) menu.open = false;
         if (editing) editForm.elements.reflection.focus();
       };
       editButton.onclick = () => toggleEditor(true);
@@ -113,7 +118,17 @@ export async function renderFeed(container, ctx) {
         if (editForm.checkValidity()) saveDecision(post, 'edit', editForm.elements.reflection.value);
       };
     }
+    if (post.is_published && user) bindPostComments(card, post, user, ctx);
   }
+
+  container.querySelectorAll('[data-post-menu]').forEach(menu => {
+    menu.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); }
+    });
+    menu.addEventListener('focusout', event => {
+      if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+    });
+  });
 
   container.querySelectorAll('[data-sim-consent]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -147,9 +162,10 @@ export async function renderFeed(container, ctx) {
 
   container.querySelectorAll('[data-remove-post]').forEach(button => {
     button.onclick = () => {
-      const post = published.find(item => item.id === button.dataset.removePost && item.author_id === user?.id);
+      const post = moments.find(item => item.id === button.dataset.removePost && item.author_id === user?.id);
       const card = button.closest('[data-post-id]');
       if (!post || !card?.isConnected) return;
+      button.closest('[data-post-menu]').open = false;
       ctx.showModal(`<div class="stack-md" id="remove-post-dialog">
         <h3 class="modal-title">Remove post?</h3>
         <p class="compact-copy">This removes the post for everyone.</p>
@@ -175,6 +191,11 @@ export async function renderFeed(container, ctx) {
           // Navigation may have replaced this card while the request was pending.
           if (!card.isConnected) return;
           card.remove();
+          const pendingIndex = pending.findIndex(item => item.id === post.id);
+          if (pendingIndex !== -1) pending.splice(pendingIndex, 1);
+          const approvals = container.querySelector('#pending-posts');
+          if (!pending.length) approvals?.remove();
+          else if (approvals) approvals.querySelector('summary').textContent = `Post approvals (${pending.length})`;
           const list = container.querySelector('#published-posts');
           if (list && !list.children.length && !pending.length) {
             list.innerHTML = '<div class="card empty-state">No posts yet. Complete a meetup, then share your experience.</div>';
@@ -268,16 +289,8 @@ function renderPendingMoment(m, userId, expanded) {
         <button type="button" class="btn btn-primary" data-approve-moment="${escapeHtml(m.id)}">Approve</button>
         <button type="button" class="btn btn-outline" data-decline-moment="${escapeHtml(m.id)}">Decline</button>
       </div>` : ''}
-      ${isOwner ? `<button type="button" class="btn btn-outline" data-edit-post="${escapeHtml(m.id)}">Edit post</button>
-        <form class="stack-sm hidden" data-edit-post-form="${escapeHtml(m.id)}">
-          <label class="label" for="edit-post-${escapeHtml(m.id)}">Your experience</label>
-          <textarea class="textarea" id="edit-post-${escapeHtml(m.id)}" name="reflection" maxlength="1000" required>${escapeHtml(m.reflection || '')}</textarea>
-          <p class="hint compact-copy">Changes will be sent to everyone for approval again.</p>
-          <div class="row-wrap"><button type="submit" class="btn btn-primary">Send for approval</button>
-            <button type="button" class="btn btn-outline" data-cancel-post-edit>Cancel</button></div>
-        </form>` : ''}
-      <div class="stack-sm hidden" data-post-error><p class="card-danger compact-copy" role="alert"></p>
-        <button type="button" class="btn btn-outline hidden" data-reload-post>Reload post</button></div>
+      ${isOwner ? `<div class="post-actions" data-post-actions>${renderAuthorMenu(m)}</div>${renderPostEditor(m)}` : ''}
+      ${renderPostError()}
         ${
           store.isDemoMode()
             ? `<button type="button" class="btn btn-peach btn-sm" data-sim-consent="${escapeHtml(m.id)}">Simulate Partner Consent (Demo)</button>`
@@ -299,22 +312,44 @@ function renderPublishedMoment(m, currentUserId, expanded) {
         <span class="pill pill-xs">${escapeHtml(m.category || 'Other')}</span>
       </summary>
       <div class="compact-card-body stack-sm">
+      <div class="stack-sm" data-post-preview>
       ${m.reflection ? `<p class="moment-quote">“${escapeHtml(m.reflection)}”</p>` : ''}
-
-
       <div class="host-line">
-        <span>${names.length ? `With <strong class="host-name">${escapeHtml(names.join(' & '))}</strong>` : 'Mutual-consent reflection'}</span>
-        <div class="row-wrap">
-          ${
-            !isOwner
-              ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>`
-              : `<button type="button" class="btn-link" data-remove-post="${escapeHtml(m.id)}">Remove post</button>`
-          }
-          <span class="pill pill-neutral">${m.location_confirmed ? "Met · location checked" : "Mutually confirmed"}</span>
-        </div>
+        ${names.length ? `<span>With <strong class="host-name">${escapeHtml(names.join(' & '))}</strong></span>` : ''}
+        <span class="pill pill-neutral">${m.location_confirmed ? "Met · location checked" : "Mutually confirmed"}</span>
       </div>
+      </div>
+      <div class="post-actions" data-post-actions>
+        ${currentUserId ? `<button type="button" class="btn btn-outline btn-sm" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}">Comment</button>` : ''}
+        ${isOwner ? renderAuthorMenu(m) : currentUserId ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>` : ''}
+      </div>
+      ${isOwner ? `${renderPostEditor(m)}${renderPostError()}` : ''}
+      ${currentUserId ? `<div data-post-comment-area><section class="post-comments stack-sm hidden" id="post-comments-${escapeHtml(m.id)}" aria-label="Comments" data-post-comments></section></div>` : ''}
       </div>
     </details>
   `;
+}
+
+function renderAuthorMenu(post) {
+  return `<details class="comment-menu post-menu" data-post-menu><summary aria-label="Post options">⋯</summary>
+    <div class="comment-actions">
+      <button type="button" class="btn-link" data-edit-post="${escapeHtml(post.id)}">Edit</button>
+      <button type="button" class="btn-link" data-remove-post="${escapeHtml(post.id)}">Remove</button>
+    </div></details>`;
+}
+
+function renderPostEditor(post) {
+  return `<form class="stack-sm hidden" data-edit-post-form="${escapeHtml(post.id)}">
+    <label class="label" for="edit-post-${escapeHtml(post.id)}">Your experience</label>
+    <textarea class="textarea" id="edit-post-${escapeHtml(post.id)}" name="reflection" maxlength="1000" required>${escapeHtml(post.reflection || '')}</textarea>
+    <p class="hint compact-copy">Changes will be sent to everyone for approval again.</p>
+    <div class="row-wrap"><button type="submit" class="btn btn-primary">Send for approval</button>
+      <button type="button" class="btn btn-outline" data-cancel-post-edit>Cancel</button></div>
+  </form>`;
+}
+
+function renderPostError() {
+  return `<div class="stack-sm hidden" data-post-error><p class="card-danger compact-copy" role="alert"></p>
+    <button type="button" class="btn btn-outline hidden" data-reload-post>Reload post</button></div>`;
 }
 

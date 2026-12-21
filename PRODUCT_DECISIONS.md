@@ -32,7 +32,9 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - A meeting place can be a typed address/description, a manually chosen map pin, or both. Opening the picker never requests GPS; **Use my location** is an optional explicit action. Hosts can pan/zoom and choose a meeting point away from their current location. Preserve an existing pin until a replacement is confirmed; Cancel leaves it unchanged.
 - Keep meetup confirmation. Preserve reporting, blocking, account deletion and the existing consent for publishing shared experiences.
 - After confirming and completing a meetup, make **Share an experience** easy to find. Other confirmed participants receive a private request, read the full proposed post, then choose **Approve** or **Decline**. The shared post stays private unless everyone included approves. Editing a pending or declined draft resets consent and requests approval of the new text; approvals of an older preview cannot authorize edited text.
-- Authors can remove their own published posts with **Remove post** and a short confirmation. Removing the post leaves its activity and meetup history intact. Keep Johan's existing Fiskesuppe post until he tests the new control himself.
+- On expanded posts, keep **Comment** visible. Anyone signed in can read and add post comments. Load the conversation when opened, without a separate screen or private messages.
+- Authors have a small **⋯** menu with **Edit** and **Remove**, including while their post awaits approval. Remove uses a short confirmation and leaves the activity and meetup history intact. Keep Johan's existing Fiskesuppe post until he tests the new control himself.
+- Editing a published post makes it private again and requests fresh approval from the included participants. Unchanged saves preserve approval; an older preview cannot approve revised text. Remove the “Mutual-consent reflection” label.
 
 ## Notification choices
 

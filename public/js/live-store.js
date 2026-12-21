@@ -530,6 +530,52 @@ export class LiveStore {
     return data;
   }
 
+  async listPostComments(postId, { before, limit = 50 } = {}) {
+    if (!this.user) throw new Error('Sign in to read comments.');
+    const blocked = await this.#getBlockedUserIds();
+    let query = this.supabase.from('post_comments')
+      .select('id,post_id,author_id,body,created_at,updated_at,author:profiles!author_id(display_name)')
+      .eq('post_id', postId).order('created_at', { ascending: false }).order('id', { ascending: false })
+      .limit(Math.min(100, Math.max(1, Number(limit) || 50)));
+    if (blocked.size) query = query.not('author_id', 'in', `(${[...blocked].join(',')})`);
+    if (before) {
+      const time = String(before.created_at || '');
+      const id = String(before.id || '');
+      if (!/^\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?$/.test(time) || !/^[a-f\d-]{36}$/i.test(id)) throw new Error('Invalid comment cursor.');
+      query = query.or(`created_at.lt.${time},and(created_at.eq.${time},id.lt.${id})`);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data || []).filter(row => !blocked.has(row.author_id)).reverse()
+      .map(row => ({ ...row, display_name: row.author?.display_name || 'Participant' }));
+  }
+
+  async addPostComment(postId, body, clientId) {
+    if (!this.user) throw new Error('Sign in to comment.');
+    const text = String(body || '').trim();
+    if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
+    await this.#prepareProfile();
+    const payload = { post_id: postId, author_id: this.user.id, body: text };
+    if (clientId) payload.id = clientId;
+    const { data, error } = await this.supabase.from('post_comments').insert(payload).select('*,author:profiles!author_id(display_name)').single();
+    if (error?.code === '23505' && clientId) {
+      const retry = await this.supabase.from('post_comments').select('*,author:profiles!author_id(display_name)').eq('id', clientId)
+        .eq('author_id', this.user.id).eq('post_id', postId).single();
+      if (!retry.error && retry.data?.body === text) return { ...retry.data, display_name: retry.data.author?.display_name || 'Participant' };
+    }
+    if (error) throw error;
+    return { ...data, display_name: data.author?.display_name || 'Participant' };
+  }
+
+  async deletePostComment(commentId) {
+    if (!this.user) throw new Error('Sign in to remove your comment.');
+    const { data, error } = await this.supabase.from('post_comments').delete()
+      .eq('id', commentId).eq('author_id', this.user.id).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data?.id) throw new Error('Comment unavailable, or you are not its author.');
+    return data;
+  }
+
   async listNotifications() {
     if (!this.user) return [];
     const data = [];
