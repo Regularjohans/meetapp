@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const source = (await readFile(new URL('../.github/scripts/prepare-appstore-build15.mjs', import.meta.url), 'utf8')).replace(/^import .*;\n/gm, '');
 const targetId = '66852511-2678-4ecd-a286-8f120bc7bdea';
-async function run({ mode = 'inspect', state = 'PREPARE_FOR_SUBMISSION', chinaAvailable = false, wrongBuild = false, alreadyPrepared = false } = {}) {
+async function run({ mode = 'inspect', state = 'PREPARE_FOR_SUBMISSION', stateAfterBuild, chinaAvailable = false, wrongBuild = false, alreadyPrepared = false } = {}) {
   const requests = [], reports = [];
   const version = { id: 'version', attributes: { versionString: '1.0', platform: 'IOS', appStoreState: state, appVersionState: state, releaseType: alreadyPrepared ? 'AFTER_APPROVAL' : 'MANUAL' } };
   const target = { id: wrongBuild ? 'unexpected-build' : targetId, attributes: { version: '18', processingState: 'VALID', expired: false } };
@@ -22,6 +22,7 @@ async function run({ mode = 'inspect', state = 'PREPARE_FOR_SUBMISSION', chinaAv
         assert.deepEqual(body.data.attributes, { available: false }); territories[0].attributes.available = false;
       } else if (path === '/v1/appStoreVersions/version/relationships/build') {
         assert.deepEqual(body, { data: { type: 'builds', id: targetId } }); selected = target;
+        if (stateAfterBuild) Object.assign(version.attributes, { appStoreState: stateAfterBuild, appVersionState: stateAfterBuild });
       } else if (path === '/v1/appStoreVersions/version') {
         assert.deepEqual(body.data.attributes, { releaseType: 'AFTER_APPROVAL' }); version.attributes.releaseType = 'AFTER_APPROVAL';
       } else throw new Error(`Unexpected mutation ${path}`);
@@ -84,4 +85,12 @@ test('withdrawn version accepts build 18 and automatic release without restartin
 test('already prepared draft is verified without redundant writes', async () => {
   const result = await run({ mode: 'prepare', alreadyPrepared: true });
   assert.ifError(result.error); assert.ok(result.requests.every(request => request.method === 'GET'));
+});
+test('Apple returning a withdrawn version to draft is allowed, but an active review transition is not', async () => {
+  const draft = await run({ mode: 'prepare', state: 'DEVELOPER_REJECTED', stateAfterBuild: 'PREPARE_FOR_SUBMISSION' });
+  assert.ifError(draft.error);
+  assert.equal(draft.reports[0].value.state, 'PREPARE_FOR_SUBMISSION');
+  const activeReview = await run({ mode: 'prepare', state: 'DEVELOPER_REJECTED', stateAfterBuild: 'WAITING_FOR_REVIEW' });
+  assert.match(activeReview.error?.message, /could not be verified/);
+  assert.equal(activeReview.reports.length, 0);
 });

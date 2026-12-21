@@ -114,7 +114,9 @@ if (mode === 'prepare') {
   if (availabilityAfter.attributes.availableInNewTerritories !== availability.attributes.availableInNewTerritories) throw new Error('Future-territory setting changed unexpectedly');
   const selected = (await api(`/v1/appStoreVersions/${version.id}/build`)).data;
   const verified = (await api(`/v1/appStoreVersions/${version.id}`)).data;
-  if (selected?.id !== build.id || selected.attributes.version !== buildNumber || verified.attributes.releaseType !== releaseType || verified.attributes.appStoreState !== current.attributes.appStoreState) throw new Error('Draft build/automatic-release selection could not be verified');
+  const expectedState = verified.attributes.appStoreState === current.attributes.appStoreState ||
+    (current.attributes.appStoreState === 'DEVELOPER_REJECTED' && verified.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
+  if (selected?.id !== build.id || selected.attributes.version !== buildNumber || verified.attributes.releaseType !== releaseType || !expectedState) throw new Error('Draft build/automatic-release selection could not be verified');
   Object.assign(report, { state: verified.attributes.appStoreState, appVersionState: verified.attributes.appVersionState,
     releaseType: verified.attributes.releaseType, chinaMainlandExcluded: true, otherTerritoriesUnchanged: true,
     selectedBuild: { id: build.id, number: buildNumber, processingState: selected.attributes.processingState } });
