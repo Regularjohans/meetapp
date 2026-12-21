@@ -3,7 +3,7 @@ import { SignJWT, importPKCS8 } from 'jose';
 
 const appId = '6849314407';
 const bundleId = 'app.wannajoin.mobile';
-const buildId = '267e2d0d-1573-4619-b0e7-773dc507e2b8';
+const buildId = '8c5ccbf9-7bbc-4338-bcec-c45702c2ed4a';
 const mode = process.env.EXTERNAL_TESTFLIGHT_MODE || 'inspect';
 if (!['inspect', 'prepare'].includes(mode)) throw new Error('Only inspect or prepare is supported; review submission is intentionally unavailable');
 const externalGroupName = 'Wanna Join? Beta';
@@ -56,7 +56,7 @@ const contactSummary = item => item ? { id: item.id, demoAccountRequired: item.a
 const app = (await api(`/v1/apps/${appId}?${fields('apps', 'name,bundleId,primaryLocale')}`)).data;
 if (app.attributes.bundleId !== bundleId) throw new Error('Unexpected app identity');
 const build = (await api(`/v1/builds/${buildId}?include=app,preReleaseVersion&${fields('builds', 'version,processingState,expired,usesNonExemptEncryption,buildAudienceType,app,preReleaseVersion')}`)).data;
-if (build.attributes.version !== '15' || build.relationships.app.data.id !== appId || build.attributes.expired || build.attributes.processingState !== 'VALID') throw new Error('Build 15 identity or eligibility changed');
+if (build.attributes.version !== '17' || build.relationships.app.data.id !== appId || build.attributes.expired || build.attributes.processingState !== 'VALID') throw new Error('Build 17 identity or eligibility changed');
 async function readGroups() {
   const groups = await all(`/v1/apps/${appId}/betaGroups?limit=200`);
   const summaries = [];
@@ -104,8 +104,8 @@ if (mode === 'prepare') {
   const buildLocale = buildLocales.find(row => row.attributes.locale === 'en-US');
   if (!betaLocale || !buildLocale) throw new Error('Expected existing en-US beta and build metadata');
   const description = 'Post activities you are about to start so people in your area can join.\n\nBrowse nearby activities, choose categories, join and comment, and keep upcoming and past meetups in one place. After meeting, share an experience with participant approval before publication.\n\nSign in with Google or Apple. For adults 18 and over.\nSupport: regularjohans@gmail.com';
-  const whatsNew = 'Please test build 15 with another person:\n\n- Sign in with Google or Apple, then close and reopen the app. Returning members should open Activities.\n- Create or edit an activity with category pills, a meeting time and a duration. Join, like and comment from the other phone.\n- Check Profile notification preferences and activity notifications.\n- Try meetup confirmation, including retrying after location permission was denied.\n- Share a meetup experience. Each participant should receive a request, preview the current text and approve or decline before it becomes public.\n- Check the Activities, Posts and Meetups tabs, profile, reporting and blocking.\n\nSend feedback through TestFlight or to regularjohans@gmail.com. Include your phone model and what happened.';
-  const reviewNotes = 'Wanna Join? lets adults 18 and over post activities they are about to start so people nearby can join.\n\nSign-in uses Continue with Google or Continue with Apple. There is no in-app email/password login form. Google review credentials belong on the Google provider screen opened by Continue with Google. Continue with Apple opens Apple sign-in. The app profile is created automatically after provider sign-in; no separate app password or profile-registration form is required. Confirm the age, Terms and Privacy acknowledgement at sign-in.\n\nBuild 15 opens Activities for returning signed-in members. Activities can be created, edited, joined, liked and commented on. Meetups contains upcoming and past participation, with a one-time location check for in-person meetup confirmation. Adding a map pin to an activity is optional. Shared experiences require each participant to preview and approve the current text before publication in Posts. Profile contains notification preferences and account deletion; reporting and blocking are available in the app.';
+  const whatsNew = 'Please test build 17 with another person:\n\n- Sign in with Google or Apple, then close and reopen the app. Returning members should open Activities; signed-out members should see Google and Apple sign-in. If startup temporarily fails, Try again should retry without signing you out.\n- Check the compact cards in Activities, Posts and Meetups. Tap a card to expand its details.\n- Create or edit an activity with category pills, a meeting time and a duration. Type a meeting address or choose any pin on the map, including somewhere away from your current location. Opening the map must not request GPS; Use my location is optional. Cancel should keep the previous pin. Join, like and comment from the other phone.\n- Check Profile notification preferences and activity notifications.\n- Try meetup confirmation, including retrying after location permission was denied.\n- Share a meetup experience. Each participant should receive a request, preview the current text and approve or decline before it becomes public.\n- Open your own experience in Posts and try Remove post. Cancel should keep it; confirming should remove it. Other participants must not be able to remove your post.\n- Check the Activities, Posts and Meetups tabs, profile, reporting and blocking.\n\nSend feedback through TestFlight or to regularjohans@gmail.com. Include your phone model and what happened.';
+  const reviewNotes = 'Wanna Join? lets adults 18 and over post activities they are about to start so people nearby can join.\n\nSign-in uses Continue with Google or Continue with Apple. There is no in-app email/password login form. Google review credentials belong on the Google provider screen opened by Continue with Google. Continue with Apple opens Apple sign-in. The app profile is created automatically after provider sign-in; no separate app password or profile-registration form is required. Confirm the age, Terms and Privacy acknowledgement at sign-in.\n\nBuild 17 opens Activities for returning signed-in members and shows social sign-in when a new sign-in is required. Temporary startup failures offer Try again without clearing the saved sign-in. Activities, Posts and Meetups use compact cards that expand when tapped. Activities can be created, edited, joined, liked and commented on. A meeting place can be a written address or a pin selected anywhere on the map. Opening the map does not request GPS; Use my location is optional. Meetups contains upcoming and past participation, with a separate one-time location check for in-person meetup confirmation. Shared experiences require each participant to preview and approve the current text before publication in Posts. Only the author can remove their own post, using Remove post and confirming; other participants cannot remove it. Profile contains notification preferences and account deletion; reporting and blocking are available in the app.';
   writableResources.add(`PATCH /v1/betaAppLocalizations/${betaLocale.id}`);
   writableResources.add(`PATCH /v1/betaBuildLocalizations/${buildLocale.id}`);
   if (betaLocale.attributes.description !== description) await api(`/v1/betaAppLocalizations/${betaLocale.id}`, { method: 'PATCH', body: { data: { type: 'betaAppLocalizations', id: betaLocale.id, attributes: { description } } } });
@@ -130,7 +130,7 @@ if (mode === 'prepare') {
       await api(`${groupPath}/relationships/builds`, { method: 'POST', body: { data: [{ type: 'builds', id: buildId }] } });
     } catch (error) {
       if (error.status !== 409) throw error;
-      preparationHolds.push({ step: 'Assign build 15 to external group', reason: error.message });
+      preparationHolds.push({ step: 'Assign build 17 to external group', reason: error.message });
     }
   }
   try {
@@ -168,6 +168,6 @@ const report = {
   reviewerAccessVerified: false, betaReviewSubmitted: false,
   remainingReviewBlocker: 'A working dedicated Google or Apple reviewer account must replace the obsolete app email/password review route in the designated demo account fields. Social sign-in is required; no reviewer access has been verified. Do not submit beta review yet.',
 };
-await mkdir('work/external-testflight-build15', { recursive: true });
-await writeFile(`work/external-testflight-build15/${mode}.json`, JSON.stringify(report, null, 2) + '\n');
+await mkdir('work/external-testflight-build17', { recursive: true });
+await writeFile(`work/external-testflight-build17/${mode}.json`, JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
