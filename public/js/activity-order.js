@@ -13,6 +13,12 @@ export function isCurrentActivity(activity, now = Date.now()) {
   return ['open', 'active'].includes(activity.status) && activityEnd(activity) > Number(now);
 }
 
+export function isPublicListing(activity, now = Date.now()) {
+  if (!['open', 'active'].includes(activity.status)) return false;
+  const cutoff = activity.start_time ? activityStart(activity) : activityEnd(activity);
+  return cutoff > Number(now);
+}
+
 export function partitionMeetups(activities, now = Date.now()) {
   const mine = activities.filter(activity => activity.my_participation);
   const isUpcoming = activity => isCurrentActivity(activity, now) &&

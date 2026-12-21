@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isCurrentActivity, partitionMeetups } from '../public/js/activity-order.js';
+import { isCurrentActivity, isPublicListing, partitionMeetups } from '../public/js/activity-order.js';
 
 const now = new Date('2026-12-20T12:00:00');
 const activity = (id, date, start, status = 'open', participation = 'joined') => ({
@@ -45,4 +45,14 @@ test('left or ended participation is history; other people’s plans are not my 
 test('missing time defaults to end of the day; malformed dates are not current listings', () => {
   assert.equal(isCurrentActivity({status:'open', activity_date:'2026-12-20'},now),true);
   assert.equal(isCurrentActivity({status:'open', activity_date:'bad-date'},now),false);
+});
+
+test('public activity list excludes activities once their meetup start time has passed', () => {
+  const pastMeetup = { ...activity('past', '2026-12-20', '11:30', 'open'), end_time: '12:30:00' };
+  const exactMeetup = { ...activity('exact', '2026-12-20', '12:00', 'open'), end_time: '13:00:00' };
+  const futureMeetup = { ...activity('future', '2026-12-20', '12:01', 'open'), end_time: '13:01:00' };
+  assert.equal(isPublicListing(pastMeetup, now), false);
+  assert.equal(isPublicListing(exactMeetup, now), false);
+  assert.equal(isPublicListing(futureMeetup, now), true);
+  assert.equal(isCurrentActivity(pastMeetup, now), true);
 });

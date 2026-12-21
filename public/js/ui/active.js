@@ -3,6 +3,7 @@ import { requestLiveGPS, getDemoGPS } from '../safety.js';
 import { partitionMeetups } from '../activity-order.js';
 import { store } from '../store.js';
 import { openModerationModal } from './moderation-modal.js';
+import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
 
 let refreshTimer = null;
 let activeGeneration = 0;
@@ -57,6 +58,7 @@ export async function renderActive(container, ctx) {
   container.querySelectorAll('[data-comments]').forEach(button => {
     button.onclick = () => ctx.navigate('comments', { activityId: button.dataset.comments, from: 'active' });
   });
+  bindActivityOwnerActions(container, activities, user, ctx, { from: 'active' });
   container.querySelectorAll('[data-view-post]').forEach(button => {
     button.onclick = () => ctx.navigate('feed', { postId: button.dataset.viewPost });
   });
@@ -226,7 +228,7 @@ function meetupCard(a, uid, past = false, expanded = false) {
     <div class="compact-card-body stack-sm">
     <p class="meetup-place">${escapeHtml(place)}</p>
     ${others.length ? `<p class="meetup-people">With ${others.map(p => escapeHtml(p.display_name || 'a participant')).join(', ')}</p>` : ''}
-    <button type="button" class="btn btn-outline btn-full" data-comments="${escapeHtml(a.id)}">Comments <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>
+    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
     <p class="meetup-next">${next}</p>
     ${!confirmed && others.length ? `
       ${!a.is_phone_call ? '<p class="hint compact-copy">Confirming uses your current location once to check that you’re nearby. It stays private.</p>' : ''}
@@ -266,7 +268,7 @@ function historyCard(a, uid, canShare, post, expanded) {
     </summary>
     <div class="compact-card-body stack-sm">
     <p class="meetup-place">${escapeHtml(place)}</p>
-    <button type="button" class="btn-link" data-comments="${escapeHtml(a.id)}">Comments <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>
+    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline" data-view-post="${escapeHtml(post.id)}">View experience</button>` : ''}
     </div>

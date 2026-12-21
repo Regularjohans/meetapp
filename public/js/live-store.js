@@ -288,6 +288,7 @@ export class LiveStore {
       .select(
         'id, creator_id, title, description, category, categories, city, meeting_spot, meeting_lat, meeting_lng, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, created_at, updated_at, host:profiles!creator_id(display_name, completed_count)'
       )
+      .is('deleted_at', null)
       .order('activity_date', { ascending: true })
       .order('start_time', { ascending: true });
 
@@ -785,6 +786,15 @@ export class LiveStore {
       .delete().eq('id', momentId).eq('author_id', this.user.id).select('id').maybeSingle();
     if (error) throw error;
     if (!data?.id) throw new Error('Post unavailable, or you are not its author.');
+    return data;
+  }
+
+  async deleteActivity(activityId) {
+    if (!this.user) throw new Error('Sign in to delete your activity.');
+    const { data, error } = await this.supabase.rpc('delete_activity', {
+      p_activity_id: activityId,
+    });
+    if (error) throw error;
     return data;
   }
 

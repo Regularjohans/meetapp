@@ -11,7 +11,6 @@ await context.route('**/post-actions-test', route => route.fulfill({ contentType
 const page = await context.newPage(), errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const own = () => page.locator('[data-post-id="own"]');
-const openMenu = async () => { await own().locator('[data-post-menu] > summary').click(); };
 try {
   await page.goto(`${origin}/post-actions-test`);
   await page.evaluate(async () => {
@@ -53,14 +52,15 @@ try {
     await f.render();
   });
   assert.equal(await own().getByRole('button', { name: 'Comment', exact: true }).isVisible(), true);
-  assert.equal(await own().getByRole('button', { name: 'Edit', exact: true }).isVisible(), false);
-  assert.equal(await page.locator('[data-post-id="other"] [data-post-menu]').count(), 0);
+  assert.equal(await own().getByRole('button', { name: 'Edit', exact: true }).isVisible(), true);
+  assert.equal(await own().getByRole('button', { name: 'Delete', exact: true }).isVisible(), true);
+  assert.equal(await page.locator('[data-post-id="other"] [data-edit-post], [data-post-id="other"] [data-remove-post]').count(), 0);
   assert.doesNotMatch(await page.locator('#app-view').innerText(), /Mutual-consent reflection/);
   assert.equal(await page.evaluate(() => fixture.calls.filter(call => call[0] === 'comments').length), 0);
-  await own().locator('[data-post-menu] > summary').focus(); await page.keyboard.press('Enter');
-  assert.equal(await own().getByRole('button', { name: 'Edit', exact: true }).isVisible(), true);
-  await page.keyboard.press('Escape');
-  assert.equal(await own().locator('[data-post-menu]').evaluate(menu => menu.open), false);
+  await own().getByRole('button', { name: 'Edit', exact: true }).focus(); await page.keyboard.press('Enter');
+  assert.equal(await own().getByLabel('Your experience', { exact: true }).isVisible(), true);
+  assert.equal(await own().evaluate(card => card.open), true, 'Editing must not collapse the post');
+  await own().getByRole('button', { name: 'Cancel', exact: true }).click();
 
   await page.evaluate(() => { fixture.failLoad = true; });
   await own().getByRole('button', { name: 'Comment', exact: true }).click();
@@ -86,9 +86,7 @@ try {
   }
   if (process.env.SCREENSHOT_DIR) {
     await mkdir(process.env.SCREENSHOT_DIR, { recursive: true });
-    await openMenu();
     await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/post-actions-and-comments.png`, fullPage: true });
-    await page.keyboard.press('Escape');
   }
   await own().locator('[data-comment-id="c1"] summary').click();
   await own().locator('[data-comment-report="c1"]').click();
@@ -98,13 +96,13 @@ try {
   await sentRow.locator('summary').click(); await sentRow.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
   await sentRow.waitFor({ state: 'detached' });
-  console.log('PASS: visible Comment, author menu, keyboard access, lazy loading, escaped comments, draft/retry ID, moderation, own comment removal and mobile layout.');
+  console.log('PASS: visible Comment/Edit/Delete, author-only controls, keyboard access, lazy loading, escaped comments, draft/retry ID, moderation, own comment removal and mobile layout.');
 
-  await openMenu(); await own().getByRole('button', { name: 'Edit', exact: true }).click();
+  await own().getByRole('button', { name: 'Edit', exact: true }).click();
   await own().getByLabel('Your experience', { exact: true }).fill('A revised experience.');
   await own().getByRole('button', { name: 'Cancel', exact: true }).click();
   assert.equal(await page.evaluate(() => fixture.calls.filter(call => call[0] === 'edit').length), 0);
-  await openMenu(); await own().getByRole('button', { name: 'Edit', exact: true }).click();
+  await own().getByRole('button', { name: 'Edit', exact: true }).click();
   await own().getByLabel('Your experience', { exact: true }).fill('A revised experience.');
   await page.evaluate(() => { fixture.failEdit = true; });
   await own().getByRole('button', { name: 'Send for approval', exact: true }).click();
@@ -116,11 +114,11 @@ try {
   assert.equal(await page.locator('#published-posts [data-post-id="own"]').count(), 0);
   assert.equal(await own().getByRole('button', { name: 'Comment', exact: true }).count(), 0);
   assert.equal(await page.evaluate(() => fixture.calls.filter(call => call[0] === 'edit').at(-1)[3]), 'revision-one');
-  await openMenu(); await own().getByRole('button', { name: 'Remove', exact: true }).click();
+  await own().getByRole('button', { name: 'Delete', exact: true }).click();
   await page.locator('[data-remove-confirm]').click();
   await own().waitFor({ state: 'detached' });
   assert.equal(await page.locator('#pending-posts').count(), 0);
-  console.log('PASS: edit cancel/failure preserves text, saved edit moves to private approvals with its revision, and author can remove it while pending.');
+  console.log('PASS: edit cancel/failure preserves text, saved edit moves to private approvals with its revision, and author can delete it while pending.');
 
   await page.evaluate(async () => { fixture.posts[0].id = 'own'; fixture.posts[0].author_id = 'me'; await fixture.render(); });
   await own().getByRole('button', { name: 'Comment', exact: true }).click();
@@ -133,7 +131,7 @@ try {
   await page.waitForTimeout(30);
   assert.equal(await page.locator('#app-view').innerText(), 'Activities');
   await page.evaluate(async () => { fixture.user = null; await fixture.render(); });
-  assert.equal(await page.locator('[data-post-comment], [data-post-menu]').count(), 0);
+  assert.equal(await page.locator('[data-post-comment], [data-edit-post], [data-remove-post]').count(), 0);
   assert.deepEqual(errors, []);
   console.log('PASS: late comment response cannot replace navigation, and signed-out visitors get no comment or author actions.');
 } finally { await browser.close(); }

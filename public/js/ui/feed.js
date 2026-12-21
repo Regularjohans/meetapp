@@ -104,8 +104,6 @@ export async function renderFeed(container, ctx) {
         preview.classList.toggle('hidden', editing);
         card.querySelector('[data-post-actions]')?.classList.toggle('hidden', editing);
         card.querySelector('[data-post-comment-area]')?.classList.toggle('hidden', editing);
-        const menu = editButton.closest('details');
-        if (menu) menu.open = false;
         if (editing) editForm.elements.reflection.focus();
       };
       editButton.onclick = () => toggleEditor(true);
@@ -120,15 +118,6 @@ export async function renderFeed(container, ctx) {
     }
     if (post.is_published && user) bindPostComments(card, post, user, ctx);
   }
-
-  container.querySelectorAll('[data-post-menu]').forEach(menu => {
-    menu.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); }
-    });
-    menu.addEventListener('focusout', event => {
-      if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
-    });
-  });
 
   container.querySelectorAll('[data-sim-consent]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -165,14 +154,13 @@ export async function renderFeed(container, ctx) {
       const post = moments.find(item => item.id === button.dataset.removePost && item.author_id === user?.id);
       const card = button.closest('[data-post-id]');
       if (!post || !card?.isConnected) return;
-      button.closest('[data-post-menu]').open = false;
       ctx.showModal(`<div class="stack-md" id="remove-post-dialog">
-        <h3 class="modal-title">Remove post?</h3>
-        <p class="compact-copy">This removes the post for everyone.</p>
+        <h3 class="modal-title">Delete post?</h3>
+        <p class="compact-copy">This deletes the post for everyone.</p>
         <p class="card-danger compact-copy hidden" role="alert" data-remove-error></p>
         <div class="row-wrap">
           <button type="button" class="btn btn-outline" data-remove-cancel>Cancel</button>
-          <button type="button" class="btn btn-danger" data-remove-confirm>Remove post</button>
+          <button type="button" class="btn btn-danger" data-remove-confirm>Delete post</button>
         </div>
       </div>`);
       const dialog = document.getElementById('remove-post-dialog');
@@ -183,7 +171,7 @@ export async function renderFeed(container, ctx) {
       confirm.onclick = async () => {
         if (confirm.disabled) return;
         confirm.disabled = cancel.disabled = true;
-        confirm.textContent = 'Removing…';
+        confirm.textContent = 'Deleting…';
         error.classList.add('hidden');
         try {
           await store.deletePublicMoment(post.id);
@@ -200,14 +188,14 @@ export async function renderFeed(container, ctx) {
           if (list && !list.children.length && !pending.length) {
             list.innerHTML = '<div class="card empty-state">No posts yet. Complete a meetup, then share your experience.</div>';
           }
-          ctx.showToast('Post removed.');
+          ctx.showToast('Post deleted.');
           ctx.refreshNotifications?.();
         } catch (err) {
           if (!dialog.isConnected) return;
-          error.textContent = err.message || 'Could not remove the post. Try again.';
+          error.textContent = err.message || 'Could not delete the post. Try again.';
           error.classList.remove('hidden');
           confirm.disabled = cancel.disabled = false;
-          confirm.textContent = 'Remove post';
+          confirm.textContent = 'Delete post';
         }
       };
     };
@@ -289,7 +277,7 @@ function renderPendingMoment(m, userId, expanded) {
         <button type="button" class="btn btn-primary" data-approve-moment="${escapeHtml(m.id)}">Approve</button>
         <button type="button" class="btn btn-outline" data-decline-moment="${escapeHtml(m.id)}">Decline</button>
       </div>` : ''}
-      ${isOwner ? `<div class="post-actions" data-post-actions>${renderAuthorMenu(m)}</div>${renderPostEditor(m)}` : ''}
+      ${isOwner ? `<div class="post-actions" data-post-actions>${renderAuthorActions(m)}</div>${renderPostEditor(m)}` : ''}
       ${renderPostError()}
         ${
           store.isDemoMode()
@@ -321,7 +309,7 @@ function renderPublishedMoment(m, currentUserId, expanded) {
       </div>
       <div class="post-actions" data-post-actions>
         ${currentUserId ? `<button type="button" class="btn btn-outline btn-sm" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}">Comment</button>` : ''}
-        ${isOwner ? renderAuthorMenu(m) : currentUserId ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>` : ''}
+        ${isOwner ? renderAuthorActions(m) : currentUserId ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>` : ''}
       </div>
       ${isOwner ? `${renderPostEditor(m)}${renderPostError()}` : ''}
       ${currentUserId ? `<div data-post-comment-area><section class="post-comments stack-sm hidden" id="post-comments-${escapeHtml(m.id)}" aria-label="Comments" data-post-comments></section></div>` : ''}
@@ -330,12 +318,9 @@ function renderPublishedMoment(m, currentUserId, expanded) {
   `;
 }
 
-function renderAuthorMenu(post) {
-  return `<details class="comment-menu post-menu" data-post-menu><summary aria-label="Post options">⋯</summary>
-    <div class="comment-actions">
-      <button type="button" class="btn-link" data-edit-post="${escapeHtml(post.id)}">Edit</button>
-      <button type="button" class="btn-link" data-remove-post="${escapeHtml(post.id)}">Remove</button>
-    </div></details>`;
+function renderAuthorActions(post) {
+  return `<button type="button" class="btn btn-outline btn-sm" data-edit-post="${escapeHtml(post.id)}">Edit</button>
+    <button type="button" class="btn btn-danger-outline btn-sm" data-remove-post="${escapeHtml(post.id)}">Delete</button>`;
 }
 
 function renderPostEditor(post) {

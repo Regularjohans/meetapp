@@ -1102,6 +1102,27 @@ export class DemoStore {
     return { id: momentId };
   }
 
+  async deleteActivity(activityId) {
+    this.#commentData();
+    const uid = this.state.profile?.id;
+    if (!uid) throw new Error('Sign in to delete your activity.');
+    const activity = this.state.activities.find(item => item.id === activityId);
+    if (!activity || activity.creator_id !== uid) {
+      throw new Error('Activity unavailable, or you are not its host.');
+    }
+    this.state.activities = this.state.activities.filter(item => item.id !== activityId);
+    this.state.participants = this.state.participants.filter(item => item.activity_id !== activityId);
+    this.state.activity_comments = this.state.activity_comments.filter(item => item.activity_id !== activityId);
+    this.state.activity_likes = this.state.activity_likes.filter(item => item.activity_id !== activityId);
+    this.state.activity_notifications = this.state.activity_notifications.filter(
+      note => !(note.activity_id === activityId && !note.post_id)
+    );
+    this.state.safety_flags = (this.state.safety_flags || []).filter(item => item.activity_id !== activityId);
+    this.save();
+    this.#commentNotify(activityId);
+    return { id: activityId };
+  }
+
   #retirePostApprovalRequests(moment) {
     this.#commentData();
     for (const note of this.state.activity_notifications) if (note.kind === 'post_approval_requested' && note.post_id === moment.id && !note.read_at && !this.#allowsNotification(note)) note.read_at = new Date().toISOString();

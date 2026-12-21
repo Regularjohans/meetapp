@@ -1,9 +1,10 @@
 import { escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { isCurrentActivity, activityStart } from '../activity-order.js';
+import { isPublicListing, activityStart } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { getActivityCategories, matchesActivityCategories } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
+import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
 
 const exploreState = {
   search: '',
@@ -48,7 +49,7 @@ export async function renderExplore(container, ctx) {
   ]);
 
   const upcoming = activities
-    .filter(a => isCurrentActivity(a))
+    .filter(a => isPublicListing(a))
     .sort((a, b) => activityStart(a) - activityStart(b));
 
   container.innerHTML = `
@@ -138,8 +139,8 @@ export async function renderExplore(container, ctx) {
           visible.length === 0
             ? renderSmartEmptyState(searchMatched.length)
             : exploreState.selectedDate === 'ALL'
-              ? renderGroupedByDate(visible)
-              : visible.map(renderBookingCard).join('')
+              ? renderGroupedByDate(visible, user?.id)
+              : visible.map(activity => renderBookingCard(activity, user?.id)).join('')
         }
       </div>
     `;
@@ -151,12 +152,18 @@ export async function renderExplore(container, ctx) {
       });
     });
 
-    resultsEl.querySelectorAll('[data-open-activity]').forEach((card) => {
+    resultsEl.querySelectorAll('[data-open-activity], [data-join-details]').forEach((card) => {
       card.addEventListener('click', () => {
-        const act = upcoming.find((x) => x.id === card.getAttribute('data-open-activity'));
+        const act = upcoming.find((x) => x.id === (card.dataset.openActivity || card.dataset.joinDetails));
         if (act) ctx.navigate('comments', { activityId: act.id, from: 'explore' });
       });
     });
+
+    bindActivityOwnerActions(resultsEl, upcoming, user, ctx, { onDeleted: id => {
+      const index = upcoming.findIndex(activity => activity.id === id);
+      if (index >= 0) upcoming.splice(index, 1);
+      updateResults();
+    } });
 
     resultsEl.querySelectorAll('[data-like-activity]').forEach(button => {
       const activity = upcoming.find(item => item.id === button.dataset.likeActivity);
@@ -196,7 +203,7 @@ export async function renderExplore(container, ctx) {
   updateResults();
 }
 
-function renderGroupedByDate(list) {
+function renderGroupedByDate(list, userId) {
   let lastDate = '';
   return list
     .map((a) => {
@@ -205,12 +212,12 @@ function renderGroupedByDate(list) {
           ? `<h2 class="date-group-heading">${escapeHtml(formatFriendlyDate(a.activity_date))}</h2>`
           : '';
       lastDate = a.activity_date;
-      return heading + renderBookingCard(a);
+      return heading + renderBookingCard(a, userId);
     })
     .join('');
 }
 
-function renderBookingCard(a) {
+function renderBookingCard(a, userId) {
   const joined = Boolean(a.my_participation);
   const full = a.participant_count >= a.max_people;
   const cats = getActivityCategories(a);
@@ -250,8 +257,12 @@ function renderBookingCard(a) {
       <p class="card-meta compact-copy">${spotLine}</p>
       ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
       <div class="row-between">
-        <button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">${joined ? 'Comments & details' : 'Join & details'}</button>
+        ${!joined && a.creator_id !== userId ? `<button type="button" class="btn btn-primary btn-sm" data-join-details="${escapeHtml(a.id)}">Join</button>` : '<span></span>'}
         ${renderActivityLike(a)}
+      </div>
+      <div class="content-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">Comment</button>
+        ${renderActivityOwnerActions(a, userId)}
       </div>
     </div>
     </details>

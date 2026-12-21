@@ -58,6 +58,12 @@ class StoreFacade {
     return res;
   }
 
+  async deleteActivity(activityId) {
+    const res = await this.impl.deleteActivity(activityId);
+    this.notify();
+    return res;
+  }
+
   async setActivityLiked(activityId, liked) {
     const res = await this.impl.setActivityLiked(activityId, liked);
     this.notify();

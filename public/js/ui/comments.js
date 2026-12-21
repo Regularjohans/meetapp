@@ -3,6 +3,7 @@ import { isCurrentActivity } from '../activity-order.js';
 import { store } from '../store.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
+import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
 
 const PAGE_SIZE = 50;
 const MAX_BODY = 2000;
@@ -104,7 +105,6 @@ export async function renderComments(container, ctx) {
         <h1 class="section-heading">${escapeHtml(activity.title)}</h1>
         ${user ? `<details class="comment-menu"><summary aria-label="Activity options">⋯</summary>
           <div class="comment-actions">
-            ${isHost ? '<button type="button" class="btn-link" id="comments-edit-activity">Edit activity</button>' : ''}
             <button type="button" class="btn-link" id="comments-mute">${muted ? 'Unmute notifications' : 'Mute notifications'}</button>
             ${joined() ? '<button type="button" class="btn-link" id="comments-leave">Leave activity</button>' : ''}
             ${!isHost ? '<button type="button" class="btn-link" id="comments-report-activity">Report / Block</button>' : ''}
@@ -119,10 +119,14 @@ export async function renderComments(container, ctx) {
       ${names.length ? `<p class="meetup-people">${escapeHtml(names.join(', '))}</p>` : ''}
       ${joined() ? `<div class="row-between"><span class="pill">Joined</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
         canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? 'Activity full' : 'Join activity'}</button>` : '<span class="pill pill-neutral">Activity ended</span>'}
-      <div class="activity-detail-actions">${renderActivityLike(activity)}</div>`;
+      <div class="activity-detail-actions">${renderActivityLike(activity)}</div>
+      ${user ? `<div class="content-actions"><button type="button" class="btn btn-outline btn-sm" id="comments-focus">Comment</button>${renderActivityOwnerActions(activity, user.id)}</div>` : ''}`;
     bindActivityLike(container.querySelector('[data-like-activity]'), activity, user, ctx, { from: returnTab });
-    const editButton = container.querySelector('#comments-edit-activity');
-    if (editButton) editButton.onclick = () => ctx.navigate('post', { activityId, from: returnTab });
+    const editButton = container.querySelector('[data-edit-activity]');
+    if (editButton) editButton.id = 'comments-edit-activity';
+    bindActivityOwnerActions(container.querySelector('#comments-activity'), [activity], user, ctx, { from: returnTab });
+    const commentButton = container.querySelector('#comments-focus');
+    if (commentButton) commentButton.onclick = () => container.querySelector('#comment-body')?.focus();
     markUpdatesRead();
     markEngagementRead();
     markDiscoveryRead();

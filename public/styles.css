@@ -1104,8 +1104,7 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .compact-card .booking-footer .hint { font-size: .72rem; }
 .compact-card .booking-footer .pill { max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .compact-card-body .host-line { flex-wrap: wrap; }
-.post-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.post-actions > .post-menu:only-child { margin-left: auto; }
+.post-actions, .content-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .post-comments { padding-top: 12px; border-top: 1px solid var(--border); }
 .post-comment-entry { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .86rem; }
 #upcoming-meetups, #meetup-history, #published-posts { gap: 8px; }
