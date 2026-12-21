@@ -15,6 +15,7 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - Posts shows people’s experiences from their activities.
 - Meetups shows the nearest upcoming meetup first, then later upcoming plans, with past meetups below in newest-first order.
 - **Continue with Google** and **Continue with Apple** sign in or create the app account. No separate app email/password flow or mandatory profile-creation screen. Preserve the existing age/Terms consent.
+- Google/Apple verifies the person signing in; Wanna Join automatically creates its own app identity to associate their activities, posts and participation. Deleting the Wanna Join account removes its app data, not the person's Google or Apple account.
 - A normal app launch opens **Activities** for a signed-in user, or the Google/Apple sign-in screen for a signed-out user. A deliberate notification link opens its activity or post after sign-in. Profile setup and phone notification registration must not block opening the app.
 
 ## Activities and communication
@@ -53,6 +54,14 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - Make routine implementation decisions within this agreed scope without repeatedly reopening settled choices.
 - Do not launch in mainland China.
 
+## App Store release
+
+On 21 December, Johan requested **build 18** with **automatic release after Apple approval**. Keep mainland China excluded. Julie will make Apple's requested recording on a physical iPhone; complete that evidence and reviewer-access checks before submitting.
+
+## Future billing discussion — not approved implementation
+
+The current app is free and has no billing or subscriptions. A possible future plan is to use App Store / Google Play subscriptions linked to the user's app entitlement. This is a discussion only, not approval to implement payments. If introduced, provide **Manage subscription** and **Restore purchases**. Deleting the Wanna Join account does not itself cancel a store subscription; cancellation must be handled separately through the store.
+
 ## Reviewer access
 
-The personal Google account remains private. On 21 December, Johan completed and the Google account page confirmed **wannajoinsupport@gmail.com** as a separate account. He wants this address for app support and reviewer access; the app login check, store-review sign-in fields and support-address rollout are still pending. Never put passwords in project files or release notes. Keep reviewer-access administration separate from the ordinary Google/Apple app login flow.
+The personal Google account remains private. On 21 December, Johan completed and the Google account page confirmed **wannajoinsupport@gmail.com** as a separate account. He wants this address for app support and reviewer access; its first Google sign-in to Wanna Join was verified on 21 December. The user authorized the dedicated account’s current password in both stores’ private reviewer fields. Google saved the updated instructions; read-only Apple checks confirmed the expected username and a populated password for both App Store and TestFlight. Fresh password login and the bundled support-address rollout remain pending. Never put passwords in project files or release notes. Keep reviewer-access administration separate from the ordinary Google/Apple app login flow.
