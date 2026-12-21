@@ -1,7 +1,14 @@
-name: Prepare Wanna Join App Store Draft Build 17
+name: Prepare Wanna Join App Store Draft Build 18
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Inspect only, or select build 18 and release automatically after approval
+        required: true
+        default: inspect
+        type: choice
+        options: [inspect, prepare]
   push:
     branches: [codex/launch-readiness]
     paths:
@@ -12,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: wannajoin-store-draft17
+  group: wannajoin-store-draft18
   cancel-in-progress: false
 
 jobs:
@@ -28,8 +35,9 @@ jobs:
           node-version: '22'
       - name: Install Apple token signing library
         run: npm install --no-save --package-lock=false jose@6.3.1
-      - name: Exclude only China mainland and select valid build 17 for existing manual-release draft
+      - name: Inspect or prepare build 18 automatic-release draft
         env:
+          APPSTORE_DRAFT_MODE: ${{ inputs.mode }}
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -38,6 +46,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wannajoin-appstore-draft17
+          name: wannajoin-appstore-draft18
           retention-days: 7
-          path: work/appstore-draft17/*.json
+          path: work/appstore-draft18/*.json
