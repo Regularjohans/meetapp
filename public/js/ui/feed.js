@@ -2,22 +2,26 @@ import { escapeHtml, formatFriendlyDate } from '../constants.js';
 import { store } from '../store.js';
 import { openModerationModal } from './moderation-modal.js';
 import { bindPostComments } from './post-comments.js';
+import { getAreaFilter, matchesAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 export async function renderFeed(container, ctx) {
   // Capture the read cutoff before loading the posts; a later publication stays unread.
   const notices = await store.listNotifications().catch(() => []);
-  const [moments, user] = await Promise.all([
+  const [moments, user, profile] = await Promise.all([
     store.listPublicMoments(),
     store.getSessionUser(),
+    store.getProfile().catch(() => null),
   ]);
+  const areaFilter = getAreaFilter();
 
   const focusedId = ctx.params?.postId;
   const pending = moments.filter(m => !m.is_published && user &&
     (m.author_id === user.id || (m.participant_ids || []).includes(user.id))).sort((a, b) =>
       Number(b.id === focusedId) - Number(a.id === focusedId) ||
       Number(needsApproval(b, user.id)) - Number(needsApproval(a, user.id)));
-  const published = moments.filter(m => m.is_published).sort((a, b) =>
-    (b.published_at || b.created_at || '').localeCompare(a.published_at || a.created_at || ''));
+  const published = moments
+    .filter(m => m.is_published && matchesAreaFilter(m, areaFilter, profile?.home_city))
+    .sort((a, b) => (b.published_at || b.created_at || '').localeCompare(a.published_at || a.created_at || ''));
 
   container.innerHTML = `
     <div>
@@ -28,6 +32,7 @@ export async function renderFeed(container, ctx) {
     </div>
 
     <button type="button" id="share-experience" class="btn btn-outline">Share an experience</button>
+    ${areaFilter.radiusKm ? `<div class="row-between"><span class="hint compact-copy">${escapeHtml(describeAreaFilter(areaFilter, profile?.home_city))}</span><button type="button" class="btn-link" id="feed-area-settings">Area settings</button></div>` : ''}
     ${focusedId && !moments.some(m => m.id === focusedId) ? '<p class="card compact-copy">This post is no longer available.</p>' : ''}
 
     ${
@@ -54,6 +59,8 @@ export async function renderFeed(container, ctx) {
     await ctx.navigate('active');
     document.getElementById('meetup-history')?.scrollIntoView({ block: 'start' });
   };
+  const feedAreaBtn = container.querySelector('#feed-area-settings');
+  if (feedAreaBtn) feedAreaBtn.onclick = () => ctx.navigate('me');
 
   const saving = new Set();
   const saveDecision = async (post, action, reflection) => {

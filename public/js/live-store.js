@@ -720,7 +720,7 @@ export class LiveStore {
     const { data, error } = await this.supabase
       .from('public_moments')
       .select(
-        'id, activity_id, author_id, reflection, participant_ids, location_confirmed, approved_by, declined_by, content_revision, is_published, published_at, created_at, author:profiles!author_id(display_name), activity:activities(title, category, city, activity_date)'
+        'id, activity_id, author_id, reflection, participant_ids, location_confirmed, approved_by, declined_by, content_revision, is_published, published_at, created_at, author:profiles!author_id(display_name), activity:activities(title, category, city, activity_date, is_phone_call, meeting_lat, meeting_lng)'
       )
       .order('created_at', { ascending: false });
 
@@ -737,6 +737,9 @@ export class LiveStore {
         category: m.activity?.category || 'Other',
         city: m.activity?.city || '',
         activity_date: m.activity?.activity_date || '',
+        is_phone_call: Boolean(m.activity?.is_phone_call),
+        meeting_lat: m.activity?.meeting_lat ?? null,
+        meeting_lng: m.activity?.meeting_lng ?? null,
         participant_names: [],
         participant_ids: m.participant_ids || [],
         declined_by: m.declined_by || [],

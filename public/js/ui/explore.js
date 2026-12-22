@@ -5,6 +5,7 @@ import { store } from '../store.js';
 import { getActivityCategories, matchesActivityCategories } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
+import { getAreaFilter, matchesAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 const exploreState = {
   search: '',
@@ -43,13 +44,15 @@ export async function renderExplore(container, ctx) {
     exploreState.categories.clear();
   }
 
-  const [activities, user] = await Promise.all([
+  const [activities, user, profile] = await Promise.all([
     store.listActivities(),
     store.getSessionUser(),
+    store.getProfile().catch(() => null),
   ]);
+  const areaFilter = getAreaFilter();
 
   const upcoming = activities
-    .filter(a => isPublicListing(a))
+    .filter(a => isPublicListing(a) && matchesAreaFilter(a, areaFilter, profile?.home_city))
     .sort((a, b) => activityStart(a) - activityStart(b));
 
   container.innerHTML = `
@@ -76,10 +79,13 @@ export async function renderExplore(container, ctx) {
       >×</button>
     </div>
     <div id="explore-category-picker"></div>
+    ${areaFilter.radiusKm ? `<div class="row-between"><span class="hint compact-copy">${escapeHtml(describeAreaFilter(areaFilter, profile?.home_city))}</span><button type="button" class="btn-link" id="explore-area-settings">Area settings</button></div>` : ''}
     <div id="explore-results" class="stack-md"></div>
   `;
 
   container.querySelector('#create-activity').onclick = () => ctx.navigate('post');
+  const areaBtn = container.querySelector('#explore-area-settings');
+  if (areaBtn) areaBtn.onclick = () => ctx.navigate('me');
 
   const searchInput = container.querySelector('#explore-search-input');
   const clearBtn = container.querySelector('#explore-search-clear');
@@ -152,10 +158,44 @@ export async function renderExplore(container, ctx) {
       });
     });
 
-    resultsEl.querySelectorAll('[data-open-activity], [data-join-details]').forEach((card) => {
-      card.addEventListener('click', () => {
-        const act = upcoming.find((x) => x.id === (card.dataset.openActivity || card.dataset.joinDetails));
+    resultsEl.querySelectorAll('[data-open-activity]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = upcoming.find((x) => x.id === btn.dataset.openActivity);
         if (act) ctx.navigate('comments', { activityId: act.id, from: 'explore' });
+      });
+    });
+
+    resultsEl.querySelectorAll('[data-join-activity]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!user) {
+          ctx.requireAuth('explore');
+          return;
+        }
+        const id = btn.dataset.joinActivity;
+        btn.disabled = true;
+        try {
+          await store.joinActivity(id);
+          ctx.showToast('Joined!');
+          await renderExplore(container, ctx);
+        } catch (err) {
+          ctx.showToast(err.message || 'Could not join activity.', true);
+          btn.disabled = false;
+        }
+      });
+    });
+
+    resultsEl.querySelectorAll('[data-leave-activity]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.leaveActivity;
+        btn.disabled = true;
+        try {
+          await store.leaveActivity(id);
+          ctx.showToast('Left activity.');
+          await renderExplore(container, ctx);
+        } catch (err) {
+          ctx.showToast(err.message || 'Could not leave activity.', true);
+          btn.disabled = false;
+        }
       });
     });
 
@@ -254,10 +294,14 @@ function renderBookingCard(a, userId) {
     </summary>
     <div class="compact-card-body stack-sm">
       ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
-      <p class="card-meta compact-copy">${spotLine}</p>
+      <p class="card-meta compact-copy">${spotLine} · ${a.participant_count} / ${a.max_people} people</p>
       ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
       <div class="row-between">
-        ${!joined && a.creator_id !== userId ? `<button type="button" class="btn btn-primary btn-sm" data-join-details="${escapeHtml(a.id)}">Join</button>` : '<span></span>'}
+        ${!joined && !full && a.creator_id !== userId
+          ? `<button type="button" class="btn btn-primary btn-sm" data-join-activity="${escapeHtml(a.id)}">Join</button>`
+          : joined && a.creator_id !== userId
+            ? `<button type="button" class="btn btn-outline btn-sm" data-leave-activity="${escapeHtml(a.id)}">Leave</button>`
+            : '<span></span>'}
         ${renderActivityLike(a)}
       </div>
       <div class="content-actions">

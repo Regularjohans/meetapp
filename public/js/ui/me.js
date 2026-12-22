@@ -2,6 +2,7 @@ import { unregisterNativeNotifications, getNativeNotificationStatus, registerPus
 import { escapeHtml } from '../constants.js';
 import { store } from '../store.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
+import { DISTANCE_OPTIONS, getAreaFilter, saveAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 export async function renderMe(container, ctx) {
   cleanupCategoryPickers();
@@ -21,6 +22,7 @@ export async function renderMe(container, ctx) {
     user ? getNativeNotificationStatus(store).catch(() => ({ status: 'unavailable' })) : { status: 'unavailable' },
   ]);
   const isDemo = store.isDemoMode();
+  const areaFilter = getAreaFilter();
 
   container.innerHTML = `
     <div>
@@ -94,6 +96,22 @@ export async function renderMe(container, ctx) {
             <p id="me-phone-status" class="hint compact-copy">${phoneStatus.status === 'denied' ? 'Allow notifications for Wanna Join? in your phone’s settings.' : ''}</p>
             ${phoneStatus.status === 'denied' ? '' : '<button type="button" id="me-enable-phone-notifications" class="btn btn-outline btn-sm">Enable phone notifications</button>'}
           </div>` : ''}
+        </div>
+      </details>
+      <details class="disclosure card" id="me-area-filter">
+        <summary>Area &amp; distance</summary>
+        <div class="disclosure-body stack-md">
+          <p class="hint compact-copy" id="me-area-summary">Applies to both Activities and Posts: ${escapeHtml(describeAreaFilter(areaFilter, profile?.home_city))}</p>
+          <div class="field">
+            <label class="label" for="me-distance-radius">Max distance</label>
+            <select id="me-distance-radius" class="input">
+              ${DISTANCE_OPTIONS.map((km) => `<option value="${km ?? ''}" ${areaFilter.radiusKm === km ? 'selected' : ''}>${km ? `Within ${km} km` : 'Any distance'}</option>`).join('')}
+            </select>
+          </div>
+          <div class="row-wrap">
+            <button type="button" id="me-area-map-btn" class="btn btn-outline btn-sm">${areaFilter.lat != null ? 'Change area pin' : 'Choose area on map'}</button>
+            ${areaFilter.lat != null ? '<button type="button" id="me-area-clear-pin" class="btn btn-outline btn-sm">Clear pin</button>' : ''}
+          </div>
         </div>
       </details>
     `
@@ -259,6 +277,42 @@ export async function renderMe(container, ctx) {
     resetBtn.addEventListener('click', () => {
       store.resetDemo();
       ctx.showToast('Demo data restored to initial 6 activities.');
+      renderMe(container, ctx);
+    });
+  }
+
+  const radiusSelect = container.querySelector('#me-distance-radius');
+  if (radiusSelect) {
+    radiusSelect.addEventListener('change', () => {
+      const current = getAreaFilter();
+      const val = radiusSelect.value ? Number(radiusSelect.value) : null;
+      const updated = saveAreaFilter({ ...current, radiusKm: val });
+      const summary = container.querySelector('#me-area-summary');
+      if (summary) summary.textContent = `Applies to both Activities and Posts: ${describeAreaFilter(updated, profile?.home_city)}`;
+      ctx.showToast('Distance filter updated.');
+    });
+  }
+
+  const areaMapBtn = container.querySelector('#me-area-map-btn');
+  if (areaMapBtn) {
+    areaMapBtn.addEventListener('click', async () => {
+      const { chooseMeetingPoint } = await import('./meeting-map.js');
+      const current = getAreaFilter();
+      const pin = await chooseMeetingPoint(ctx, current.lat != null && current.lng != null ? { lat: current.lat, lng: current.lng } : null);
+      if (pin) {
+        saveAreaFilter({ ...current, lat: pin.lat, lng: pin.lng, radiusKm: current.radiusKm || 25 });
+        ctx.showToast('Area center saved.');
+        renderMe(container, ctx);
+      }
+    });
+  }
+
+  const clearPinBtn = container.querySelector('#me-area-clear-pin');
+  if (clearPinBtn) {
+    clearPinBtn.addEventListener('click', () => {
+      const current = getAreaFilter();
+      saveAreaFilter({ ...current, lat: null, lng: null });
+      ctx.showToast('Area pin cleared.');
       renderMe(container, ctx);
     });
   }

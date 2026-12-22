@@ -920,7 +920,15 @@ export class DemoStore {
       .filter(
         (m) => !blockedIds.has(m.author_id) && (m.is_published || m.participant_ids.includes(uid))
       )
-      .map((m) => structuredClone(m))
+      .map((m) => {
+        const linked = this.state.activities.find((a) => a.id === m.activity_id);
+        return {
+          ...structuredClone(m),
+          is_phone_call: Boolean(m.is_phone_call ?? linked?.is_phone_call),
+          meeting_lat: m.meeting_lat ?? linked?.meeting_lat ?? null,
+          meeting_lng: m.meeting_lng ?? linked?.meeting_lng ?? null,
+        };
+      })
       .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   }
 
