@@ -568,7 +568,6 @@ export class DemoStore {
     }
   }
 
-  async startPhoneCallSession(activityId) { return this.submitCheckIn(activityId); }
 
   async completeActivity(activityId) {
     const act = this.state.activities.find((a) => a.id === activityId);

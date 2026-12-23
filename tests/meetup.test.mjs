@@ -15,10 +15,6 @@ test('check-in sends one fresh position to the server and no photo',async()=>{
  assert.deepEqual(await s.submitCheckIn('activity',{lat:59.91,lng:10.75,accuracy:12,capturedAt:stamp,photoBlob:'ignored'}),{confirmed:true});
  assert.deepEqual(calls,[{name:'confirm_meetup',args:{p_activity_id:'activity',p_lat:59.91,p_lng:10.75,p_accuracy:12,p_captured_at:stamp}}]);
 });
-test('phone confirmation sends no coordinates',async()=>{
- const {s,calls}=live();await s.startPhoneCallSession('call');
- assert.equal(calls[0].args.p_lat,null);assert.equal(calls[0].args.p_captured_at,null);
-});
 test('failed confirmation and end meetup are surfaced',async()=>{
  const {s}=live({error:new Error('Network unavailable')});
  await assert.rejects(s.submitCheckIn('a'),/Network unavailable/);

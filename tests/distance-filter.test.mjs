@@ -28,11 +28,16 @@ test('matchesAreaFilter filters by radius and falls back to city uniformly', () 
   const far = { city: 'Stockholm', meeting_lat: 59.3293, meeting_lng: 18.0686 };
   const unpinnedStockholm = { city: 'Stockholm', meeting_lat: null, meeting_lng: null };
   const unpinnedOslo = { city: 'Oslo', meeting_lat: null, meeting_lng: null };
+  const unpinnedNoCity = { city: '', meeting_lat: null, meeting_lng: null };
 
   assert.equal(matchesAreaFilter(nearby, osloCenter, 'Oslo'), true);
   assert.equal(matchesAreaFilter(far, osloCenter, 'Oslo'), false);
   assert.equal(matchesAreaFilter(unpinnedStockholm, osloCenter, 'Oslo'), false);
   assert.equal(matchesAreaFilter(unpinnedOslo, osloCenter, 'Oslo'), true);
+  assert.equal(matchesAreaFilter(unpinnedNoCity, osloCenter, 'Oslo'), false);
+  assert.equal(matchesAreaFilter(unpinnedNoCity, { radiusKm: 10, lat: null, lng: null }, 'Oslo'), false);
+  assert.equal(matchesAreaFilter(unpinnedStockholm, osloCenter, ''), false);
+  assert.equal(matchesAreaFilter(unpinnedNoCity, { radiusKm: 10, lat: null, lng: null }, ''), true);
   assert.equal(matchesAreaFilter(far, { radiusKm: null, lat: null, lng: null }, 'Oslo'), true);
 });
 

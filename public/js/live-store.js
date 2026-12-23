@@ -369,7 +369,10 @@ export class LiveStore {
       role: 'host',
       status: 'joined',
     });
-    if (partErr) throw partErr;
+    if (partErr) {
+      await this.deleteActivity(activity.id).catch(() => {});
+      throw partErr;
+    }
 
     return activity;
   }
@@ -439,10 +442,6 @@ export class LiveStore {
     });
     if (error) throw error;
     return data;
-  }
-
-  async startPhoneCallSession(activityId) {
-    return this.submitCheckIn(activityId);
   }
 
   async completeActivity(activityId) {

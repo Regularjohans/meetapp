@@ -51,12 +51,14 @@ export function describeAreaFilter(filter, fallbackCity = '') {
 export function matchesAreaFilter(item, filter, fallbackCity = '') {
   if (!filter?.radiusKm) return true;
   if (!item) return true;
-  if (filter.lat != null && filter.lng != null && item.meeting_lat != null && item.meeting_lng != null) {
+  const hasFilterPin = filter.lat != null && filter.lng != null;
+  if (hasFilterPin && item.meeting_lat != null && item.meeting_lng != null) {
     return haversineKm(filter.lat, filter.lng, Number(item.meeting_lat), Number(item.meeting_lng)) <= filter.radiusKm;
   }
   const targetCity = String(fallbackCity || '').trim().toLowerCase();
   const itemCity = String(item.city || '').trim().toLowerCase();
   if (targetCity && itemCity) return itemCity === targetCity;
+  if (hasFilterPin || targetCity) return false;
   return true;
 }
 

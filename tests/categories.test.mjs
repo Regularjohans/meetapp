@@ -127,3 +127,21 @@ test('live create never retries by dropping categories when the server rejects t
   await assert.rejects(store.createActivity({ ...details, categories: ['#freeform'] }));
   assert.equal(calls, 1, 'invalid custom categories are rejected before any network request');
 });
+
+test('live create rolls back orphaned activity if inserting host participant fails', async () => {
+  const store = new LiveStore(); store.user = { id: 'host' }; store.profile = { id: 'host' };
+  const rpcCalls = [];
+  const failure = new Error('Participant insert failed');
+  store.supabase = {
+    from(table) {
+      if (table === 'activities') {
+        return { insert(payload) { return { select() { return { single: async () => ({ data: { id: 'orphan-act', ...payload }, error: null }) }; } }; } };
+      }
+      assert.equal(table, 'participants');
+      return { insert: async () => ({ error: failure }) };
+    },
+    rpc: async (name, args) => { rpcCalls.push({ name, args }); return { data: { id: args.p_activity_id }, error: null }; },
+  };
+  await assert.rejects(store.createActivity({ ...details, categories: ['Walk'] }), error => error === failure);
+  assert.deepEqual(rpcCalls, [{ name: 'delete_activity', args: { p_activity_id: 'orphan-act' } }]);
+});

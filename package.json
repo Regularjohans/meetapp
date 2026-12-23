@@ -1,6 +1,6 @@
 {
   "name": "meetapp",
-  "version": "1.0.18",
+  "version": "1.0.21",
   "private": true,
   "type": "module",
   "description": "Wanna Join? — calm, activity-first PWA & native mobile app for real-world human meetups",

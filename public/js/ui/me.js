@@ -296,13 +296,23 @@ export async function renderMe(container, ctx) {
   const areaMapBtn = container.querySelector('#me-area-map-btn');
   if (areaMapBtn) {
     areaMapBtn.addEventListener('click', async () => {
-      const { chooseMeetingPoint } = await import('./meeting-map.js');
-      const current = getAreaFilter();
-      const pin = await chooseMeetingPoint(ctx, current.lat != null && current.lng != null ? { lat: current.lat, lng: current.lng } : null);
-      if (pin) {
-        saveAreaFilter({ ...current, lat: pin.lat, lng: pin.lng, radiusKm: current.radiusKm || 25 });
-        ctx.showToast('Area center saved.');
-        renderMe(container, ctx);
+      if (areaMapBtn.disabled) return;
+      areaMapBtn.disabled = true;
+      try {
+        const { chooseMeetingPoint } = await import('./meeting-map.js');
+        if (!areaMapBtn.isConnected) return;
+        const current = getAreaFilter();
+        const initialPin = current.lat != null && current.lng != null ? { lat: current.lat, lng: current.lng } : null;
+        const pin = await chooseMeetingPoint({ initialPin, ctx, isCurrent: () => areaMapBtn.isConnected });
+        if (pin && areaMapBtn.isConnected) {
+          saveAreaFilter({ ...current, lat: pin.lat, lng: pin.lng, radiusKm: current.radiusKm || 25 });
+          ctx.showToast('Area center saved.');
+          renderMe(container, ctx);
+        }
+      } catch (err) {
+        if (areaMapBtn.isConnected) ctx.showToast(err?.message || 'Could not open the map. Please try again.', true);
+      } finally {
+        if (areaMapBtn.isConnected) areaMapBtn.disabled = false;
       }
     });
   }

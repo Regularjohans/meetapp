@@ -38,6 +38,9 @@ function matchesSearch(a, rawQuery) {
 
 export async function renderExplore(container, ctx) {
   cleanupCategoryPickers();
+  const expandedIds = new Set(
+    Array.from(container.querySelectorAll('details[data-activity-card][open]')).map(el => el.dataset.activityCard)
+  );
   if (ctx.params?.selectedDate) {
     exploreState.selectedDate = ctx.params.selectedDate;
     exploreState.search = '';
@@ -96,6 +99,12 @@ export async function renderExplore(container, ctx) {
   });
 
   function updateResults() {
+    if (resultsEl.children.length > 0) {
+      for (const el of resultsEl.querySelectorAll('details[data-activity-card]')) {
+        if (el.open) expandedIds.add(el.dataset.activityCard);
+        else expandedIds.delete(el.dataset.activityCard);
+      }
+    }
     clearBtn.classList.toggle('hidden', !exploreState.search);
 
     const searchMatched = upcoming.filter(a => matchesSearch(a, exploreState.search) && matchesActivityCategories(a, exploreState.categories));
@@ -145,8 +154,8 @@ export async function renderExplore(container, ctx) {
           visible.length === 0
             ? renderSmartEmptyState(searchMatched.length)
             : exploreState.selectedDate === 'ALL'
-              ? renderGroupedByDate(visible, user?.id)
-              : visible.map(activity => renderBookingCard(activity, user?.id)).join('')
+              ? renderGroupedByDate(visible, user?.id, expandedIds)
+              : visible.map(activity => renderBookingCard(activity, user?.id, expandedIds.has(activity.id))).join('')
         }
       </div>
     `;
@@ -174,9 +183,12 @@ export async function renderExplore(container, ctx) {
         const id = btn.dataset.joinActivity;
         btn.disabled = true;
         try {
+          const scrollY = window.scrollY;
           await store.joinActivity(id);
+          Promise.resolve(ctx.onJoined?.()).catch(() => {});
           ctx.showToast('Joined!');
           await renderExplore(container, ctx);
+          window.scrollTo(0, scrollY);
         } catch (err) {
           ctx.showToast(err.message || 'Could not join activity.', true);
           btn.disabled = false;
@@ -189,9 +201,11 @@ export async function renderExplore(container, ctx) {
         const id = btn.dataset.leaveActivity;
         btn.disabled = true;
         try {
+          const scrollY = window.scrollY;
           await store.leaveActivity(id);
           ctx.showToast('Left activity.');
           await renderExplore(container, ctx);
+          window.scrollTo(0, scrollY);
         } catch (err) {
           ctx.showToast(err.message || 'Could not leave activity.', true);
           btn.disabled = false;
@@ -243,7 +257,7 @@ export async function renderExplore(container, ctx) {
   updateResults();
 }
 
-function renderGroupedByDate(list, userId) {
+function renderGroupedByDate(list, userId, expandedIds = new Set()) {
   let lastDate = '';
   return list
     .map((a) => {
@@ -252,19 +266,19 @@ function renderGroupedByDate(list, userId) {
           ? `<h2 class="date-group-heading">${escapeHtml(formatFriendlyDate(a.activity_date))}</h2>`
           : '';
       lastDate = a.activity_date;
-      return heading + renderBookingCard(a, userId);
+      return heading + renderBookingCard(a, userId, expandedIds.has(a.id));
     })
     .join('');
 }
 
-function renderBookingCard(a, userId) {
+function renderBookingCard(a, userId, expanded = false) {
   const joined = Boolean(a.my_participation);
   const full = a.participant_count >= a.max_people;
   const cats = getActivityCategories(a);
   const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
 
   return `
-    <details class="activity-booking-card compact-card ${joined ? 'is-joined' : ''}">
+    <details class="activity-booking-card compact-card ${joined ? 'is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" ${expanded ? 'open' : ''}>
     <summary class="booking-card ${joined ? 'is-joined' : ''}">
       <div class="booking-time">
         <span class="booking-time-start">${escapeHtml(formatTimeShort(a.start_time))}</span>

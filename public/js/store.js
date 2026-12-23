@@ -95,12 +95,6 @@ class StoreFacade {
     return res;
   }
 
-  async startPhoneCallSession(activityId) {
-    const res = await this.impl.startPhoneCallSession(activityId);
-    this.notify();
-    return res;
-  }
-
   async completeActivity(activityId) {
     const res = await this.impl.completeActivity(activityId);
     this.notify();

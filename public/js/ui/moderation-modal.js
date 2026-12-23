@@ -11,7 +11,7 @@ export function openModerationModal(ctx, { targetType, targetId, targetLabel, au
   ctx.showModal(`
     <h3 class="modal-title">Report or Block</h3>
     <p class="section-sub">
-      Wanna Join? has zero tolerance for harassment or unsafe content. Reports are sent for review. For urgent support: regularjohans@gmail.com.
+      Wanna Join? has zero tolerance for harassment or unsafe content. Reports are sent for review. For urgent support: wannajoinsupport@gmail.com.
     </p>
 
     <form id="moderation-report-form" class="stack-md" style="margin-top:12px;">
