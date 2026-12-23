@@ -2,6 +2,8 @@ import { MAX_ACTIVITY_CATEGORIES, escapeHtml, localDateISO } from '../constants.
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { store } from '../store.js';
 
+const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
+
 function minutes(time) {
   const [hours, mins] = String(time || '').split(':').map(Number);
   return Number.isFinite(hours) && Number.isFinite(mins) ? hours * 60 + mins : NaN;
@@ -27,7 +29,7 @@ export async function renderPost(container, ctx) {
   const [profile, activities] = await Promise.all([store.getProfile(), editing ? store.listActivities() : []]);
   const existing = editing ? activities.find(activity => activity.id === activityId) : null;
   if (editing && (!existing || existing.creator_id !== user?.id)) {
-    container.innerHTML = `<button type="button" id="post-back" class="btn-link back-link">← Activity</button><p class="card">${existing ? 'Only the host can edit this activity.' : 'This activity is no longer available.'}</p>`;
+    container.innerHTML = `<button type="button" id="post-back" class="back-btn">${BACK_ICON}<span>Activity</span></button><p class="card">${existing ? 'Only the host can edit this activity.' : 'This activity is no longer available.'}</p>`;
     container.querySelector('#post-back').onclick = back;
     return;
   }
@@ -44,7 +46,7 @@ export async function renderPost(container, ctx) {
     ? { lat: Number(existing.meeting_lat), lng: Number(existing.meeting_lng) } : null;
 
   container.innerHTML = `
-    <button type="button" id="post-back" class="btn-link back-link">← ${editing ? 'Activity' : 'Activities'}</button>
+    <button type="button" id="post-back" class="back-btn">${BACK_ICON}<span>${editing ? 'Activity' : 'Activities'}</span></button>
     <div><h1 class="section-heading">${editing ? 'Edit activity' : 'What’s the plan?'}</h1>
       ${editing ? '' : '<p class="section-sub">Say what, where, and when. Someone can join.</p>'}</div>
     <form id="post-activity-form" class="card stack-md">

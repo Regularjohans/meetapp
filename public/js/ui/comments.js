@@ -7,6 +7,7 @@ import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity
 
 const PAGE_SIZE = 50;
 const MAX_BODY = 2000;
+const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
 const drafts = new Map();
 let cleanup = null;
 let generation = 0;
@@ -70,7 +71,7 @@ export async function renderComments(container, ctx) {
   const joined = () => activity.my_participation && !['left', 'walked_away'].includes(activity.my_participation.status);
 
   container.innerHTML = `
-    <button type="button" class="btn-link back-link" id="comments-back">← ${backLabel}</button>
+    <button type="button" class="back-btn" id="comments-back">${BACK_ICON}<span>${backLabel}</span></button>
     <section id="comments-activity" class="card stack-md"></section>
     <div class="row-between"><h2 class="section-heading">Comments</h2><button type="button" id="comments-latest" class="btn-link hidden">New comments ↓</button></div>
     ${user ? `
