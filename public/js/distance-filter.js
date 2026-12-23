@@ -1,5 +1,15 @@
 export const AREA_FILTER_STORAGE_KEY = 'wannajoin_area_filter_v1';
-export const DISTANCE_OPTIONS = [null, 5, 10, 25, 50, 100];
+export const DISTANCE_OPTIONS = [null, 2, 5, 10, 25, 50, 100];
+export const DISTANCE_SLIDER_STOPS = [2, 5, 10, 25, 50, 100, null];
+
+export function distanceStopToIndex(radiusKm) {
+  const idx = DISTANCE_SLIDER_STOPS.indexOf(radiusKm ?? null);
+  return idx >= 0 ? idx : DISTANCE_SLIDER_STOPS.length - 1;
+}
+
+export function formatDistanceRadius(radiusKm) {
+  return radiusKm ? `Within ${radiusKm} km` : 'Any distance';
+}
 
 const DEFAULT_FILTER = { radiusKm: null, lat: null, lng: null };
 

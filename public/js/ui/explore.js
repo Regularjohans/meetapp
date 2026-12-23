@@ -5,7 +5,14 @@ import { store } from '../store.js';
 import { getActivityCategories, matchesActivityCategories } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
-import { getAreaFilter, matchesAreaFilter, describeAreaFilter } from '../distance-filter.js';
+import {
+  DISTANCE_SLIDER_STOPS,
+  distanceStopToIndex,
+  formatDistanceRadius,
+  getAreaFilter,
+  matchesAreaFilter,
+  saveAreaFilter,
+} from '../distance-filter.js';
 
 const exploreState = {
   search: '',
@@ -52,10 +59,10 @@ export async function renderExplore(container, ctx) {
     store.getSessionUser(),
     store.getProfile().catch(() => null),
   ]);
-  const areaFilter = getAreaFilter();
+  let areaFilter = getAreaFilter();
 
-  const upcoming = activities
-    .filter(a => isPublicListing(a) && matchesAreaFilter(a, areaFilter, profile?.home_city))
+  const allUpcoming = activities
+    .filter(a => isPublicListing(a))
     .sort((a, b) => activityStart(a) - activityStart(b));
 
   container.innerHTML = `
@@ -82,13 +89,87 @@ export async function renderExplore(container, ctx) {
       >×</button>
     </div>
     <div id="explore-category-picker"></div>
-    ${areaFilter.radiusKm ? `<div class="row-between"><span class="hint compact-copy">${escapeHtml(describeAreaFilter(areaFilter, profile?.home_city))}</span><button type="button" class="btn-link" id="explore-area-settings">Area settings</button></div>` : ''}
+    <div class="distance-bar" id="explore-distance-bar">
+      <div class="distance-bar-header">
+        <label class="distance-bar-label" for="explore-distance-slider">
+          <span>Distance</span>
+          <strong id="explore-distance-value">${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}</strong>
+        </label>
+        <button type="button" class="distance-pin-btn" id="explore-area-pin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span id="explore-area-pin-label">${escapeHtml(areaFilter.lat != null && areaFilter.lng != null ? 'Chosen pin' : (profile?.home_city || 'Set pin'))}</span>
+        </button>
+      </div>
+      <input
+        id="explore-distance-slider"
+        class="distance-slider"
+        type="range"
+        min="0"
+        max="${DISTANCE_SLIDER_STOPS.length - 1}"
+        step="1"
+        value="${distanceStopToIndex(areaFilter.radiusKm)}"
+        aria-valuetext="${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}"
+      />
+      <div class="distance-scale" aria-hidden="true">
+        <span>2 km</span>
+        <span>10 km</span>
+        <span>25 km</span>
+        <span>100 km</span>
+        <span>Any</span>
+      </div>
+    </div>
     <div id="explore-results" class="stack-md"></div>
   `;
 
   container.querySelector('#create-activity').onclick = () => ctx.navigate('post');
-  const areaBtn = container.querySelector('#explore-area-settings');
-  if (areaBtn) areaBtn.onclick = () => ctx.navigate('me');
+  const distanceSlider = container.querySelector('#explore-distance-slider');
+  const distanceValue = container.querySelector('#explore-distance-value');
+  const areaPinBtn = container.querySelector('#explore-area-pin');
+  const areaPinLabel = container.querySelector('#explore-area-pin-label');
+
+  function syncSliderVisual() {
+    const maxIndex = DISTANCE_SLIDER_STOPS.length - 1;
+    const pct = (Number(distanceSlider.value) / maxIndex) * 100;
+    const label = formatDistanceRadius(areaFilter.radiusKm);
+    distanceSlider.style.setProperty('--slider-pct', `${pct}%`);
+    distanceSlider.setAttribute('aria-valuetext', label);
+    distanceValue.textContent = label;
+    areaPinLabel.textContent = areaFilter.lat != null && areaFilter.lng != null
+      ? 'Chosen pin'
+      : (profile?.home_city || 'Set pin');
+  }
+  syncSliderVisual();
+
+  distanceSlider.addEventListener('input', () => {
+    const nextRadius = DISTANCE_SLIDER_STOPS[Number(distanceSlider.value)] ?? null;
+    areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: nextRadius });
+    syncSliderVisual();
+    updateResults();
+  });
+
+  areaPinBtn.addEventListener('click', async () => {
+    if (areaPinBtn.disabled) return;
+    areaPinBtn.disabled = true;
+    try {
+      const { chooseMeetingPoint } = await import('./meeting-map.js');
+      if (!areaPinBtn.isConnected) return;
+      const initialPin = areaFilter.lat != null && areaFilter.lng != null
+        ? { lat: areaFilter.lat, lng: areaFilter.lng }
+        : null;
+      const pin = await chooseMeetingPoint({ initialPin, ctx, isCurrent: () => areaPinBtn.isConnected });
+      if (pin && areaPinBtn.isConnected) {
+        areaFilter = saveAreaFilter({ ...areaFilter, lat: pin.lat, lng: pin.lng, radiusKm: areaFilter.radiusKm || 25 });
+        distanceSlider.value = String(distanceStopToIndex(areaFilter.radiusKm));
+        syncSliderVisual();
+        updateResults();
+        ctx.showToast('Area pin updated.');
+      }
+    } catch (err) {
+      if (areaPinBtn.isConnected) ctx.showToast(err?.message || 'Could not open the map. Please try again.', true);
+    } finally {
+      if (areaPinBtn.isConnected) areaPinBtn.disabled = false;
+    }
+  });
 
   const searchInput = container.querySelector('#explore-search-input');
   const clearBtn = container.querySelector('#explore-search-clear');
@@ -107,6 +188,7 @@ export async function renderExplore(container, ctx) {
     }
     clearBtn.classList.toggle('hidden', !exploreState.search);
 
+    const upcoming = allUpcoming.filter(a => matchesAreaFilter(a, areaFilter, profile?.home_city));
     const searchMatched = upcoming.filter(a => matchesSearch(a, exploreState.search) && matchesActivityCategories(a, exploreState.categories));
     const days = Array.from({ length: 7 }, (_, i) => {
       const dateStr = localDateISO(i);
@@ -152,7 +234,7 @@ export async function renderExplore(container, ctx) {
       <div class="stack-sm">
         ${
           visible.length === 0
-            ? renderSmartEmptyState(searchMatched.length)
+            ? renderSmartEmptyState(searchMatched.length, Boolean(areaFilter.radiusKm && allUpcoming.length > upcoming.length))
             : exploreState.selectedDate === 'ALL'
               ? renderGroupedByDate(visible, user?.id, expandedIds)
               : visible.map(activity => renderBookingCard(activity, user?.id, expandedIds.has(activity.id))).join('')
@@ -214,8 +296,8 @@ export async function renderExplore(container, ctx) {
     });
 
     bindActivityOwnerActions(resultsEl, upcoming, user, ctx, { onDeleted: id => {
-      const index = upcoming.findIndex(activity => activity.id === id);
-      if (index >= 0) upcoming.splice(index, 1);
+      const index = allUpcoming.findIndex(activity => activity.id === id);
+      if (index >= 0) allUpcoming.splice(index, 1);
       updateResults();
     } });
 
@@ -240,6 +322,13 @@ export async function renderExplore(container, ctx) {
     }
     const clearFilters = resultsEl.querySelector('#btn-clear-category-filters');
     if (clearFilters) clearFilters.onclick = () => categoryPicker.clear();
+    const clearDistance = resultsEl.querySelector('#btn-clear-distance-filter');
+    if (clearDistance) clearDistance.onclick = () => {
+      areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: null });
+      distanceSlider.value = String(distanceStopToIndex(null));
+      syncSliderVisual();
+      updateResults();
+    };
   }
 
   searchInput.addEventListener('input', (e) => {
@@ -325,7 +414,7 @@ function renderBookingCard(a, userId, expanded = false) {
   `;
 }
 
-function renderSmartEmptyState(totalSearchMatches) {
+function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false) {
   const q = exploreState.search.trim();
   const hasCategoryFilters = exploreState.categories.size > 0;
   const hasOtherDays = exploreState.selectedDate !== 'ALL' && totalSearchMatches > 0;
@@ -338,10 +427,13 @@ function renderSmartEmptyState(totalSearchMatches) {
             ? `No activities match these categories${exploreState.selectedDate !== 'ALL' ? ` on ${escapeHtml(formatFriendlyDate(exploreState.selectedDate))}` : ''}.`
             : q
             ? `No activities found for <strong>“${escapeHtml(q)}”</strong>${exploreState.selectedDate !== 'ALL' ? ` on ${escapeHtml(formatFriendlyDate(exploreState.selectedDate))}` : ''}.`
+            : filteredByDistance
+            ? 'No activities within this distance.'
             : `No activities scheduled${exploreState.selectedDate !== 'ALL' ? ` for ${escapeHtml(formatFriendlyDate(exploreState.selectedDate))}` : ''} yet.`
         }
       </div>
       <div class="stack-sm">
+        ${filteredByDistance ? '<button type="button" id="btn-clear-distance-filter" class="btn btn-outline btn-full">Show any distance</button>' : ''}
         ${hasCategoryFilters ? '<button type="button" id="btn-clear-category-filters" class="btn btn-outline btn-full">Clear category filters</button>' : ''}
         ${
           q
