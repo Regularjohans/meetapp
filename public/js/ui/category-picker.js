@@ -2,6 +2,9 @@ import { CATEGORY_GROUPS, escapeHtml } from '../constants.js';
 import { searchCategories } from '../categories.js';
 
 const mountedPickers = new Set();
+const CHEVRON_ICON = '<svg class="icon-svg picker-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const CLOSE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const SEARCH_ICON = '<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 
 export function cleanupCategoryPickers() {
   for (const destroy of [...mountedPickers]) destroy();
@@ -21,15 +24,16 @@ export function mountCategoryPicker(container, {
     <div class="category-selection hidden" data-category-selection></div>
     <div class="category-picker-actions">
       <button type="button" id="${id}-toggle" class="category-picker-toggle" aria-expanded="false" aria-controls="${id}-panel">
-        <span>${escapeHtml(label)}</span><span aria-hidden="true">⌄</span>
+        <span>${escapeHtml(label)}</span>${CHEVRON_ICON}
       </button>
       ${clearable ? '<button type="button" class="btn-link hidden" data-category-clear>Clear</button>' : ''}
     </div>
     <div id="${id}-panel" class="category-picker-panel hidden" role="region" aria-label="Choose categories">
       <div class="search-bar-wrap">
         <label for="${id}-search" class="sr-only">Search categories</label>
+        ${SEARCH_ICON}
         <input id="${id}-search" class="input search-input" type="search" placeholder="Search categories" autocomplete="off" />
-        <button type="button" class="search-clear-btn hidden" data-category-search-clear aria-label="Clear category search">×</button>
+        <button type="button" class="search-clear-btn hidden" data-category-search-clear aria-label="Clear category search">${CLOSE_ICON}</button>
       </div>
       <div class="category-options" data-category-options></div>
       <p class="hint compact-copy hidden" data-category-limit role="status"></p>
@@ -48,7 +52,7 @@ export function mountCategoryPicker(container, {
     selection.classList.toggle('hidden', selected.size === 0);
     selection.innerHTML = [...selected].map(category => `
       <button type="button" class="pill category-selected-pill" data-category-remove="${escapeHtml(category)}" aria-label="Remove ${escapeHtml(category)}">
-        ${escapeHtml(category)}<span aria-hidden="true">×</span>
+        ${escapeHtml(category)}${CLOSE_ICON}
       </button>`).join('');
     clearButton?.classList.toggle('hidden', selected.size === 0);
   }

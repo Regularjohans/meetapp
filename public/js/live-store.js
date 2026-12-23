@@ -326,6 +326,17 @@ export class LiveStore {
     }
 
     const blockedIds = await this.#getBlockedUserIds();
+    const commentCountMap = new Map();
+    if (this.user) {
+      const commentRows = await Promise.resolve(
+        this.supabase.from('activity_comments').select('activity_id, author_id')
+      ).catch(() => ({ data: [] }));
+      for (const r of commentRows?.data || []) {
+        if (!blockedIds.has(r.author_id)) {
+          commentCountMap.set(r.activity_id, (commentCountMap.get(r.activity_id) || 0) + 1);
+        }
+      }
+    }
 
     return (activities || [])
       .filter((a) => !blockedIds.has(a.creator_id))
@@ -337,6 +348,7 @@ export class LiveStore {
           description: a.description || '',
           like_count: likeCountMap.get(a.id) || 0,
           liked_by_me: likedIds.has(a.id),
+          comment_count: commentCountMap.get(a.id) || 0,
           categories: Array.isArray(a.categories) && a.categories.length ? a.categories : [a.category || 'Other'],
           host_name: a.host?.display_name || 'Human',
           host_completed_count: a.host?.completed_count ?? 0,
@@ -726,6 +738,17 @@ export class LiveStore {
     if (error) throw error;
 
     const blockedIds = await this.#getBlockedUserIds();
+    const commentCountMap = new Map();
+    if (this.user) {
+      const commentRows = await Promise.resolve(
+        this.supabase.from('post_comments').select('post_id, author_id')
+      ).catch(() => ({ data: [] }));
+      for (const r of commentRows?.data || []) {
+        if (!blockedIds.has(r.author_id)) {
+          commentCountMap.set(r.post_id, (commentCountMap.get(r.post_id) || 0) + 1);
+        }
+      }
+    }
 
     return (data || [])
       .filter((m) => !blockedIds.has(m.author_id))
@@ -739,6 +762,7 @@ export class LiveStore {
         is_phone_call: Boolean(m.activity?.is_phone_call),
         meeting_lat: m.activity?.meeting_lat ?? null,
         meeting_lng: m.activity?.meeting_lng ?? null,
+        comment_count: commentCountMap.get(m.id) || 0,
         participant_names: [],
         participant_ids: m.participant_ids || [],
         declined_by: m.declined_by || [],

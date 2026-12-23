@@ -373,6 +373,7 @@ export class DemoStore {
           categories: Array.isArray(a.categories) && a.categories.length ? a.categories : [a.category || 'Other'],
           like_count: this.state.activity_likes.filter(like => like.activity_id === a.id).length,
           liked_by_me: this.state.activity_likes.some(like => like.activity_id === a.id && like.user_id === uid),
+          comment_count: (this.state.activity_comments || []).filter(c => c.activity_id === a.id && !blockedIds.has(c.author_id)).length,
           participant_count: activeParticipants.length,
           participants: activeParticipants.map((p) => ({ ...p })),
           my_participation: myParticipation ? { ...myParticipation } : null,
@@ -926,6 +927,7 @@ export class DemoStore {
           is_phone_call: Boolean(m.is_phone_call ?? linked?.is_phone_call),
           meeting_lat: m.meeting_lat ?? linked?.meeting_lat ?? null,
           meeting_lng: m.meeting_lng ?? linked?.meeting_lng ?? null,
+          comment_count: (this.state.post_comments || []).filter(c => c.post_id === m.id && !blockedIds.has(c.author_id)).length,
         };
       })
       .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));

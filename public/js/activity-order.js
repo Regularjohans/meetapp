@@ -19,6 +19,20 @@ export function isPublicListing(activity, now = Date.now()) {
   return cutoff > Number(now);
 }
 
+export function defaultMeetupSlot(now = new Date()) {
+  const pad = n => String(n).padStart(2, '0');
+  const dateISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fmt = total => `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const startMins = Math.ceil((mins + 15) / 30) * 30;
+  const endMins = startMins + 60;
+  if (endMins >= 1440) {
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return { date: dateISO(next), start: '10:00', end: '11:00' };
+  }
+  return { date: dateISO(now), start: fmt(startMins), end: fmt(endMins) };
+}
+
 export function partitionMeetups(activities, now = Date.now()) {
   const mine = activities.filter(activity => activity.my_participation);
   const isUpcoming = activity => isCurrentActivity(activity, now) &&

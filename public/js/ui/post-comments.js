@@ -3,6 +3,7 @@ import { store } from '../store.js';
 import { openModerationModal } from './moderation-modal.js';
 
 const PAGE_SIZE = 50;
+const MORE_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
 
 // Fetch only when opened; keep each post's draft while its comments are collapsed.
 export function bindPostComments(card, post, user, ctx) {
@@ -39,7 +40,7 @@ export function bindPostComments(card, post, user, ctx) {
       return `<article class="post-comment-entry stack-sm" data-comment-id="${escapeHtml(row.id)}">
         <div class="comments-header"><div class="comment-meta"><strong>${escapeHtml(row.display_name || 'Member')}</strong>
           <time class="hint" datetime="${escapeHtml(row.created_at)}">${escapeHtml(label)}</time></div>
-          <details class="comment-menu"><summary aria-label="Comment options for ${escapeHtml(row.display_name || 'Member')}">⋯</summary>
+          <details class="comment-menu"><summary aria-label="Comment options for ${escapeHtml(row.display_name || 'Member')}">${MORE_ICON}</summary>
             <div class="comment-actions">${row.author_id === user.id
               ? `<button type="button" class="btn-link" data-comment-remove="${escapeHtml(row.id)}">Remove</button>`
               : `<button type="button" class="btn-link" data-comment-report="${escapeHtml(row.id)}">Report / Block</button>`}</div>

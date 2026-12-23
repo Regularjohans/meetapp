@@ -14,6 +14,10 @@ import {
   saveAreaFilter,
 } from '../distance-filter.js';
 
+const PLUS_ICON = '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const SEARCH_ICON = '<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+const CLOSE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+
 const exploreState = {
   search: '',
   selectedDate: 'ALL', // 'ALL' | 'YYYY-MM-DD'
@@ -70,9 +74,10 @@ export async function renderExplore(container, ctx) {
       <h1 class="section-heading">Activities</h1>
       <p class="section-sub">Find a plan and join in.</p>
     </div>
-    <button type="button" id="create-activity" class="btn btn-primary btn-full">+ Create activity</button>
+    <button type="button" id="create-activity" class="btn btn-primary btn-full">${PLUS_ICON}<span>Create activity</span></button>
     <div class="search-bar-wrap">
       <label for="explore-search-input" class="sr-only">Search activities</label>
+      ${SEARCH_ICON}
       <input
         id="explore-search-input"
         class="input search-input"
@@ -86,7 +91,7 @@ export async function renderExplore(container, ctx) {
         id="explore-search-clear"
         class="search-clear-btn ${exploreState.search ? '' : 'hidden'}"
         aria-label="Clear search"
-      >×</button>
+      >${CLOSE_ICON}</button>
     </div>
     <div id="explore-category-picker"></div>
     <div class="distance-bar" id="explore-distance-bar">
@@ -406,7 +411,7 @@ function renderBookingCard(a, userId, expanded = false) {
         ${renderActivityLike(a)}
       </div>
       <div class="content-actions">
-        <button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">Comment</button>
+        <button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">Comment${a.comment_count ? ` · ${a.comment_count}` : ''}</button>
         ${renderActivityOwnerActions(a, userId)}
       </div>
     </div>

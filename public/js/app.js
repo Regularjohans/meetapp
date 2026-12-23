@@ -247,6 +247,15 @@ async function bootstrap() {
     }
   });
 
+  const sharedActivityId = new URLSearchParams(window.location.search).get('activity');
+  if (sharedActivityId && (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sharedActivityId) || /^demo-act-[a-z0-9-]+$/i.test(sharedActivityId))) {
+    const cleanParams = new URLSearchParams(window.location.search);
+    cleanParams.delete('activity');
+    const cleanSearch = cleanParams.toString();
+    window.history.replaceState({}, document.title, `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`);
+    bootTarget = { tab: 'comments', params: { activityId: sharedActivityId, from: 'explore' } };
+  }
+
   const user = await store.init();
   signedInUserId = user?.id || (await store.getSessionUser())?.id || null;
   navButtons.forEach(btn => { btn.disabled = false; });

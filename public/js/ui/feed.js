@@ -315,7 +315,7 @@ function renderPublishedMoment(m, currentUserId, expanded) {
       </div>
       </div>
       <div class="post-actions" data-post-actions>
-        ${currentUserId ? `<button type="button" class="btn btn-outline btn-sm" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}">Comment</button>` : ''}
+        ${currentUserId ? `<button type="button" class="btn btn-outline btn-sm" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}">Comment${m.comment_count ? ` · ${m.comment_count}` : ''}</button>` : ''}
         ${isOwner ? renderAuthorActions(m) : currentUserId ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>` : ''}
       </div>
       ${isOwner ? `${renderPostEditor(m)}${renderPostError()}` : ''}

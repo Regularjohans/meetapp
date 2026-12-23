@@ -1,4 +1,5 @@
 import { requestLiveGPS } from '../safety.js';
+import { getAreaFilter } from '../distance-filter.js';
 
 const OSLO = { lat: 59.9139, lng: 10.7522 };
 let leafletTask;
@@ -51,7 +52,9 @@ export async function chooseMeetingPoint({ initialPin, ctx, isCurrent = () => tr
     const confirm = picker.querySelector('#meeting-map-confirm');
     const locate = picker.querySelector('#meeting-map-locate');
     const error = picker.querySelector('#meeting-map-error');
-    const map = L.map(canvas, { scrollWheelZoom: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView(selected || OSLO, selected ? 16 : 12);
+    const savedArea = getAreaFilter();
+    const fallbackCenter = validMeetingPoint(savedArea) ? { lat: savedArea.lat, lng: savedArea.lng } : OSLO;
+    const map = L.map(canvas, { scrollWheelZoom: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView(selected || fallbackCenter, selected ? 16 : 12);
     // Tiles use ordinary browser HTTP caching; never prefetch or cache them in
     // the app's service worker. Native app identification is set in Capacitor.
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isCurrentActivity, isPublicListing, partitionMeetups } from '../public/js/activity-order.js';
+import { defaultMeetupSlot, isCurrentActivity, isPublicListing, partitionMeetups } from '../public/js/activity-order.js';
 
 const now = new Date('2026-12-20T12:00:00');
 const activity = (id, date, start, status = 'open', participation = 'joined') => ({
@@ -55,4 +55,19 @@ test('public activity list excludes activities once their meetup start time has 
   assert.equal(isPublicListing(exactMeetup, now), false);
   assert.equal(isPublicListing(futureMeetup, now), true);
   assert.equal(isCurrentActivity(pastMeetup, now), true);
+});
+
+test('defaultMeetupSlot picks next half-hour slot with buffer and rolls over late at night', () => {
+  assert.deepEqual(defaultMeetupSlot(new Date('2026-12-20T12:00:00')), {
+    date: '2026-12-20', start: '12:30', end: '13:30',
+  });
+  assert.deepEqual(defaultMeetupSlot(new Date('2026-12-20T20:15:00')), {
+    date: '2026-12-20', start: '20:30', end: '21:30',
+  });
+  assert.deepEqual(defaultMeetupSlot(new Date('2026-12-20T20:16:00')), {
+    date: '2026-12-20', start: '21:00', end: '22:00',
+  });
+  assert.deepEqual(defaultMeetupSlot(new Date('2026-12-20T22:50:00')), {
+    date: '2026-12-21', start: '10:00', end: '11:00',
+  });
 });

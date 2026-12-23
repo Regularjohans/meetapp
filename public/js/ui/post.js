@@ -1,4 +1,5 @@
 import { MAX_ACTIVITY_CATEGORIES, escapeHtml, localDateISO } from '../constants.js';
+import { defaultMeetupSlot } from '../activity-order.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { store } from '../store.js';
 
@@ -36,9 +37,10 @@ export async function renderPost(container, ctx) {
   const today = localDateISO();
   const tomorrow = localDateISO(1);
   const selectedCategories = new Set(existing?.categories || (existing?.category ? [existing.category] : []));
-  const date = existing?.activity_date || today;
-  const start = String(existing?.start_time || '18:00').slice(0, 5);
-  const end = String(existing?.end_time || '19:00').slice(0, 5);
+  const slot = defaultMeetupSlot();
+  const date = existing?.activity_date || slot.date;
+  const start = String(existing?.start_time || slot.start).slice(0, 5);
+  const end = String(existing?.end_time || slot.end).slice(0, 5);
   const duration = minutes(end) - minutes(start);
   const maxPeople = existing?.max_people || 2;
   const expectedUpdatedAt = existing?.updated_at;
