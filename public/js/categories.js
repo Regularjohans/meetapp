@@ -80,6 +80,13 @@ const ALIASES = {
   'Sunset watching': ['sunset', 'viewpoint'],
   'Day trip': ['excursion', 'outing'],
   'Road trip': ['drive', 'car ride'],
+  'Dog park': ['dogs', 'puppy', 'dog'],
+  'Horseback riding': ['horse', 'horses', 'riding', 'equestrian', 'ride'],
+  'Horse care': ['horse', 'horses', 'stable', 'stables', 'barn', 'grooming', 'helping with horses'],
+  'Pet sitting': ['dog sitting', 'watch my dog', 'cat sitting', 'dog sitter', 'pet care', 'babysit dog'],
+  'Animals / Pets': ['animals', 'animal', 'pets', 'pet', 'dog', 'cat', 'horse'],
+  'Urgent help': ['emergency', 'help needed', 'urgent', 'today', 'last minute help', 'sos', 'need help'],
+  'Quick favor': ['favor', 'favour', 'quick help', 'lend a hand', 'small help'],
 };
 
 const AMBER_CATEGORIES = new Set([
@@ -98,8 +105,16 @@ const BLUE_CATEGORIES = new Set([
 ]);
 
 const PLUM_CATEGORIES = new Set([
-  'Humane Help', 'Reading', 'Study', 'Work together', 'Language exchange', 'Volunteering',
+  'Reading', 'Study', 'Work together', 'Language exchange', 'Volunteering',
   'Errands', 'Writing', 'Meditation', 'Book club', 'Networking', 'Quiet', 'Relaxed', 'Indoors',
+]);
+
+const BROWN_CATEGORIES = new Set([
+  'Dog walk', 'Dog park', 'Horseback riding', 'Horse care', 'Pet sitting', 'Animals / Pets',
+]);
+
+const CORAL_CATEGORIES = new Set([
+  'Urgent help', 'Quick favor', 'Humane Help',
 ]);
 
 const STONE_CATEGORIES = new Set([
@@ -108,6 +123,8 @@ const STONE_CATEGORIES = new Set([
 ]);
 
 export function getCategoryTone(category) {
+  if (CORAL_CATEGORIES.has(category)) return 'coral';
+  if (BROWN_CATEGORIES.has(category)) return 'brown';
   if (AMBER_CATEGORIES.has(category)) return 'amber';
   if (BLUE_CATEGORIES.has(category)) return 'blue';
   if (PLUM_CATEGORIES.has(category)) return 'plum';

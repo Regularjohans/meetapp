@@ -17,17 +17,25 @@ async function demo() {
 
 test('taxonomy has five groups, preserves legacy canonical order, and contains the requested everyday tags', () => {
   assert.deepEqual(CATEGORY_GROUPS.map(group => group.label), ['Activity', 'People', 'Level', 'Cost', 'Vibe']);
-  assert.equal(CATEGORIES.length, 125); assert.equal(new Set(CATEGORIES).size, CATEGORIES.length);
+  assert.equal(CATEGORIES.length, 131); assert.equal(new Set(CATEGORIES).size, CATEGORIES.length);
   assert.deepEqual(CATEGORIES.slice(0, 7), legacy); assert.equal(MAX_ACTIVITY_CATEGORIES, 12);
-  for (const value of ['Food', 'Companion', 'Physical activity', 'Workout', 'Running', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Free', 'Fee', 'Beginner', 'Fun', 'Movement', 'Tennis', 'Talking', 'Hanging out', 'Sauna', 'Chess', 'Thrifting', 'Book club', 'Meditation']) {
+  for (const value of ['Food', 'Companion', 'Physical activity', 'Workout', 'Running', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Free', 'Fee', 'Beginner', 'Fun', 'Movement', 'Tennis', 'Talking', 'Hanging out', 'Sauna', 'Chess', 'Thrifting', 'Book club', 'Meditation', 'Horseback riding', 'Horse care', 'Pet sitting', 'Animals / Pets', 'Urgent help', 'Quick favor']) {
     assert.ok(CATEGORIES.includes(value), `Missing ${value}`);
   }
   assert.ok(searchCategories('chat').includes('Talking'));
   assert.ok(searchCategories('badstue').includes('Sauna'));
+  assert.ok(searchCategories('watch my dog').includes('Pet sitting'));
+  assert.ok(searchCategories('emergency').includes('Urgent help'));
+  assert.ok(searchCategories('horses').includes('Horseback riding'));
+  assert.ok(searchCategories('horses').includes('Horse care'));
   assert.equal(getCategoryTone('Walk'), 'green');
   assert.equal(getCategoryTone('Drink / Coffee'), 'amber');
   assert.equal(getCategoryTone('Talking'), 'blue');
   assert.equal(getCategoryTone('Study'), 'plum');
+  assert.equal(getCategoryTone('Dog walk'), 'brown');
+  assert.equal(getCategoryTone('Horseback riding'), 'brown');
+  assert.equal(getCategoryTone('Urgent help'), 'coral');
+  assert.equal(getCategoryTone('Humane Help'), 'coral');
   assert.equal(getCategoryTone('Free'), 'stone');
 });
 

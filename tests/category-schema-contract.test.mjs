@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { CATEGORIES, MAX_ACTIVITY_CATEGORIES } from '../public/js/constants.js';
 
 const directory = new URL('../supabase/migrations/', import.meta.url);
-const filename = readdirSync(directory).filter(name => /_expand(?:_more)?_activity_categories\.sql$/.test(name)).sort().at(-1);
+const filename = readdirSync(directory).filter(name => /_(?:expand(?:_more)?_activity_categories|add_animal_and_help_categories)\.sql$/.test(name)).sort().at(-1);
 const migration = readFileSync(new URL(filename, directory), 'utf8');
 
 test('SQL category constraints and canonicalizers agree with the client taxonomy and order', () => {

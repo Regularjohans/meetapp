@@ -16,6 +16,8 @@ export const CATEGORY_GROUPS = [
     'Painting', 'Knitting / Crafts', 'Writing', 'Singing', 'Jam session', 'Theater',
     'Stand-up comedy', 'Thrifting', 'Flea market', 'Gardening', 'Day trip', 'Road trip',
     'Meditation', 'Book club', 'Networking', 'Dog park', 'Sunset watching',
+    'Horseback riding', 'Horse care', 'Pet sitting', 'Animals / Pets',
+    'Urgent help', 'Quick favor',
   ] },
   { label: 'People', categories: ['Companion', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Small group'] },
   { label: 'Level', categories: ['Beginner', 'Intermediate', 'Advanced', 'All levels'] },
