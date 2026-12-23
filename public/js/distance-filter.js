@@ -50,7 +50,7 @@ export function describeAreaFilter(filter, fallbackCity = '') {
 
 export function matchesAreaFilter(item, filter, fallbackCity = '') {
   if (!filter?.radiusKm) return true;
-  if (!item || item.is_phone_call) return true;
+  if (!item) return true;
   if (filter.lat != null && filter.lng != null && item.meeting_lat != null && item.meeting_lng != null) {
     return haversineKm(filter.lat, filter.lng, Number(item.meeting_lat), Number(item.meeting_lng)) <= filter.radiusKm;
   }
@@ -59,3 +59,4 @@ export function matchesAreaFilter(item, filter, fallbackCity = '') {
   if (targetCity && itemCity) return itemCity === targetCity;
   return true;
 }
+

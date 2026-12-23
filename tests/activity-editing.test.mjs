@@ -143,12 +143,13 @@ test('invalid edits and shrinking below attendance do not mutate details or send
   assert.equal((await activity(store)).max_people, 4);
 });
 
-test('category-only changes work and meetup type cannot change after check-in', async () => {
+test('category-only changes work including Phone Call as a normal category', async () => {
   const store = await fixture(); asHost(store);
   const result = await store.updateActivity(activityId, { category: 'Music' });
   assert.deepEqual(result.categories, ['Music']); assert.equal(result.category, 'Music');
   store.state.participants[0].checked_in_at = new Date().toISOString();
-  await assert.rejects(store.updateActivity(activityId, { categories: ['Phone Call'], is_phone_call: false }), /after check-in/);
+  const updated = await store.updateActivity(activityId, { categories: ['Phone Call'] });
+  assert.deepEqual(updated.categories, ['Phone Call']);
   assert.equal((await activity(store)).is_phone_call, false);
 });
 

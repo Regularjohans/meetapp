@@ -33,12 +33,11 @@ export async function renderPost(container, ctx) {
   }
   const today = localDateISO();
   const tomorrow = localDateISO(1);
-  const selectedCategories = new Set((existing?.categories || (existing?.category ? [existing.category] : [])).filter(category => category !== 'Phone Call'));
+  const selectedCategories = new Set(existing?.categories || (existing?.category ? [existing.category] : []));
   const date = existing?.activity_date || today;
   const start = String(existing?.start_time || '18:00').slice(0, 5);
   const end = String(existing?.end_time || '19:00').slice(0, 5);
   const duration = minutes(end) - minutes(start);
-  const isPhone = Boolean(existing?.is_phone_call);
   const maxPeople = existing?.max_people || 2;
   const expectedUpdatedAt = existing?.updated_at;
   let meetingPin = existing?.meeting_lat != null && existing?.meeting_lng != null
@@ -56,12 +55,12 @@ export async function renderPost(container, ctx) {
         <textarea id="post-description" class="textarea" name="description" maxlength="2000" rows="2" placeholder="Anything people should know?">${escapeHtml(existing?.description || '')}</textarea></div>
       <div class="field"><span class="label">Categories <span class="hint">optional</span></span>
         <div id="post-category-picker"></div></div>
-      <div id="in-person-fields" class="stack-sm ${isPhone ? 'hidden' : ''}">
+      <div id="in-person-fields" class="stack-sm">
         <div class="field"><label class="label" for="post-city">City</label>
-          <input id="post-city" class="input" name="city" type="text" maxlength="120" ${isPhone ? '' : 'required'}
-            value="${escapeHtml(isPhone ? '' : existing?.city || profile?.home_city || '')}" placeholder="e.g. Oslo" /></div>
+          <input id="post-city" class="input" name="city" type="text" maxlength="120" required
+            value="${escapeHtml(existing?.city || profile?.home_city || '')}" placeholder="e.g. Oslo" /></div>
         <div class="field"><label class="label" for="post-spot">Meeting place</label>
-          <input id="post-spot" class="input" name="meeting_spot" type="text" maxlength="300" ${isPhone ? '' : 'required'}
+          <input id="post-spot" class="input" name="meeting_spot" type="text" maxlength="300" required
             value="${escapeHtml(existing?.meeting_spot || '')}" placeholder="Address or meeting-place description" /></div>
         <div class="stack-sm">
           <div class="row-wrap"><button type="button" id="post-pin-location" class="btn btn-outline btn-sm">Choose on map</button><span id="post-pin-status" class="hint hidden">Pin selected</span><button type="button" id="post-remove-pin" class="btn-link hidden">Remove pin</button></div>
@@ -90,12 +89,10 @@ export async function renderPost(container, ctx) {
       <input id="post-end" name="end_time" type="hidden" value="${escapeHtml(end)}" />
       <p id="post-end-label" class="hint compact-copy" aria-live="polite">Ends at ${escapeHtml(end)}</p>
       <details class="disclosure" id="post-options">
-        <summary>More options <span class="hint">Group size, phone call</span></summary>
+        <summary>More options <span class="hint">Group size</span></summary>
         <div class="stack-md disclosure-body">
           <div class="field"><label class="label" for="post-max">People, including you</label>
             <input id="post-max" class="input" name="max_people" type="number" min="2" max="12" value="${maxPeople}" required /></div>
-          <label class="toggle-row" for="post-phone-toggle"><span><span class="label">Phone call instead</span><br /><span class="hint">Join from anywhere.</span></span>
-            <span class="switch"><input id="post-phone-toggle" type="checkbox" ${isPhone ? 'checked' : ''} /><span class="slider" aria-hidden="true"></span></span></label>
         </div>
       </details>
       <p id="post-summary" class="hint compact-copy"></p>
@@ -105,10 +102,9 @@ export async function renderPost(container, ctx) {
 
   container.querySelector('#post-back').onclick = back;
   const form = container.querySelector('#post-activity-form');
-  const phoneToggle = container.querySelector('#post-phone-toggle');
-  const categoryPicker = mountCategoryPicker(container.querySelector('#post-category-picker'), {
-    id: 'post-categories', selected: selectedCategories, exclude: ['Phone Call'],
-    limit: () => MAX_ACTIVITY_CATEGORIES - Number(phoneToggle.checked),
+  mountCategoryPicker(container.querySelector('#post-category-picker'), {
+    id: 'post-categories', selected: selectedCategories,
+    limit: () => MAX_ACTIVITY_CATEGORIES,
   });
   const cityInput = container.querySelector('#post-city');
   const spotInput = container.querySelector('#post-spot');
@@ -131,7 +127,7 @@ export async function renderPost(container, ctx) {
     pinButton.textContent = meetingPin ? 'Change pin' : 'Choose on map';
     removePin.classList.toggle('hidden', !meetingPin);
     container.querySelector('#post-pin-status').classList.toggle('hidden', !meetingPin);
-    spotInput.required = !phoneToggle.checked && !meetingPin;
+    spotInput.required = !meetingPin;
   };
   syncPin();
   pinButton.onclick = async () => {
@@ -172,23 +168,11 @@ export async function renderPost(container, ctx) {
   }
   syncDuration();
   const updateSummary = () => {
-    container.querySelector('#post-summary').textContent = `${phoneToggle.checked ? 'A phone call' : 'An in-person meetup'} for ${maxInput.value || '2'}, including you.`;
+    container.querySelector('#post-summary').textContent = `An activity for ${maxInput.value || '2'}, including you.`;
   };
   updateSummary();
   maxInput.addEventListener('input', updateSummary);
   form.addEventListener('invalid', event => { if (options.contains(event.target)) options.open = true; }, true);
-  phoneToggle.addEventListener('change', () => {
-    if (phoneToggle.checked && selectedCategories.size >= MAX_ACTIVITY_CATEGORIES) {
-      phoneToggle.checked = false;
-      ctx.showToast('Remove a category before switching to a phone call.', true);
-      return;
-    }
-    categoryPicker.refresh();
-    container.querySelector('#in-person-fields').classList.toggle('hidden', phoneToggle.checked);
-    cityInput.required = !phoneToggle.checked;
-    syncPin();
-    updateSummary();
-  });
   const syncDates = () => container.querySelectorAll('[data-quick-date]').forEach(button => {
     const selected = button.dataset.quickDate === dateInput.value;
     button.classList.toggle('is-active', selected);
@@ -208,14 +192,13 @@ export async function renderPost(container, ctx) {
     const people = Number(maxInput.value);
     if (!Number.isInteger(people) || people < 2 || people > 12) { options.open = true; ctx.showToast('Choose between 2 and 12 people, including you.', true); return; }
     const categories = [...selectedCategories];
-    if (phoneToggle.checked) categories.unshift('Phone Call');
     if (!categories.length) categories.push('Other');
     const payload = {
       title: fields.title.value, description: fields.description.value,
-      category: categories[0], categories, is_phone_call: phoneToggle.checked,
-      city: phoneToggle.checked ? 'Any city' : cityInput.value, meeting_spot: phoneToggle.checked ? null : spotInput.value,
-      meeting_lat: !phoneToggle.checked && meetingPin ? meetingPin.lat : null,
-      meeting_lng: !phoneToggle.checked && meetingPin ? meetingPin.lng : null,
+      category: categories[0], categories, is_phone_call: false,
+      city: cityInput.value, meeting_spot: spotInput.value,
+      meeting_lat: meetingPin ? meetingPin.lat : null,
+      meeting_lng: meetingPin ? meetingPin.lng : null,
       activity_date: dateInput.value, start_time: startInput.value, end_time: endInput.value, max_people: people,
     };
     saving = true; submitBtn.disabled = true;

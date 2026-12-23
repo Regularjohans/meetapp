@@ -19,6 +19,7 @@ store-assets/*.tmp
 store-assets/release-aab/
 *.aab
 *.ipa
+*.mp4
 ANDROID_SIGNING_BACKUP.txt
 work/
 supabase/.temp/

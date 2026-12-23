@@ -27,7 +27,7 @@ export function normalizeActivity(input) {
     throw new Error(`Choose between 1 and ${MAX_ACTIVITY_CATEGORIES} predefined categories.`);
   }
   const categories = CATEGORIES.filter(category => rawCategories.includes(category));
-  const isPhone = Boolean(input.is_phone_call || (categories.length === 1 && categories[0] === 'Phone Call'));
+  const isPhone = false;
   const city = String(input.city || '').trim();
   const meetingSpot = String(input.meeting_spot || '').trim() || null;
   const latitude = input.meeting_lat ?? null, longitude = input.meeting_lng ?? null;
@@ -61,11 +61,7 @@ export function normalizeActivity(input) {
 export function normalizeNewActivity(input) {
   const changes = activityChanges(input);
   const rawCategories = changes.categories ?? [changes.category || 'Other'];
-  const isPhone = Boolean(changes.is_phone_call || rawCategories.every(category => category === 'Phone Call'));
-  const categories = isPhone && !rawCategories.includes('Phone Call') ? ['Phone Call', ...rawCategories] : rawCategories;
-  return normalizeActivity({ ...changes, categories, is_phone_call: isPhone,
-    city: isPhone ? 'Any city' : changes.city, meeting_spot: isPhone ? null : changes.meeting_spot,
-    meeting_lat: isPhone ? null : changes.meeting_lat, meeting_lng: isPhone ? null : changes.meeting_lng });
+  return normalizeActivity({ ...changes, categories: rawCategories, is_phone_call: false });
 }
 
 export function changedActivityFields(before, after) {

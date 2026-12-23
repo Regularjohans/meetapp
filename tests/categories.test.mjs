@@ -65,16 +65,13 @@ test('create and edit validation accept twelve predefined tags and reject freefo
   assert.throws(() => activityChanges({ category: '#custom' }));
 });
 
-test('phone category counts toward twelve and phone creation clears physical location without changing edit semantics', () => {
+test('Phone Call works as a regular category without clearing physical location', () => {
   const chosen = CATEGORIES.filter(category => category !== 'Phone Call').slice(0, 11);
-  const phone = normalizeNewActivity({ ...details, categories: chosen, is_phone_call: true, meeting_lat: 59.9, meeting_lng: 10.7 });
-  assert.equal(phone.categories.length, 12); assert.ok(phone.categories.includes('Phone Call'));
-  assert.equal(phone.is_phone_call, true); assert.equal(phone.city, 'Any city'); assert.equal(phone.meeting_spot, null);
-  assert.equal(phone.meeting_lat, null); assert.equal(phone.meeting_lng, null);
-  assert.throws(() => normalizeNewActivity({ ...details, categories: [...chosen, 'Fee'], is_phone_call: true }));
-  assert.equal(normalizeActivity({ ...details, categories: ['Phone Call'], is_phone_call: false }).is_phone_call, true);
-  assert.equal(normalizeActivity({ ...details, categories: ['Phone Call', 'Tennis'], is_phone_call: false }).is_phone_call, false);
-  assert.equal(normalizeActivity({ ...details, categories: ['Tennis'], is_phone_call: true }).is_phone_call, true);
+  const withPhone = normalizeNewActivity({ ...details, categories: ['Phone Call', ...chosen], meeting_lat: 59.9, meeting_lng: 10.7 });
+  assert.equal(withPhone.categories.length, 12); assert.ok(withPhone.categories.includes('Phone Call'));
+  assert.equal(withPhone.is_phone_call, false); assert.equal(withPhone.city, 'Oslo');
+  assert.equal(withPhone.meeting_lat, 59.9); assert.equal(withPhone.meeting_lng, 10.7);
+  assert.throws(() => normalizeNewActivity({ ...details, categories: [...chosen, 'Phone Call', 'Fee'] }));
 });
 
 test('editing preserves expanded tags and same-primary legacy edits; reorder saves create no notifications', async () => {
@@ -93,11 +90,12 @@ test('editing preserves expanded tags and same-primary legacy edits; reorder sav
   assert.deepEqual(updates[0].change_fields, ['description']);
 });
 
-test('new tags cannot change checked-in meetup type through a pure Phone Call selection', async () => {
+test('selecting Phone Call category after check-in keeps normal meetup behavior', async () => {
   const store = await demo();
   const created = await store.createActivity({ ...details, categories: ['Tennis', 'Beginner', 'Free'] });
   store.state.participants.find(row => row.activity_id === created.id).checked_in_at = new Date().toISOString();
-  await assert.rejects(store.updateActivity(created.id, { categories: ['Phone Call'], is_phone_call: false }, created.updated_at), /after check-in/);
+  const updated = await store.updateActivity(created.id, { categories: ['Phone Call'] }, created.updated_at);
+  assert.deepEqual(updated.categories, ['Phone Call']);
   assert.equal(store.state.activities.find(row => row.id === created.id).is_phone_call, false);
 });
 

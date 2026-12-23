@@ -92,9 +92,9 @@ export async function renderComments(container, ctx) {
 
   function renderActivity() {
     if (!current()) return;
-    const place = activity.is_phone_call ? 'Phone call · Join from anywhere' : [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
+    const place = [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
     const isHost = user && activity.creator_id === user.id;
-    const hasPin = !activity.is_phone_call && activity.meeting_lat != null && activity.meeting_lng != null
+    const hasPin = activity.meeting_lat != null && activity.meeting_lng != null
       && Number.isFinite(Number(activity.meeting_lat)) && Number.isFinite(Number(activity.meeting_lng))
       && Math.abs(Number(activity.meeting_lat)) <= 90 && Math.abs(Number(activity.meeting_lng)) <= 180;
     const canJoin = isCurrentActivity(activity) && !joined();

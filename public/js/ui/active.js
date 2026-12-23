@@ -79,14 +79,14 @@ export async function renderActive(container, ctx) {
       const id = button.dataset.confirm;
       const activity = current.find(a => a.id === id);
       const errorBox = button.closest('[data-meetup]').querySelector('[data-checkin-error]');
-      const idleLabel = activity.my_participation.checked_in_at ? 'Check in again' : activity.is_phone_call ? "We're on the call" : "We've met";
+      const idleLabel = activity.my_participation.checked_in_at ? 'Check in again' : "We've met";
       let saved = false;
       busy = true; button.disabled = true;
       button.setAttribute('aria-busy', 'true');
       errors.delete(id); errorBox.textContent = ''; errorBox.classList.add('hidden');
-      button.textContent = activity.is_phone_call ? 'Confirming…' : 'Checking location…';
+      button.textContent = 'Checking location…';
       try {
-        const gps = activity.is_phone_call ? {} : await requestLiveGPS();
+        const gps = await requestLiveGPS();
         if (!currentRender()) return;
         const result = await store.submitCheckIn(id, gps);
         saved = true;
@@ -216,8 +216,8 @@ function meetupCard(a, uid, past = false, expanded = false) {
   const confirmed = Boolean(mine.met_confirmed_at);
   const others = (a.participants || []).filter(p => p.user_id !== uid && !['left', 'walked_away'].includes(p.status));
   const status = confirmed ? 'Together' : mine.checked_in_at ? 'Waiting for confirmation' : others.length ? 'Ready to meet' : 'Waiting for someone to join';
-  const place = a.is_phone_call ? 'Phone call · Join from anywhere' : [a.meeting_spot, a.city].filter(Boolean).join(' · ');
-  const next = past ? 'The scheduled time has passed. You can still finish or leave this meetup.' : confirmed ? 'Enjoy your time together. Tap complete when you’re done.' : !others.length ? 'Your activity is in Activities. Check back here for anyone who joins.' : mine.checked_in_at ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.' : a.is_phone_call ? 'When your call starts, both tap below to confirm.' : 'When you’re together, both tap “We’ve met” to confirm.';
+  const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
+  const next = past ? 'The scheduled time has passed. You can still finish or leave this meetup.' : confirmed ? 'Enjoy your time together. Tap complete when you’re done.' : !others.length ? 'Your activity is in Activities. Check back here for anyone who joins.' : mine.checked_in_at ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.' : 'When you’re together, both tap “We’ve met” to confirm.';
   return `<details class="card compact-card" data-meetup="${escapeHtml(a.id)}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
     <summary class="compact-card-summary">
       <h3 class="card-title">${escapeHtml(a.title)}</h3>
@@ -231,17 +231,17 @@ function meetupCard(a, uid, past = false, expanded = false) {
     <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
     <p class="meetup-next">${next}</p>
     ${!confirmed && others.length ? `
-      ${!a.is_phone_call ? '<p class="hint compact-copy">Confirming uses your current location once to check that you’re nearby. It stays private.</p>' : ''}
-      <button class="btn ${mine.checked_in_at ? 'btn-outline' : 'btn-primary'} btn-full" data-confirm="${escapeHtml(a.id)}">${errors.has(a.id) ? 'Try again' : mine.checked_in_at ? 'Check in again' : a.is_phone_call ? "We're on the call" : "We've met"}</button>
+      <p class="hint compact-copy">Confirming uses your current location once to check that you’re nearby. It stays private.</p>
+      <button class="btn ${mine.checked_in_at ? 'btn-outline' : 'btn-primary'} btn-full" data-confirm="${escapeHtml(a.id)}">${errors.has(a.id) ? 'Try again' : mine.checked_in_at ? 'Check in again' : "We've met"}</button>
       <p class="card-danger compact-copy ${errors.has(a.id) ? '' : 'hidden'}" data-checkin-error="${escapeHtml(a.id)}" role="alert">${escapeHtml(errors.get(a.id) || '')}</p>
-      ${store.isDemoMode() && !a.is_phone_call ? `<button class="btn btn-outline btn-sm" data-demo-confirm="${escapeHtml(a.id)}">Simulate My Location (Demo)</button>` : ''}` : ''}
+      ${store.isDemoMode() ? `<button class="btn btn-outline btn-sm" data-demo-confirm="${escapeHtml(a.id)}">Simulate My Location (Demo)</button>` : ''}` : ''}
     ${store.isDemoMode() && !confirmed && others.length ? `<button class="btn btn-outline btn-sm" data-demo-partner="${escapeHtml(a.id)}">Simulate Partner Confirmation (Demo)</button>` : ''}
     ${a.status === 'active' && confirmed ? `<button class="btn btn-primary btn-full" data-complete="${escapeHtml(a.id)}">Complete meetup</button>` : ''}
     <details class="disclosure">
       <summary>Meetup details &amp; safety</summary>
       <div class="stack-sm disclosure-body">
         ${others.map(p => `<div class="row-between"><span class="hint">${escapeHtml(p.display_name)} · ${p.met_confirmed_at ? 'Confirmed' : p.checked_in_at ? 'Checked in' : 'Not checked in'}</span><button class="btn-link" data-block="${escapeHtml(p.user_id)}" data-activity="${escapeHtml(a.id)}">Report / Block</button></div>`).join('')}
-        <p class="hint compact-copy">${a.is_phone_call ? 'Phone calls do not use location.' : 'Both people confirm within 10 minutes and 200 metres of each other. Exact coordinates are deleted within 15 minutes. No continuous tracking.'} Check-in does not verify identity or personal safety.</p>
+        <p class="hint compact-copy">Both people confirm within 10 minutes and 200 metres of each other. Exact coordinates are deleted within 15 minutes. No continuous tracking. Check-in does not verify identity or personal safety.</p>
         <button class="btn btn-outline btn-sm" data-refresh="${escapeHtml(a.id)}">Refresh meetup</button>
       </div>
     </details>
@@ -258,7 +258,7 @@ function historyCard(a, uid, canShare, post, expanded) {
   const manageable = ['open', 'active'].includes(a.status) && !left;
   if (manageable) return meetupCard(a, uid, true, expanded);
   const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? 'Left' : 'Past';
-  const place = a.is_phone_call ? 'Phone call' : [a.meeting_spot, a.city].filter(Boolean).join(' · ');
+  const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   return `<details class="card compact-card history-entry" data-history-meetup="${escapeHtml(a.id)}" ${expanded ? 'open' : ''}>
     <summary class="compact-card-summary">
       <h3 class="card-title">${escapeHtml(a.title)}</h3>

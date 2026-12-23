@@ -261,9 +261,7 @@ function renderBookingCard(a, userId) {
   const joined = Boolean(a.my_participation);
   const full = a.participant_count >= a.max_people;
   const cats = getActivityCategories(a);
-  const spotLine = a.is_phone_call
-    ? 'Phone Call · Any city'
-    : `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
+  const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
 
   return `
     <details class="activity-booking-card compact-card ${joined ? 'is-joined' : ''}">
@@ -281,7 +279,7 @@ function renderBookingCard(a, userId) {
             ${cats.slice(0, 2)
               .map(
                 (c) =>
-                  `<span class="pill pill-xs ${c === 'Phone Call' ? 'pill-peach' : ''}">${escapeHtml(c)}</span>`
+                  `<span class="pill pill-xs">${escapeHtml(c)}</span>`
               )
               .join('')}
             ${cats.length > 2 ? `<span class="card-more-tags">+${cats.length - 2}</span>` : ''}

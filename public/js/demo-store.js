@@ -71,12 +71,12 @@ function buildSeedState() {
         creator_id: 'demo-host-maja',
         host_name: 'Maja',
         host_completed_count: 11,
-        title: '20-minute decompressing walk-and-talk call',
-        category: 'Phone Call',
-        categories: ['Phone Call', 'Walk'],
-        city: 'Any city',
-        meeting_spot: null,
-        is_phone_call: true,
+        title: '20-minute decompressing walk-and-talk',
+        category: 'Walk',
+        categories: ['Walk', 'Phone Call'],
+        city: 'Oslo',
+        meeting_spot: 'Akerselva south bench',
+        is_phone_call: false,
         activity_date: today,
         start_time: '19:00',
         end_time: '19:30',
@@ -535,7 +535,7 @@ export class DemoStore {
     const act = this.state.activities.find(a => a.id === activityId);
     const row = this.state.participants.find(p => p.activity_id === activityId && p.user_id === uid && ['joined','checked_in'].includes(p.status));
     if (!act || !row || !['open','active'].includes(act.status)) throw new Error('Join an open meetup first.');
-    if (!act.is_phone_call && (!Number.isFinite(lat) || !Number.isFinite(lng) || accuracy > 100 || accuracy <= 0 || Date.now()-new Date(capturedAt).getTime()>120000)) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || accuracy > 100 || accuracy <= 0 || Date.now()-new Date(capturedAt).getTime()>120000) {
       throw new Error('A fresh, accurate location is needed. Please try again.');
     }
     row.checked_in_at = new Date().toISOString(); row.status = 'checked_in';
@@ -1011,7 +1011,7 @@ export class DemoStore {
       participant_ids: participantIds.length ? participantIds : [uid],
       participant_names: participantNames.length ? participantNames : [this.state.profile.display_name],
       reflection: text,
-      location_confirmed: !act.is_phone_call,
+      location_confirmed: true,
       approved_by: [uid],
       declined_by: [],
       content_revision: uuid(),
