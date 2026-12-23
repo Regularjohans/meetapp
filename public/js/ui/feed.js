@@ -1,5 +1,6 @@
 import { escapeHtml, formatFriendlyDate } from '../constants.js';
 import { store } from '../store.js';
+import { getCategoryTone } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
 import { bindPostComments } from './post-comments.js';
 import { getAreaFilter, matchesAreaFilter, describeAreaFilter } from '../distance-filter.js';
@@ -304,7 +305,7 @@ function renderPublishedMoment(m, currentUserId, expanded) {
       <summary class="compact-card-summary">
         <h3 class="card-title">${escapeHtml(m.activity_title)}</h3>
         <p class="card-meta">${escapeHtml([formatFriendlyDate(m.activity_date), m.city].filter(Boolean).join(' · '))}</p>
-        <span class="pill pill-xs">${escapeHtml(m.category || 'Other')}</span>
+        <span class="pill pill-xs tone-${getCategoryTone(m.category || 'Other')}">${escapeHtml(m.category || 'Other')}</span>
       </summary>
       <div class="compact-card-body stack-sm">
       <div class="stack-sm" data-post-preview>

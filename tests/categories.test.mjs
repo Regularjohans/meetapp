@@ -1,7 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORY_GROUPS, CATEGORIES, MAX_ACTIVITY_CATEGORIES } from '../public/js/constants.js';
-import { getActivityCategories, matchesActivityCategories, searchCategories } from '../public/js/categories.js';
+import { getActivityCategories, getCategoryTone, matchesActivityCategories, searchCategories } from '../public/js/categories.js';
 import { activityChanges, normalizeActivity, normalizeNewActivity } from '../public/js/activity-data.js';
 import { DemoStore } from '../public/js/demo-store.js';
 import { LiveStore } from '../public/js/live-store.js';
@@ -17,11 +17,18 @@ async function demo() {
 
 test('taxonomy has five groups, preserves legacy canonical order, and contains the requested everyday tags', () => {
   assert.deepEqual(CATEGORY_GROUPS.map(group => group.label), ['Activity', 'People', 'Level', 'Cost', 'Vibe']);
-  assert.equal(CATEGORIES.length, 80); assert.equal(new Set(CATEGORIES).size, CATEGORIES.length);
+  assert.equal(CATEGORIES.length, 125); assert.equal(new Set(CATEGORIES).size, CATEGORIES.length);
   assert.deepEqual(CATEGORIES.slice(0, 7), legacy); assert.equal(MAX_ACTIVITY_CATEGORIES, 12);
-  for (const value of ['Food', 'Companion', 'Physical activity', 'Workout', 'Running', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Free', 'Fee', 'Beginner', 'Fun', 'Movement', 'Tennis']) {
+  for (const value of ['Food', 'Companion', 'Physical activity', 'Workout', 'Running', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Free', 'Fee', 'Beginner', 'Fun', 'Movement', 'Tennis', 'Talking', 'Hanging out', 'Sauna', 'Chess', 'Thrifting', 'Book club', 'Meditation']) {
     assert.ok(CATEGORIES.includes(value), `Missing ${value}`);
   }
+  assert.ok(searchCategories('chat').includes('Talking'));
+  assert.ok(searchCategories('badstue').includes('Sauna'));
+  assert.equal(getCategoryTone('Walk'), 'green');
+  assert.equal(getCategoryTone('Drink / Coffee'), 'amber');
+  assert.equal(getCategoryTone('Talking'), 'blue');
+  assert.equal(getCategoryTone('Study'), 'plum');
+  assert.equal(getCategoryTone('Free'), 'stone');
 });
 
 test('legacy category rows and multi-category rows read in stable canonical order without unknown values', () => {

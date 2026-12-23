@@ -1,5 +1,5 @@
 import { CATEGORY_GROUPS, escapeHtml } from '../constants.js';
-import { searchCategories } from '../categories.js';
+import { getCategoryTone, searchCategories } from '../categories.js';
 
 const mountedPickers = new Set();
 const CHEVRON_ICON = '<svg class="icon-svg picker-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -51,7 +51,7 @@ export function mountCategoryPicker(container, {
   function renderSelection() {
     selection.classList.toggle('hidden', selected.size === 0);
     selection.innerHTML = [...selected].map(category => `
-      <button type="button" class="pill category-selected-pill" data-category-remove="${escapeHtml(category)}" aria-label="Remove ${escapeHtml(category)}">
+      <button type="button" class="pill category-selected-pill tone-${getCategoryTone(category)}" data-category-remove="${escapeHtml(category)}" aria-label="Remove ${escapeHtml(category)}">
         ${escapeHtml(category)}${CLOSE_ICON}
       </button>`).join('');
     clearButton?.classList.toggle('hidden', selected.size === 0);
@@ -67,7 +67,7 @@ export function mountCategoryPicker(container, {
       if (!categories.length) return '';
       return `<fieldset class="category-option-group"><legend>${escapeHtml(group.label)}</legend>
         ${categories.map((category, index) => `<label class="category-option" for="${id}-option-${groupIndex}-${index}">
-          <span>${escapeHtml(category)}</span>
+          <span class="category-option-label"><span class="category-option-dot tone-${getCategoryTone(category)}" aria-hidden="true"></span><span>${escapeHtml(category)}</span></span>
           <input id="${id}-option-${groupIndex}-${index}" type="checkbox" value="${escapeHtml(category)}" data-category-option="${escapeHtml(category)}" ${selected.has(category) ? 'checked' : ''} ${atLimit && !selected.has(category) ? 'disabled' : ''} />
         </label>`).join('')}</fieldset>`;
     }).join('') || '<p class="hint category-no-options">No categories found.</p>';

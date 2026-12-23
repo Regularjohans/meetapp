@@ -1006,6 +1006,21 @@ button:focus-visible {
   font-size: 0.7rem;
 }
 
+/* Calm 5-tone category palette (Option 1A: colored pills + subtle time-badge tint). */
+.tone-green { background: #EBF3EE; color: #244B32; border: 1px solid rgba(45, 90, 61, 0.16); }
+.tone-amber { background: #FDF1E4; color: #7A4216; border: 1px solid rgba(180, 106, 40, 0.20); }
+.tone-blue  { background: #EAF1F8; color: #22466B; border: 1px solid rgba(54, 108, 162, 0.20); }
+.tone-plum  { background: #F2EDF7; color: #4E3568; border: 1px solid rgba(110, 74, 148, 0.20); }
+.tone-stone { background: #F1EFEA; color: #59544C; border: 1px solid rgba(110, 102, 92, 0.18); }
+.booking-time .booking-time-end { color: currentColor; opacity: 0.72; }
+.category-option-label { display: inline-flex; align-items: center; gap: 8px; }
+.category-option-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; border: 0; }
+.category-option-dot.tone-green { background: #2D5A3D; }
+.category-option-dot.tone-amber { background: #C27636; }
+.category-option-dot.tone-blue  { background: #3D70A4; }
+.category-option-dot.tone-plum  { background: #7A579E; }
+.category-option-dot.tone-stone { background: #9A9389; }
+
 .category-picker { position: relative; min-width: 0; }
 .category-selection { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .category-selected-pill { border: 0; min-height: 44px; max-width: 100%; padding: 6px 11px; font-family: inherit; font-size: .8rem; cursor: pointer; }

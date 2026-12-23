@@ -1,6 +1,7 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
 import { isCurrentActivity } from '../activity-order.js';
 import { store } from '../store.js';
+import { getCategoryTone } from '../categories.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
 import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
@@ -118,7 +119,7 @@ export async function renderComments(container, ctx) {
       <p class="meetup-place">${escapeHtml(place)}</p>
       ${hasPin ? `<a class="btn-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${Number(activity.meeting_lat)},${Number(activity.meeting_lng)}`)}" target="_blank" rel="noopener noreferrer">Open in maps</a>` : ''}
       ${activity.description ? `<p class="comment-body">${escapeHtml(activity.description)}</p>` : ''}
-      <div class="row-wrap">${(activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean).map(category => `<span class="pill pill-xs">${escapeHtml(category)}</span>`).join('')}</div>
+      <div class="row-wrap">${(activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean).map(category => `<span class="pill pill-xs tone-${getCategoryTone(category)}">${escapeHtml(category)}</span>`).join('')}</div>
       <p class="hint compact-copy">Hosted by ${escapeHtml(activity.host_name || 'a member')} · ${activity.participant_count}/${activity.max_people} joined</p>
       ${names.length ? `<p class="meetup-people">${escapeHtml(names.join(', '))}</p>` : ''}
       ${joined() ? `<div class="row-between"><span class="pill">Joined</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :

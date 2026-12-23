@@ -62,7 +62,58 @@ const ALIASES = {
   Spontaneous: ['spontaneous', 'now', 'last minute'],
   Outdoors: ['outside', 'outdoor'],
   Indoors: ['inside', 'indoor'],
+  Talking: ['talk', 'chat', 'chatting', 'conversation', 'speak'],
+  'Hanging out': ['hang out', 'hangout', 'chill'],
+  'Deep talks': ['meaningful talk', 'philosophy'],
+  Sauna: ['badstue', 'bastu', 'steam'],
+  'Ice bath': ['cold plunge', 'winter swim', 'isbading'],
+  'Billiards / Pool': ['pool', 'snooker', '8 ball'],
+  'Cross-country skiing': ['langrenn', 'nordic ski'],
+  'Knitting / Crafts': ['knit', 'crochet', 'diy', 'crafts'],
+  'Stand-up comedy': ['comedy', 'standup'],
+  Thrifting: ['second hand', 'vintage', 'loppis'],
+  'Flea market': ['loppemarked', 'market'],
+  'Jam session': ['jam', 'instruments', 'band'],
+  'Pub / Bar': ['pub', 'bar', 'beer', 'wine'],
+  'Book club': ['books'],
+  Meditation: ['mindfulness', 'breathing'],
+  'Sunset watching': ['sunset', 'viewpoint'],
+  'Day trip': ['excursion', 'outing'],
+  'Road trip': ['drive', 'car ride'],
 };
+
+const AMBER_CATEGORIES = new Set([
+  'Drink / Coffee', 'Food', 'Breakfast', 'Lunch', 'Dinner', 'Brunch', 'Cooking', 'Baking',
+  'Picnic', 'Barbecue', 'Tea', 'Ice cream', 'Bakery', 'Street food', 'Pub / Bar',
+  'Sunset watching', 'Spontaneous', 'Fun',
+]);
+
+const BLUE_CATEGORIES = new Set([
+  'Talking', 'Hanging out', 'Deep talks', 'Phone Call', 'Music', 'Dancing',
+  'Board games', 'Card games', 'Video games', 'Quiz', 'Movies', 'Art', 'Photography',
+  'Museum', 'Concert', 'Karaoke', 'Shopping', 'Explore the city', 'Bowling',
+  'Billiards / Pool', 'Darts', 'Chess', 'Drawing', 'Painting', 'Knitting / Crafts',
+  'Singing', 'Jam session', 'Theater', 'Stand-up comedy', 'Thrifting', 'Flea market',
+  'Day trip', 'Road trip', 'Stargazing', 'Social', 'Creative',
+]);
+
+const PLUM_CATEGORIES = new Set([
+  'Humane Help', 'Reading', 'Study', 'Work together', 'Language exchange', 'Volunteering',
+  'Errands', 'Writing', 'Meditation', 'Book club', 'Networking', 'Quiet', 'Relaxed', 'Indoors',
+]);
+
+const STONE_CATEGORIES = new Set([
+  'Other', 'Companion', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Small group',
+  'Beginner', 'Intermediate', 'Advanced', 'All levels', 'Free', 'Fee',
+]);
+
+export function getCategoryTone(category) {
+  if (AMBER_CATEGORIES.has(category)) return 'amber';
+  if (BLUE_CATEGORIES.has(category)) return 'blue';
+  if (PLUM_CATEGORIES.has(category)) return 'plum';
+  if (STONE_CATEGORIES.has(category)) return 'stone';
+  return 'green';
+}
 
 function searchText(value) {
   return String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')

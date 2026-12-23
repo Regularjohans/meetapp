@@ -2,7 +2,7 @@ import { escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { isPublicListing, activityStart, matchesDateFilter, formatDateFilterLabel } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
-import { getActivityCategories, matchesActivityCategories } from '../categories.js';
+import { getActivityCategories, getCategoryTone, matchesActivityCategories } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
 import {
@@ -425,12 +425,13 @@ function renderBookingCard(a, userId, expanded = false) {
   const joined = Boolean(a.my_participation);
   const full = a.participant_count >= a.max_people;
   const cats = getActivityCategories(a);
+  const primaryTone = getCategoryTone(cats[0]);
   const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
 
   return `
     <details class="activity-booking-card compact-card ${joined ? 'is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" ${expanded ? 'open' : ''}>
     <summary class="booking-card ${joined ? 'is-joined' : ''}">
-      <div class="booking-time">
+      <div class="booking-time tone-${primaryTone}">
         <span class="booking-time-start">${escapeHtml(formatTimeShort(a.start_time))}</span>
         <span class="booking-time-end">${escapeHtml(formatTimeShort(a.end_time))}</span>
       </div>
@@ -443,7 +444,7 @@ function renderBookingCard(a, userId, expanded = false) {
             ${cats.slice(0, 2)
               .map(
                 (c) =>
-                  `<span class="pill pill-xs">${escapeHtml(c)}</span>`
+                  `<span class="pill pill-xs tone-${getCategoryTone(c)}">${escapeHtml(c)}</span>`
               )
               .join('')}
             ${cats.length > 2 ? `<span class="card-more-tags">+${cats.length - 2}</span>` : ''}
@@ -457,7 +458,7 @@ function renderBookingCard(a, userId, expanded = false) {
     <div class="compact-card-body stack-sm">
       ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
       <p class="card-meta compact-copy">${spotLine} · ${a.participant_count} / ${a.max_people} people</p>
-      ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
+      ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs tone-${getCategoryTone(c)}">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
       <div class="row-between">
         ${!joined && !full && a.creator_id !== userId
           ? `<button type="button" class="btn btn-primary btn-sm" data-join-activity="${escapeHtml(a.id)}">Join</button>`
