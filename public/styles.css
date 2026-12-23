@@ -1206,6 +1206,129 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
   margin-top: -2px;
 }
+.date-filter {
+  position: relative;
+}
+.date-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.date-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.date-filter-toggle:hover,
+.date-filter-toggle[aria-expanded="true"] {
+  border-color: var(--primary);
+}
+.date-filter-toggle.is-filtered {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #FFFFFF;
+}
+.date-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #EFECE5;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.date-filter-toggle.is-filtered .date-filter-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+}
+.date-filter-chevron {
+  transition: transform 0.16s ease;
+}
+.date-filter-toggle[aria-expanded="true"] .date-filter-chevron {
+  transform: rotate(180deg);
+}
+.date-filter-clear {
+  font-size: 0.84rem;
+}
+.date-filter-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 16;
+  max-width: 320px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.date-filter-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.date-filter-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.date-filter-option:hover {
+  background: #F6F3EC;
+}
+.date-filter-option.is-active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+.date-filter-option-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.date-filter-option.is-active .date-filter-option-count {
+  color: var(--primary);
+}
+.date-filter-specific {
+  border-top: 1px solid var(--border);
+  padding: 10px 6px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .meetup-place { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
 .meetup-next { margin: 0; color: var(--primary); font-size: .88rem; }
 .meetup-people { margin: 0; font-size: .84rem; color: var(--text-muted); }

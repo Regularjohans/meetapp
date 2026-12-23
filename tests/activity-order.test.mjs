@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultMeetupSlot, isCurrentActivity, isPublicListing, partitionMeetups } from '../public/js/activity-order.js';
+import { defaultMeetupSlot, formatDateFilterLabel, isCurrentActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
 
 const now = new Date('2026-12-20T12:00:00');
 const activity = (id, date, start, status = 'open', participation = 'joined') => ({
@@ -70,4 +70,24 @@ test('defaultMeetupSlot picks next half-hour slot with buffer and rolls over lat
   assert.deepEqual(defaultMeetupSlot(new Date('2026-12-20T22:50:00')), {
     date: '2026-12-21', start: '10:00', end: '11:00',
   });
+});
+
+test('matchesDateFilter and formatDateFilterLabel support all presets and specific dates', () => {
+  const today = '2026-12-23';
+  assert.equal(matchesDateFilter('2027-02-01', 'ALL', today), true);
+  assert.equal(matchesDateFilter('2026-12-23', 'TODAY', today), true);
+  assert.equal(matchesDateFilter('2026-12-24', 'TODAY', today), false);
+  assert.equal(matchesDateFilter('2026-12-23', 'WEEK', today), true);
+  assert.equal(matchesDateFilter('2026-12-29', 'WEEK', today), true);
+  assert.equal(matchesDateFilter('2026-12-30', 'WEEK', today), false);
+  assert.equal(matchesDateFilter('2026-12-31', 'MONTH', today), true);
+  assert.equal(matchesDateFilter('2027-01-01', 'MONTH', today), false);
+  assert.equal(matchesDateFilter('2027-01-15', '2027-01-15', today), true);
+  assert.equal(matchesDateFilter('2027-01-14', '2027-01-15', today), false);
+  assert.equal(matchesDateFilter('', 'TODAY', today), false);
+  assert.equal(formatDateFilterLabel('ALL'), 'All activities');
+  assert.equal(formatDateFilterLabel('TODAY'), 'Today');
+  assert.equal(formatDateFilterLabel('WEEK'), 'This week');
+  assert.equal(formatDateFilterLabel('MONTH'), 'This month');
+  assert.equal(formatDateFilterLabel('2027-01-15', d => `Date ${d}`), 'Date 2027-01-15');
 });

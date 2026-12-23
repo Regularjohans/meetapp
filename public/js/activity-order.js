@@ -33,6 +33,30 @@ export function defaultMeetupSlot(now = new Date()) {
   return { date: dateISO(now), start: fmt(startMins), end: fmt(endMins) };
 }
 
+function offsetDateISO(baseISO, offsetDays) {
+  const [y, m, d] = String(baseISO || '').split('-').map(Number);
+  const dt = new Date(y, m - 1, d + offsetDays);
+  const pad = n => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+}
+
+export function matchesDateFilter(activityDate, filter, todayISO) {
+  if (!filter || filter === 'ALL') return true;
+  if (!activityDate) return false;
+  if (filter === 'TODAY') return activityDate === todayISO;
+  if (filter === 'WEEK') return activityDate >= todayISO && activityDate <= offsetDateISO(todayISO, 6);
+  if (filter === 'MONTH') return String(activityDate).slice(0, 7) === String(todayISO).slice(0, 7);
+  return activityDate === filter;
+}
+
+export function formatDateFilterLabel(filter, formatFriendly) {
+  if (!filter || filter === 'ALL') return 'All activities';
+  if (filter === 'TODAY') return 'Today';
+  if (filter === 'WEEK') return 'This week';
+  if (filter === 'MONTH') return 'This month';
+  return formatFriendly ? formatFriendly(filter) : filter;
+}
+
 export function partitionMeetups(activities, now = Date.now()) {
   const mine = activities.filter(activity => activity.my_participation);
   const isUpcoming = activity => isCurrentActivity(activity, now) &&

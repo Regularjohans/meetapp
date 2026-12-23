@@ -1,5 +1,5 @@
 import { escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { isPublicListing, activityStart } from '../activity-order.js';
+import { isPublicListing, activityStart, matchesDateFilter, formatDateFilterLabel } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { getActivityCategories, matchesActivityCategories } from '../categories.js';
@@ -17,20 +17,23 @@ import {
 const PLUS_ICON = '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const SEARCH_ICON = '<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 const CLOSE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const CALENDAR_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+const CHEVRON_ICON = '<svg class="icon-svg icon-sm date-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+const DATE_PRESETS = [
+  { key: 'ALL', label: 'All activities' },
+  { key: 'TODAY', label: 'Today' },
+  { key: 'WEEK', label: 'This week' },
+  { key: 'MONTH', label: 'This month' },
+];
+
+let dateFilterAbort = null;
 
 const exploreState = {
   search: '',
-  selectedDate: 'ALL', // 'ALL' | 'YYYY-MM-DD'
+  selectedDate: 'ALL', // 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'YYYY-MM-DD'
   categories: new Set(),
 };
-
-function formatDayChipLabel(dateStr, offset) {
-  if (offset === 0) return 'Today';
-  if (offset === 1) return 'Tomorrow';
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  return dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
-}
 
 function formatTimeShort(t) {
   return String(t || '').slice(0, 5);
@@ -49,6 +52,9 @@ function matchesSearch(a, rawQuery) {
 
 export async function renderExplore(container, ctx) {
   cleanupCategoryPickers();
+  dateFilterAbort?.abort();
+  dateFilterAbort = new AbortController();
+  const { signal } = dateFilterAbort;
   const expandedIds = new Set(
     Array.from(container.querySelectorAll('details[data-activity-card][open]')).map(el => el.dataset.activityCard)
   );
@@ -123,6 +129,30 @@ export async function renderExplore(container, ctx) {
         <span>Any</span>
       </div>
     </div>
+    <div class="date-filter" id="explore-date-filter">
+      <div class="date-filter-row">
+        <button
+          type="button"
+          id="explore-date-toggle"
+          class="date-filter-toggle"
+          aria-expanded="false"
+          aria-controls="explore-date-panel"
+        >
+          ${CALENDAR_ICON}
+          <span id="explore-date-label">All activities</span>
+          <span class="date-filter-count" id="explore-date-count">0</span>
+          ${CHEVRON_ICON}
+        </button>
+        <button type="button" id="explore-date-clear" class="btn-link date-filter-clear hidden">Reset</button>
+      </div>
+      <div id="explore-date-panel" class="date-filter-panel hidden" role="region" aria-label="Filter activities by date">
+        <div class="date-filter-options" id="explore-date-options"></div>
+        <div class="date-filter-specific">
+          <label class="label" for="explore-specific-date">Specific date</label>
+          <input id="explore-specific-date" class="input" type="date" min="${localDateISO(0)}" />
+        </div>
+      </div>
+    </div>
     <div id="explore-results" class="stack-md"></div>
   `;
 
@@ -178,11 +208,55 @@ export async function renderExplore(container, ctx) {
 
   const searchInput = container.querySelector('#explore-search-input');
   const clearBtn = container.querySelector('#explore-search-clear');
+  const dateFilterEl = container.querySelector('#explore-date-filter');
+  const dateToggle = container.querySelector('#explore-date-toggle');
+  const dateLabel = container.querySelector('#explore-date-label');
+  const dateCount = container.querySelector('#explore-date-count');
+  const dateClear = container.querySelector('#explore-date-clear');
+  const datePanel = container.querySelector('#explore-date-panel');
+  const dateOptions = container.querySelector('#explore-date-options');
+  const specificDateInput = container.querySelector('#explore-specific-date');
   const resultsEl = container.querySelector('#explore-results');
   const categoryPicker = mountCategoryPicker(container.querySelector('#explore-category-picker'), {
     id: 'explore-categories', selected: exploreState.categories,
     label: 'Filter categories', clearable: true, onChange: updateResults,
   });
+
+  function setDatePanelOpen(open) {
+    dateToggle.setAttribute('aria-expanded', String(open));
+    datePanel.classList.toggle('hidden', !open);
+  }
+
+  dateToggle.addEventListener('click', () => {
+    setDatePanelOpen(datePanel.classList.contains('hidden'));
+  }, { signal });
+
+  dateClear.addEventListener('click', () => {
+    exploreState.selectedDate = 'ALL';
+    setDatePanelOpen(false);
+    updateResults();
+  }, { signal });
+
+  specificDateInput.addEventListener('change', () => {
+    exploreState.selectedDate = specificDateInput.value || 'ALL';
+    setDatePanelOpen(false);
+    updateResults();
+  }, { signal });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!dateFilterEl.isConnected) { dateFilterAbort?.abort(); return; }
+    if (!datePanel.classList.contains('hidden') && !dateFilterEl.contains(event.target)) {
+      setDatePanelOpen(false);
+    }
+  }, { signal });
+
+  dateFilterEl.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !datePanel.classList.contains('hidden')) {
+      event.preventDefault();
+      setDatePanelOpen(false);
+      dateToggle.focus({ preventScroll: true });
+    }
+  }, { signal });
 
   function updateResults() {
     if (resultsEl.children.length > 0) {
@@ -193,66 +267,48 @@ export async function renderExplore(container, ctx) {
     }
     clearBtn.classList.toggle('hidden', !exploreState.search);
 
+    const today = localDateISO(0);
     const upcoming = allUpcoming.filter(a => matchesAreaFilter(a, areaFilter, profile?.home_city));
     const searchMatched = upcoming.filter(a => matchesSearch(a, exploreState.search) && matchesActivityCategories(a, exploreState.categories));
-    const days = Array.from({ length: 7 }, (_, i) => {
-      const dateStr = localDateISO(i);
-      return {
-        dateStr,
-        label: formatDayChipLabel(dateStr, i),
-        count: searchMatched.filter((a) => a.activity_date === dateStr).length,
-      };
+    const visible = searchMatched.filter(a => matchesDateFilter(a.activity_date, exploreState.selectedDate, today));
+    const isSpecificDate = !DATE_PRESETS.some(p => p.key === exploreState.selectedDate);
+    const activeLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
+
+    dateLabel.textContent = activeLabel;
+    dateCount.textContent = String(visible.length);
+    dateToggle.classList.toggle('is-filtered', exploreState.selectedDate !== 'ALL');
+    dateClear.classList.toggle('hidden', exploreState.selectedDate === 'ALL');
+    specificDateInput.value = isSpecificDate ? exploreState.selectedDate : '';
+
+    dateOptions.innerHTML = DATE_PRESETS.map((preset) => {
+      const count = searchMatched.filter(a => matchesDateFilter(a.activity_date, preset.key, today)).length;
+      const active = exploreState.selectedDate === preset.key;
+      return `<button type="button" class="date-filter-option ${active ? 'is-active' : ''}" aria-pressed="${active}" data-date-mode="${preset.key}">
+        <span>${escapeHtml(preset.label)}</span>
+        <span class="date-filter-option-count">${count}</span>
+      </button>`;
+    }).join('');
+
+    dateOptions.querySelectorAll('[data-date-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        exploreState.selectedDate = btn.getAttribute('data-date-mode');
+        setDatePanelOpen(false);
+        updateResults();
+      });
     });
 
-    const visible =
-      exploreState.selectedDate === 'ALL'
-        ? searchMatched
-        : searchMatched.filter((a) => a.activity_date === exploreState.selectedDate);
-
+    const groupByDate = ['ALL', 'WEEK', 'MONTH'].includes(exploreState.selectedDate);
     resultsEl.innerHTML = `
-      <div class="day-strip" role="group" aria-label="Filter by day">
-        <button
-          type="button"
-          class="day-pill ${exploreState.selectedDate === 'ALL' ? 'is-active' : ''}"
-          aria-pressed="${exploreState.selectedDate === 'ALL'}"
-          data-day="ALL"
-        >
-          <span>All Days</span>
-          <span class="day-count">${searchMatched.length}</span>
-        </button>
-        ${days
-          .map(
-            (d) => `
-          <button
-            type="button"
-            class="day-pill ${exploreState.selectedDate === d.dateStr ? 'is-active' : ''}"
-            aria-pressed="${exploreState.selectedDate === d.dateStr}"
-            data-day="${d.dateStr}"
-          >
-            <span>${escapeHtml(d.label)}</span>
-            <span class="day-count">${d.count}</span>
-          </button>`
-          )
-          .join('')}
-      </div>
-
       <div class="stack-sm">
         ${
           visible.length === 0
             ? renderSmartEmptyState(searchMatched.length, Boolean(areaFilter.radiusKm && allUpcoming.length > upcoming.length))
-            : exploreState.selectedDate === 'ALL'
+            : groupByDate
               ? renderGroupedByDate(visible, user?.id, expandedIds)
               : visible.map(activity => renderBookingCard(activity, user?.id, expandedIds.has(activity.id))).join('')
         }
       </div>
     `;
-
-    resultsEl.querySelectorAll('[data-day]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        exploreState.selectedDate = btn.getAttribute('data-day');
-        updateResults();
-      });
-    });
 
     resultsEl.querySelectorAll('[data-open-activity]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -422,19 +478,21 @@ function renderBookingCard(a, userId, expanded = false) {
 function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false) {
   const q = exploreState.search.trim();
   const hasCategoryFilters = exploreState.categories.size > 0;
-  const hasOtherDays = exploreState.selectedDate !== 'ALL' && totalSearchMatches > 0;
+  const hasDateFilter = exploreState.selectedDate !== 'ALL';
+  const dateLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
+  const hasOtherDays = hasDateFilter && totalSearchMatches > 0;
 
   return `
     <div class="card empty-state stack-md">
       <div>
         ${
           hasCategoryFilters
-            ? `No activities match these categories${exploreState.selectedDate !== 'ALL' ? ` on ${escapeHtml(formatFriendlyDate(exploreState.selectedDate))}` : ''}.`
+            ? `No activities match these categories${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''}.`
             : q
-            ? `No activities found for <strong>“${escapeHtml(q)}”</strong>${exploreState.selectedDate !== 'ALL' ? ` on ${escapeHtml(formatFriendlyDate(exploreState.selectedDate))}` : ''}.`
+            ? `No activities found for <strong>“${escapeHtml(q)}”</strong>${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''}.`
             : filteredByDistance
             ? 'No activities within this distance.'
-            : `No activities scheduled${exploreState.selectedDate !== 'ALL' ? ` for ${escapeHtml(formatFriendlyDate(exploreState.selectedDate))}` : ''} yet.`
+            : `No activities scheduled${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet.`
         }
       </div>
       <div class="stack-sm">
@@ -450,7 +508,7 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false) {
         ${
           hasOtherDays
             ? `<button type="button" id="btn-show-all-days" class="btn btn-secondary btn-full">
-                Show ${totalSearchMatches} match${totalSearchMatches === 1 ? '' : 'es'} across All Days
+                Show all ${totalSearchMatches} activities
               </button>`
             : ''
         }
