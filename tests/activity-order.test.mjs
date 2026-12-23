@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultMeetupSlot, formatDateFilterLabel, isCurrentActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { defaultMeetupSlot, formatDateFilterLabel, formatStartsSoon, isCurrentActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
 
 const now = new Date('2026-12-20T12:00:00');
 const activity = (id, date, start, status = 'open', participation = 'joined') => ({
@@ -90,4 +90,16 @@ test('matchesDateFilter and formatDateFilterLabel support all presets and specif
   assert.equal(formatDateFilterLabel('WEEK'), 'This week');
   assert.equal(formatDateFilterLabel('MONTH'), 'This month');
   assert.equal(formatDateFilterLabel('2027-01-15', d => `Date ${d}`), 'Date 2027-01-15');
+});
+
+test('formatStartsSoon highlights activities starting within two hours', () => {
+  assert.equal(formatStartsSoon(activity('past', '2026-12-20', '11:30'), now), '');
+  assert.equal(formatStartsSoon(activity('now', '2026-12-20', '12:00'), now), '');
+  assert.equal(formatStartsSoon(activity('soon', '2026-12-20', '12:04'), now), 'Starting soon');
+  assert.equal(formatStartsSoon(activity('mins', '2026-12-20', '12:35'), now), 'Starts in 35m');
+  assert.equal(formatStartsSoon(activity('hour', '2026-12-20', '13:00'), now), 'Starts in 1h');
+  assert.equal(formatStartsSoon(activity('hourmin', '2026-12-20', '13:20'), now), 'Starts in 1h 20m');
+  assert.equal(formatStartsSoon(activity('twohours', '2026-12-20', '14:00'), now), 'Starts in 2h');
+  assert.equal(formatStartsSoon(activity('later', '2026-12-20', '14:01'), now), '');
+  assert.equal(formatStartsSoon({ activity_date: '2026-12-20' }, now), '');
 });

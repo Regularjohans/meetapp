@@ -4,6 +4,16 @@ import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.j
 import { store } from '../store.js';
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
+const LAST_CITY_STORAGE_KEY = 'wannajoin_last_city_v1';
+
+function getLastCity() {
+  try { return globalThis.localStorage?.getItem(LAST_CITY_STORAGE_KEY) || ''; } catch { return ''; }
+}
+function saveLastCity(city) {
+  const trimmed = String(city || '').trim();
+  if (!trimmed) return;
+  try { globalThis.localStorage?.setItem(LAST_CITY_STORAGE_KEY, trimmed); } catch {}
+}
 
 function minutes(time) {
   const [hours, mins] = String(time || '').split(':').map(Number);
@@ -62,7 +72,7 @@ export async function renderPost(container, ctx) {
       <div id="in-person-fields" class="stack-sm">
         <div class="field"><label class="label" for="post-city">City</label>
           <input id="post-city" class="input" name="city" type="text" maxlength="120" required
-            value="${escapeHtml(existing?.city || profile?.home_city || '')}" placeholder="e.g. Oslo" /></div>
+            value="${escapeHtml(existing?.city || getLastCity() || profile?.home_city || '')}" placeholder="e.g. Oslo" /></div>
         <div class="field"><label class="label" for="post-spot">Meeting place</label>
           <input id="post-spot" class="input" name="meeting_spot" type="text" maxlength="300" required
             value="${escapeHtml(existing?.meeting_spot || '')}" placeholder="Address or meeting-place description" /></div>
@@ -82,6 +92,11 @@ export async function renderPost(container, ctx) {
         <div class="field"><label class="label" for="post-start">Meetup time</label>
           <input id="post-start" class="input" name="start_time" type="time" value="${escapeHtml(start)}" required /></div>
         <div class="field"><span id="post-duration-label" class="label">Duration</span>
+          <div class="row-wrap duration-chips" role="group" aria-label="Quick duration">
+            <button type="button" class="chip chip-sm" data-quick-duration="30" aria-pressed="false">30m</button>
+            <button type="button" class="chip chip-sm" data-quick-duration="60" aria-pressed="false">1h</button>
+            <button type="button" class="chip chip-sm" data-quick-duration="120" aria-pressed="false">2h</button>
+          </div>
           <div class="duration-clock" role="group" aria-labelledby="post-duration-label">
             <label class="sr-only" for="post-duration-hours">Hours</label>
             <select id="post-duration-hours" class="select" name="duration_hours" required>${durationOptions(24, Math.floor(duration / 60))}</select>
@@ -164,8 +179,21 @@ export async function renderPost(container, ctx) {
     durationMinutesInput.setCustomValidity(valid ? '' : error);
     endInput.value = valid ? clock(ending) : '';
     container.querySelector('#post-end-label').textContent = valid ? `Ends at ${endInput.value}` : error;
+    container.querySelectorAll('[data-quick-duration]').forEach(button => {
+      const selected = Number(button.dataset.quickDuration) === length;
+      button.classList.toggle('is-active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
     return valid;
   };
+  container.querySelectorAll('[data-quick-duration]').forEach(button => {
+    button.onclick = () => {
+      const total = Number(button.dataset.quickDuration);
+      durationHoursInput.value = String(Math.floor(total / 60));
+      durationMinutesInput.value = String(total % 60);
+      syncDuration();
+    };
+  });
   for (const input of [startInput, durationHoursInput, durationMinutesInput]) {
     input.addEventListener('input', syncDuration);
     input.addEventListener('change', syncDuration);
@@ -210,6 +238,7 @@ export async function renderPost(container, ctx) {
     errorBox.classList.add('hidden');
     try {
       const activity = editing ? await store.updateActivity(activityId, payload, expectedUpdatedAt) : await store.createActivity(payload);
+      saveLastCity(payload.city);
       if (editing) {
         if (activity.changed !== false) ctx.showToast('Activity updated.');
         ctx.navigate('comments', { activityId, from: ctx.params?.from || 'active' });

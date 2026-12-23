@@ -1,5 +1,5 @@
 import { escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { isPublicListing, activityStart, matchesDateFilter, formatDateFilterLabel } from '../activity-order.js';
+import { isPublicListing, activityStart, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { getActivityCategories, getCategoryTone, matchesActivityCategories } from '../categories.js';
@@ -8,8 +8,10 @@ import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
+  formatDistanceKm,
   formatDistanceRadius,
   getAreaFilter,
+  itemDistanceKm,
   matchesAreaFilter,
   saveAreaFilter,
 } from '../distance-filter.js';
@@ -74,6 +76,8 @@ export async function renderExplore(container, ctx) {
   const allUpcoming = activities
     .filter(a => isPublicListing(a))
     .sort((a, b) => activityStart(a) - activityStart(b));
+  let lastFetchedAt = Date.now();
+  let silentRefreshing = false;
 
   container.innerHTML = `
     <div>
@@ -99,7 +103,33 @@ export async function renderExplore(container, ctx) {
         aria-label="Clear search"
       >${CLOSE_ICON}</button>
     </div>
-    <div id="explore-category-picker"></div>
+    <div class="explore-filter-row">
+      <div class="date-filter" id="explore-date-filter">
+        <div class="date-filter-row">
+          <button
+            type="button"
+            id="explore-date-toggle"
+            class="date-filter-toggle"
+            aria-expanded="false"
+            aria-controls="explore-date-panel"
+          >
+            ${CALENDAR_ICON}
+            <span id="explore-date-label">All activities</span>
+            <span class="date-filter-count" id="explore-date-count">0</span>
+            ${CHEVRON_ICON}
+          </button>
+          <button type="button" id="explore-date-clear" class="btn-link date-filter-clear hidden">Reset</button>
+        </div>
+        <div id="explore-date-panel" class="date-filter-panel hidden" role="region" aria-label="Filter activities by date">
+          <div class="date-filter-options" id="explore-date-options"></div>
+          <div class="date-filter-specific">
+            <label class="label" for="explore-specific-date">Specific date</label>
+            <input id="explore-specific-date" class="input" type="date" min="${localDateISO(0)}" />
+          </div>
+        </div>
+      </div>
+      <div id="explore-category-picker"></div>
+    </div>
     <div class="distance-bar" id="explore-distance-bar">
       <div class="distance-bar-header">
         <label class="distance-bar-label" for="explore-distance-slider">
@@ -127,30 +157,6 @@ export async function renderExplore(container, ctx) {
         <span>25 km</span>
         <span>100 km</span>
         <span>Any</span>
-      </div>
-    </div>
-    <div class="date-filter" id="explore-date-filter">
-      <div class="date-filter-row">
-        <button
-          type="button"
-          id="explore-date-toggle"
-          class="date-filter-toggle"
-          aria-expanded="false"
-          aria-controls="explore-date-panel"
-        >
-          ${CALENDAR_ICON}
-          <span id="explore-date-label">All activities</span>
-          <span class="date-filter-count" id="explore-date-count">0</span>
-          ${CHEVRON_ICON}
-        </button>
-        <button type="button" id="explore-date-clear" class="btn-link date-filter-clear hidden">Reset</button>
-      </div>
-      <div id="explore-date-panel" class="date-filter-panel hidden" role="region" aria-label="Filter activities by date">
-        <div class="date-filter-options" id="explore-date-options"></div>
-        <div class="date-filter-specific">
-          <label class="label" for="explore-specific-date">Specific date</label>
-          <input id="explore-specific-date" class="input" type="date" min="${localDateISO(0)}" />
-        </div>
       </div>
     </div>
     <div id="explore-results" class="stack-md"></div>
@@ -219,7 +225,7 @@ export async function renderExplore(container, ctx) {
   const resultsEl = container.querySelector('#explore-results');
   const categoryPicker = mountCategoryPicker(container.querySelector('#explore-category-picker'), {
     id: 'explore-categories', selected: exploreState.categories,
-    label: 'Filter categories', clearable: true, onChange: updateResults,
+    label: 'Categories', clearable: true, onChange: updateResults,
   });
 
   function setDatePanelOpen(open) {
@@ -304,8 +310,8 @@ export async function renderExplore(container, ctx) {
           visible.length === 0
             ? renderSmartEmptyState(searchMatched.length, Boolean(areaFilter.radiusKm && allUpcoming.length > upcoming.length))
             : groupByDate
-              ? renderGroupedByDate(visible, user?.id, expandedIds)
-              : visible.map(activity => renderBookingCard(activity, user?.id, expandedIds.has(activity.id))).join('')
+              ? renderGroupedByDate(visible, user?.id, expandedIds, areaFilter)
+              : visible.map(activity => renderBookingCard(activity, user?.id, expandedIds.has(activity.id), areaFilter)).join('')
         }
       </div>
     `;
@@ -404,10 +410,30 @@ export async function renderExplore(container, ctx) {
     updateResults();
   });
 
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || !container.isConnected || silentRefreshing) return;
+    if (Date.now() - lastFetchedAt <= 30000 || document.getElementById('modal-backdrop')) return;
+    silentRefreshing = true;
+    try {
+      const fresh = await store.listActivities();
+      if (!container.isConnected || signal.aborted) return;
+      const sorted = fresh
+        .filter(a => isPublicListing(a))
+        .sort((a, b) => activityStart(a) - activityStart(b));
+      allUpcoming.splice(0, allUpcoming.length, ...sorted);
+      lastFetchedAt = Date.now();
+      updateResults();
+    } catch {
+      // Quietly keep current results when offline or temporarily unreachable.
+    } finally {
+      silentRefreshing = false;
+    }
+  }, { signal });
+
   updateResults();
 }
 
-function renderGroupedByDate(list, userId, expandedIds = new Set()) {
+function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter = null) {
   let lastDate = '';
   return list
     .map((a) => {
@@ -416,17 +442,20 @@ function renderGroupedByDate(list, userId, expandedIds = new Set()) {
           ? `<h2 class="date-group-heading">${escapeHtml(formatFriendlyDate(a.activity_date))}</h2>`
           : '';
       lastDate = a.activity_date;
-      return heading + renderBookingCard(a, userId, expandedIds.has(a.id));
+      return heading + renderBookingCard(a, userId, expandedIds.has(a.id), areaFilter);
     })
     .join('');
 }
 
-function renderBookingCard(a, userId, expanded = false) {
+function renderBookingCard(a, userId, expanded = false, areaFilter = null) {
   const joined = Boolean(a.my_participation);
   const full = a.participant_count >= a.max_people;
   const cats = getActivityCategories(a);
   const primaryTone = getCategoryTone(cats[0]);
   const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
+  const distKm = itemDistanceKm(a, areaFilter);
+  const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
+  const startsSoon = formatStartsSoon(a);
 
   return `
     <details class="activity-booking-card compact-card ${joined ? 'is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" ${expanded ? 'open' : ''}>
@@ -438,7 +467,8 @@ function renderBookingCard(a, userId, expanded = false) {
 
       <div class="booking-body">
         <h3 class="booking-title">${escapeHtml(a.title)}</h3>
-        <div class="booking-spot">${spotLine}</div>
+        <div class="booking-spot">${spotLine}${distLabel ? ` <span class="booking-dist">· ${escapeHtml(distLabel)}</span>` : ''}</div>
+        ${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
         <div class="booking-footer">
           <div class="row-wrap" style="gap:4px;">
             ${cats.slice(0, 2)

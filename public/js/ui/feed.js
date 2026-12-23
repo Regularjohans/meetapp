@@ -61,7 +61,7 @@ export async function renderFeed(container, ctx) {
     document.getElementById('meetup-history')?.scrollIntoView({ block: 'start' });
   };
   const feedAreaBtn = container.querySelector('#feed-area-settings');
-  if (feedAreaBtn) feedAreaBtn.onclick = () => ctx.navigate('me');
+  if (feedAreaBtn) feedAreaBtn.onclick = () => ctx.navigate('me', { openSection: 'area' });
 
   const saving = new Set();
   const saveDecision = async (post, action, reflection) => {
@@ -151,7 +151,7 @@ export async function renderFeed(container, ctx) {
         targetId: moment.id,
         targetLabel: 'reflection',
         authorId: moment.author_id,
-        authorName: moment.participant_names?.[0] || 'author',
+        authorName: moment.author_name || moment.participant_names?.[0] || 'author',
         onDone: () => renderFeed(container, ctx),
       });
     });
@@ -304,14 +304,14 @@ function renderPublishedMoment(m, currentUserId, expanded) {
     <details class="card compact-card" data-post-id="${escapeHtml(m.id)}" ${expanded ? 'open' : ''}>
       <summary class="compact-card-summary">
         <h3 class="card-title">${escapeHtml(m.activity_title)}</h3>
-        <p class="card-meta">${escapeHtml([formatFriendlyDate(m.activity_date), m.city].filter(Boolean).join(' · '))}</p>
+        <p class="card-meta">${escapeHtml([formatFriendlyDate(m.activity_date), m.city, m.author_name].filter(Boolean).join(' · '))}</p>
         <span class="pill pill-xs tone-${getCategoryTone(m.category || 'Other')}">${escapeHtml(m.category || 'Other')}</span>
       </summary>
       <div class="compact-card-body stack-sm">
       <div class="stack-sm" data-post-preview>
       ${m.reflection ? `<p class="moment-quote">“${escapeHtml(m.reflection)}”</p>` : ''}
       <div class="host-line">
-        ${names.length ? `<span>With <strong class="host-name">${escapeHtml(names.join(' & '))}</strong></span>` : ''}
+        ${names.length ? `<span>With <strong class="host-name">${escapeHtml(names.join(' & '))}</strong></span>` : m.author_name ? `<span>By <strong class="host-name">${escapeHtml(m.author_name)}</strong></span>` : ''}
         <span class="pill pill-neutral">${m.location_confirmed ? "Met · location checked" : "Mutually confirmed"}</span>
       </div>
       </div>

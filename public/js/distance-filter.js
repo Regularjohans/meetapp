@@ -11,6 +11,28 @@ export function formatDistanceRadius(radiusKm) {
   return radiusKm ? `Within ${radiusKm} km` : 'Any distance';
 }
 
+export function formatDistanceKm(km) {
+  if (km == null || !Number.isFinite(Number(km)) || Number(km) < 0) return '';
+  const value = Number(km);
+  if (value < 1) {
+    const meters = Math.max(50, Math.round((value * 1000) / 50) * 50);
+    return meters >= 1000 ? '1.0 km' : `${meters} m`;
+  }
+  if (value < 10) return `${value.toFixed(1)} km`;
+  return `${Math.round(value)} km`;
+}
+
+export function itemDistanceKm(item, filter) {
+  if (!item || !filter || filter.lat == null || filter.lng == null) return null;
+  if (item.meeting_lat == null || item.meeting_lng == null) return null;
+  const lat1 = Number(filter.lat);
+  const lng1 = Number(filter.lng);
+  const lat2 = Number(item.meeting_lat);
+  const lng2 = Number(item.meeting_lng);
+  if (![lat1, lng1, lat2, lng2].every(Number.isFinite)) return null;
+  return haversineKm(lat1, lng1, lat2, lng2);
+}
+
 const DEFAULT_FILTER = { radiusKm: null, lat: null, lng: null };
 
 export function haversineKm(lat1, lng1, lat2, lng2) {

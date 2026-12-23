@@ -19,6 +19,21 @@ export function isPublicListing(activity, now = Date.now()) {
   return cutoff > Number(now);
 }
 
+export function formatStartsSoon(activity, now = Date.now()) {
+  if (!activity?.activity_date || !activity?.start_time) return '';
+  const start = activityStart(activity);
+  if (!start) return '';
+  const diffMs = start - Number(now);
+  if (diffMs <= 0) return '';
+  const diffMins = Math.ceil(diffMs / 60000);
+  if (diffMins <= 0 || diffMins > 120) return '';
+  if (diffMins <= 5) return 'Starting soon';
+  if (diffMins < 60) return `Starts in ${diffMins}m`;
+  const hours = Math.floor(diffMins / 60);
+  const mins = diffMins % 60;
+  return mins ? `Starts in ${hours}h ${mins}m` : `Starts in ${hours}h`;
+}
+
 export function defaultMeetupSlot(now = new Date()) {
   const pad = n => String(n).padStart(2, '0');
   const dateISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

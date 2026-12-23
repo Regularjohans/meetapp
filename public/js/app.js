@@ -126,8 +126,17 @@ async function renderRoute(tab, params = {}) {
     closeModal,
   };
 
+  const loadingTimer = setTimeout(() => {
+    viewEl.innerHTML = `<div class="view-loading stack-md" aria-busy="true" aria-label="Loading">
+      <div class="skeleton-line skeleton-title"></div>
+      <div class="skeleton-line skeleton-card"></div>
+      <div class="skeleton-line skeleton-card"></div>
+    </div>`;
+  }, 180);
+
   try {
     await ROUTES[tab](viewEl, ctx);
+    clearTimeout(loadingTimer);
     if (tab === 'comments' && params.focusComments) {
       viewEl.querySelector('#comment-body')?.scrollIntoView({ block: 'end' });
     } else if (tab === 'feed' && params.postId) {
@@ -137,6 +146,7 @@ async function renderRoute(tab, params = {}) {
     } else window.scrollTo(0, 0);
     commentNotifications.paint();
   } catch (err) {
+    clearTimeout(loadingTimer);
     viewEl.innerHTML = `
       ${tab === 'explore' ? '<h1 class="section-heading">Activities</h1>' : ''}
       <div class="card-danger stack-sm">
@@ -146,6 +156,8 @@ async function renderRoute(tab, params = {}) {
       </div>
     `;
     viewEl.querySelector('#retry-view').onclick = () => navigate(tab, params);
+  } finally {
+    clearTimeout(loadingTimer);
   }
 }
 

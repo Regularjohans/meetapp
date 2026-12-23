@@ -346,6 +346,8 @@ body {
 
 .post-time-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .post-time-fields .field, .post-time-fields .input { min-width: 0; }
+.duration-chips { gap: 6px; margin-bottom: 2px; }
+.chip-sm { padding: 4px 10px; font-size: 0.78rem; min-height: 30px; }
 .duration-clock {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -992,6 +994,25 @@ button:focus-visible {
   text-overflow: ellipsis;
 }
 
+.booking-dist {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.starts-soon-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #FDF1E4;
+  color: #8A4B14;
+  border: 1px solid rgba(180, 106, 40, 0.25);
+}
+
 .booking-footer {
   display: flex;
   flex-wrap: wrap;
@@ -1221,6 +1242,50 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
   margin-top: -2px;
 }
+.explore-filter-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.explore-filter-row .date-filter {
+  position: static;
+}
+.explore-filter-row .category-picker {
+  display: contents;
+}
+.explore-filter-row .date-filter {
+  order: 1;
+}
+.explore-filter-row .category-picker-actions {
+  order: 2;
+  gap: 8px;
+}
+.explore-filter-row .category-selection {
+  order: 3;
+  flex-basis: 100%;
+  margin-bottom: 0;
+}
+.explore-filter-row .category-selection:empty {
+  display: none;
+}
+.explore-filter-row .category-picker-toggle {
+  min-height: 40px;
+  gap: 10px;
+  padding: 0 12px 0 13px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.explore-filter-row .date-filter-panel,
+.explore-filter-row .category-picker-panel {
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  margin-top: 0;
+}
 .date-filter {
   position: relative;
 }
@@ -1390,11 +1455,20 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .activity-booking-card > .booking-card { border: 0; box-shadow: none; border-radius: 0; }
 .activity-card-actions { display: flex; justify-content: flex-end; padding: 0 10px 4px; }
 .activity-detail-actions { display: flex; justify-content: flex-end; }
-.activity-like { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 44px; padding: 6px 10px; border: 0; background: transparent; color: var(--text-muted); border-radius: var(--radius-sm); font: inherit; font-size: .85rem; cursor: pointer; }
+.activity-like { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 40px; padding: 6px 12px; border: 1px solid transparent; background: transparent; color: var(--text-muted); border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
 .activity-like svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-.activity-like[aria-pressed="true"] { color: var(--primary); }
+.activity-like[aria-pressed="true"] { background: var(--primary-soft); border-color: rgba(45, 90, 61, 0.22); color: var(--primary); font-weight: 600; }
 .activity-like[aria-pressed="true"] svg { fill: currentColor; }
 .activity-like:disabled { opacity: .5; cursor: wait; }
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.52; }
+}
+.view-loading { padding-top: 4px; }
+.skeleton-line { border-radius: var(--radius-md); background: #EAE6DE; animation: skeleton-pulse 1.2s ease-in-out infinite; }
+.skeleton-title { width: 42%; height: 24px; border-radius: 8px; }
+.skeleton-card { width: 100%; height: 92px; }
 
 /* Compact list cards. Summaries contain text only; actions live in the body. */
 .compact-card { padding: 0; min-width: 0; }

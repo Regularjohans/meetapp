@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
+  formatDistanceKm,
   formatDistanceRadius,
   haversineKm,
+  itemDistanceKm,
   matchesAreaFilter,
   describeAreaFilter,
   saveAreaFilter,
@@ -63,5 +65,21 @@ test('distance slider helpers map stops and labels accurately', () => {
   assert.equal(formatDistanceRadius(2), 'Within 2 km');
   assert.equal(formatDistanceRadius(25), 'Within 25 km');
   assert.equal(formatDistanceRadius(null), 'Any distance');
+});
+
+test('formatDistanceKm and itemDistanceKm format nearby and far distances cleanly', () => {
+  assert.equal(formatDistanceKm(null), '');
+  assert.equal(formatDistanceKm(-1), '');
+  assert.equal(formatDistanceKm(0.01), '50 m');
+  assert.equal(formatDistanceKm(0.24), '250 m');
+  assert.equal(formatDistanceKm(0.98), '1.0 km');
+  assert.equal(formatDistanceKm(2.34), '2.3 km');
+  assert.equal(formatDistanceKm(12.6), '13 km');
+
+  const pin = { lat: 59.9139, lng: 10.7522 };
+  assert.equal(itemDistanceKm({ meeting_lat: null, meeting_lng: null }, pin), null);
+  assert.equal(itemDistanceKm({ meeting_lat: 59.92, meeting_lng: 10.76 }, { lat: null, lng: null }), null);
+  const km = itemDistanceKm({ meeting_lat: 59.92, meeting_lng: 10.76 }, pin);
+  assert.ok(km > 0.5 && km < 1.5);
 });
 

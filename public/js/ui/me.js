@@ -98,7 +98,7 @@ export async function renderMe(container, ctx) {
           </div>` : ''}
         </div>
       </details>
-      <details class="disclosure card" id="me-area-filter">
+      <details class="disclosure card" id="me-area-filter" ${ctx.params?.openSection === 'area' ? 'open' : ''}>
         <summary>Area &amp; distance</summary>
         <div class="disclosure-body stack-md">
           <p class="hint compact-copy" id="me-area-summary">Applies to both Activities and Posts: ${escapeHtml(describeAreaFilter(areaFilter, profile?.home_city))}</p>
@@ -202,6 +202,10 @@ export async function renderMe(container, ctx) {
 
   const meetupsBtn = container.querySelector('#me-meetups');
   if (meetupsBtn) meetupsBtn.onclick = () => ctx.navigate('active');
+
+  if (ctx.params?.openSection === 'area') {
+    container.querySelector('#me-area-filter')?.scrollIntoView({ block: 'start' });
+  }
 
   const notificationForm = container.querySelector('#me-notification-form');
   if (notificationForm) {
