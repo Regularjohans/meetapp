@@ -1,4 +1,4 @@
-import { CATEGORIES } from './constants.js';
+import { CATEGORIES, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH } from './constants.js';
 
 // Aliases help discovery; only the predefined category names are stored.
 const ALIASES = {
@@ -87,6 +87,13 @@ const ALIASES = {
   'Animals / Pets': ['animals', 'animal', 'pets', 'pet', 'dog', 'cat', 'horse'],
   'Urgent help': ['emergency', 'help needed', 'urgent', 'today', 'last minute help', 'sos', 'need help'],
   'Quick favor': ['favor', 'favour', 'quick help', 'lend a hand', 'small help'],
+  Help: ['assist', 'assistance', 'support', 'help out', 'helping', 'help others', 'community help'],
+  Care: ['caring', 'kindness', 'check in', 'caregiver', 'support'],
+  Caretaking: ['caregiver', 'look after', 'watch over', 'house sitting', 'elder care', 'pet care'],
+  'Lending a hand': ['lend a hand', 'favor', 'help move', 'help out'],
+  Urgent: ['emergency', 'asap', 'right now', 'hurry', 'sos'],
+  Hurry: ['urgent', 'rush', 'asap', 'fast', 'quick', 'emergency'],
+  'Last minute': ['last-minute', 'spontaneous', 'now', 'tonight', 'today', 'urgent'],
 };
 
 const AMBER_CATEGORIES = new Set([
@@ -105,7 +112,7 @@ const BLUE_CATEGORIES = new Set([
 ]);
 
 const PLUM_CATEGORIES = new Set([
-  'Reading', 'Study', 'Work together', 'Language exchange', 'Volunteering',
+  'Reading', 'Study', 'Work together', 'Language exchange',
   'Errands', 'Writing', 'Meditation', 'Book club', 'Networking', 'Quiet', 'Relaxed', 'Indoors',
 ]);
 
@@ -113,8 +120,12 @@ const BROWN_CATEGORIES = new Set([
   'Dog walk', 'Dog park', 'Horseback riding', 'Horse care', 'Pet sitting', 'Animals / Pets',
 ]);
 
-const CORAL_CATEGORIES = new Set([
-  'Urgent help', 'Quick favor', 'Humane Help',
+const RED_CATEGORIES = new Set([
+  'Urgent', 'Urgent help', 'Hurry', 'Last minute',
+]);
+
+const PINK_CATEGORIES = new Set([
+  'Help', 'Care', 'Caretaking', 'Quick favor', 'Lending a hand', 'Volunteering', 'Humane Help',
 ]);
 
 const STONE_CATEGORIES = new Set([
@@ -122,14 +133,54 @@ const STONE_CATEGORIES = new Set([
   'Beginner', 'Intermediate', 'Advanced', 'All levels', 'Free', 'Fee',
 ]);
 
+const PREDEFINED_MAP = new Map(CATEGORIES.map(category => [category.toLowerCase(), category]));
+const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+
+export function normalizeCategoryTag(raw) {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  if (!cleaned || cleaned.length > MAX_CATEGORY_LENGTH) return null;
+  if (cleaned.includes('#') || CONTROL_CHAR_RE.test(cleaned)) return null;
+  return PREDEFINED_MAP.get(cleaned.toLowerCase()) || cleaned;
+}
+
+export function canonicalizeCategories(rawValues, fallbackCategory = null) {
+  const source = Array.isArray(rawValues) && rawValues.length
+    ? rawValues
+    : (fallbackCategory ? [fallbackCategory] : []);
+  const predefined = new Set();
+  const custom = new Map();
+  for (const raw of source) {
+    const tag = normalizeCategoryTag(raw);
+    if (!tag) continue;
+    if (PREDEFINED_MAP.has(tag.toLowerCase())) {
+      predefined.add(PREDEFINED_MAP.get(tag.toLowerCase()));
+    } else {
+      const key = tag.toLowerCase();
+      if (!custom.has(key)) custom.set(key, tag);
+    }
+  }
+  const orderedPredefined = CATEGORIES.filter(category => predefined.has(category));
+  const orderedCustom = [...custom.values()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  return [...orderedPredefined, ...orderedCustom];
+}
+
 export function getCategoryTone(category) {
-  if (CORAL_CATEGORIES.has(category)) return 'coral';
-  if (BROWN_CATEGORIES.has(category)) return 'brown';
-  if (AMBER_CATEGORIES.has(category)) return 'amber';
-  if (BLUE_CATEGORIES.has(category)) return 'blue';
-  if (PLUM_CATEGORIES.has(category)) return 'plum';
-  if (STONE_CATEGORIES.has(category)) return 'stone';
-  return 'green';
+  const normalized = PREDEFINED_MAP.get(String(category ?? '').trim().toLowerCase()) || String(category ?? '').trim();
+  if (RED_CATEGORIES.has(normalized)) return 'red';
+  if (PINK_CATEGORIES.has(normalized)) return 'pink';
+  if (BROWN_CATEGORIES.has(normalized)) return 'brown';
+  if (AMBER_CATEGORIES.has(normalized)) return 'amber';
+  if (BLUE_CATEGORIES.has(normalized)) return 'blue';
+  if (PLUM_CATEGORIES.has(normalized)) return 'plum';
+  if (STONE_CATEGORIES.has(normalized)) return 'stone';
+  if (PREDEFINED_MAP.has(normalized.toLowerCase())) return 'green';
+  const lower = normalized.toLowerCase();
+  if (/\b(urgent|hurry|emergency|asap|sos|now|rush)\b/.test(lower)) return 'red';
+  if (/\b(dog|dogs|puppy|cat|cats|kitten|horse|horses|pony|stable|pet|pets|animal|animals)\b/.test(lower)) return 'brown';
+  if (/\b(help|care|caretaking|favor|favour|assist|volunteer|support|babysit|sitting|errand)\b/.test(lower)) return 'pink';
+  if (/\b(food|coffee|cafe|café|tea|eat|dinner|lunch|breakfast|brunch|bake|cook|pizza|sushi|drink|bar|pub)\b/.test(lower)) return 'amber';
+  return 'stone';
 }
 
 function searchText(value) {
@@ -141,17 +192,37 @@ export function getActivityCategories(activity) {
   if (!activity) return [];
   const values = Array.isArray(activity.categories) && activity.categories.length
     ? activity.categories : [activity.category || 'Other'];
-  return CATEGORIES.filter(category => values.includes(category));
+  return canonicalizeCategories(values);
 }
 
 export function matchesActivityCategories(activity, selected = []) {
-  const categories = new Set(getActivityCategories(activity));
-  return [...selected].every(category => categories.has(category));
+  const categories = new Set(getActivityCategories(activity).map(category => category.toLowerCase()));
+  return [...selected].every(category => {
+    const norm = normalizeCategoryTag(category);
+    return norm ? categories.has(norm.toLowerCase()) : false;
+  });
 }
 
-export function searchCategories(query = '') {
+export function searchCategories(query = '', extraCategories = []) {
   const terms = searchText(query).split(/\s+/).filter(Boolean);
-  return CATEGORIES.filter(category => {
+  const seen = new Set();
+  const pool = [];
+  for (const category of CATEGORIES) {
+    if (HIDDEN_CATEGORIES.has(category)) continue;
+    const key = category.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    pool.push(category);
+  }
+  for (const raw of extraCategories) {
+    const tag = normalizeCategoryTag(raw);
+    if (!tag || HIDDEN_CATEGORIES.has(tag)) continue;
+    const key = tag.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    pool.push(tag);
+  }
+  return pool.filter(category => {
     const text = searchText([category, ...(ALIASES[category] || [])].join(' '));
     return terms.every(term => text.includes(term));
   });

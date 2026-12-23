@@ -123,7 +123,7 @@ export async function renderPost(container, ctx) {
   const form = container.querySelector('#post-activity-form');
   mountCategoryPicker(container.querySelector('#post-category-picker'), {
     id: 'post-categories', selected: selectedCategories,
-    limit: () => MAX_ACTIVITY_CATEGORIES,
+    limit: () => MAX_ACTIVITY_CATEGORIES, allowCustom: true,
   });
   const cityInput = container.querySelector('#post-city');
   const spotInput = container.querySelector('#post-spot');

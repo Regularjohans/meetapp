@@ -1,4 +1,4 @@
-import { escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
+import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { isPublicListing, activityStart, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
@@ -226,6 +226,16 @@ export async function renderExplore(container, ctx) {
   const categoryPicker = mountCategoryPicker(container.querySelector('#explore-category-picker'), {
     id: 'explore-categories', selected: exploreState.categories,
     label: 'Categories', clearable: true, onChange: updateResults,
+    extraCategories: () => {
+      const predefined = new Set(CATEGORIES.map(c => c.toLowerCase()));
+      const set = new Set();
+      for (const a of allUpcoming) {
+        for (const c of getActivityCategories(a)) {
+          if (!predefined.has(c.toLowerCase())) set.add(c);
+        }
+      }
+      return [...set].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+    },
   });
 
   function setDatePanelOpen(open) {
@@ -422,6 +432,7 @@ export async function renderExplore(container, ctx) {
         .sort((a, b) => activityStart(a) - activityStart(b));
       allUpcoming.splice(0, allUpcoming.length, ...sorted);
       lastFetchedAt = Date.now();
+      categoryPicker.refresh();
       updateResults();
     } catch {
       // Quietly keep current results when offline or temporarily unreachable.

@@ -1,4 +1,5 @@
-import { CATEGORIES, MAX_ACTIVITY_CATEGORIES } from './constants.js';
+import { MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH } from './constants.js';
+import { canonicalizeCategories, normalizeCategoryTag } from './categories.js';
 
 export const ACTIVITY_EDIT_FIELDS = [
   'title', 'description', 'city', 'meeting_spot', 'meeting_lat', 'meeting_lng', 'activity_date',
@@ -10,8 +11,8 @@ export function activityChanges(input) {
   if (Object.keys(input).some(key => !ACTIVITY_EDIT_FIELDS.includes(key))) throw new Error('Only activity details can be changed.');
   for (const [key, value] of Object.entries(input)) {
     if (['meeting_spot', 'meeting_lat', 'meeting_lng'].includes(key) && value === null) continue;
-    const valid = key === 'categories' ? Array.isArray(value) && value.length >= 1 && value.length <= MAX_ACTIVITY_CATEGORIES && value.every(item => CATEGORIES.includes(item))
-      : key === 'category' ? CATEGORIES.includes(value)
+    const valid = key === 'categories' ? Array.isArray(value) && value.length >= 1 && value.length <= MAX_ACTIVITY_CATEGORIES && value.every(item => normalizeCategoryTag(item) !== null)
+      : key === 'category' ? normalizeCategoryTag(value) !== null
       : ['max_people', 'meeting_lat', 'meeting_lng'].includes(key) ? typeof value === 'number' && Number.isFinite(value)
       : key === 'is_phone_call' ? typeof value === 'boolean' : typeof value === 'string';
     if (!valid) throw new Error(`Invalid value for ${key}.`);
@@ -23,10 +24,13 @@ export function normalizeActivity(input) {
   const title = String(input.title || '').trim();
   const description = String(input.description || '').trim();
   const rawCategories = input.categories ?? [input.category || 'Other'];
-  if (!Array.isArray(rawCategories) || !rawCategories.length || rawCategories.length > MAX_ACTIVITY_CATEGORIES || rawCategories.some(category => !CATEGORIES.includes(category))) {
-    throw new Error(`Choose between 1 and ${MAX_ACTIVITY_CATEGORIES} predefined categories.`);
+  if (!Array.isArray(rawCategories) || !rawCategories.length || rawCategories.length > MAX_ACTIVITY_CATEGORIES || rawCategories.some(category => normalizeCategoryTag(category) === null)) {
+    throw new Error(`Choose between 1 and ${MAX_ACTIVITY_CATEGORIES} valid categories (max ${MAX_CATEGORY_LENGTH} characters each).`);
   }
-  const categories = CATEGORIES.filter(category => rawCategories.includes(category));
+  const categories = canonicalizeCategories(rawCategories);
+  if (!categories.length || categories.length > MAX_ACTIVITY_CATEGORIES) {
+    throw new Error(`Choose between 1 and ${MAX_ACTIVITY_CATEGORIES} valid categories (max ${MAX_CATEGORY_LENGTH} characters each).`);
+  }
   const isPhone = false;
   const city = String(input.city || '').trim();
   const meetingSpot = String(input.meeting_spot || '').trim() || null;

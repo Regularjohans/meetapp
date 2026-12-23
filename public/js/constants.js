@@ -18,6 +18,7 @@ export const CATEGORY_GROUPS = [
     'Meditation', 'Book club', 'Networking', 'Dog park', 'Sunset watching',
     'Horseback riding', 'Horse care', 'Pet sitting', 'Animals / Pets',
     'Urgent help', 'Quick favor',
+    'Help', 'Care', 'Caretaking', 'Lending a hand', 'Urgent', 'Hurry', 'Last minute',
   ] },
   { label: 'People', categories: ['Companion', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Small group'] },
   { label: 'Level', categories: ['Beginner', 'Intermediate', 'Advanced', 'All levels'] },
@@ -27,6 +28,8 @@ export const CATEGORY_GROUPS = [
 
 export const CATEGORIES = CATEGORY_GROUPS.flatMap(group => group.categories);
 export const MAX_ACTIVITY_CATEGORIES = 12;
+export const MAX_CATEGORY_LENGTH = 30;
+export const HIDDEN_CATEGORIES = new Set(['Humane Help']);
 
 export const SAFETY_FLAG_REASONS = [
   'No-show or wrong person',

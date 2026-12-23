@@ -134,7 +134,7 @@ test('comment and edit read cutoffs stay separate and preserve newer revisions',
 test('invalid edits and shrinking below attendance do not mutate details or send updates', async () => {
   const store = await fixture(); asHost(store);
   for (const input of [{ title: ' ' }, { description: 'x'.repeat(2001) }, { activity_date: '2027-02-30' }, { start_time: '18:31' },
-    { categories: ['Unknown'] }, { categories: [] }, { max_people: 1 }, { is_phone_call: 'false' }, { max_people: '3' }]) {
+    { categories: ['#invalid'] }, { categories: ['x'.repeat(31)] }, { categories: [] }, { max_people: 1 }, { is_phone_call: 'false' }, { max_people: '3' }]) {
     await assert.rejects(store.updateActivity(activityId, input));
   }
   store.state.participants.push({ activity_id: activityId, user_id: 'third', status: 'joined' });
