@@ -1027,16 +1027,24 @@ button:focus-visible {
   font-size: 0.7rem;
 }
 
-/* Calm category palette (Option 1A: colored pills + subtle time-badge tint). */
-.tone-green { background: #EBF3EE; color: #244B32; border: 1px solid rgba(45, 90, 61, 0.16); }
-.tone-amber { background: #FDF1E4; color: #7A4216; border: 1px solid rgba(180, 106, 40, 0.20); }
-.tone-blue  { background: #EAF1F8; color: #22466B; border: 1px solid rgba(54, 108, 162, 0.20); }
-.tone-plum  { background: #F2EDF7; color: #4E3568; border: 1px solid rgba(110, 74, 148, 0.20); }
-.tone-brown { background: #F3ECE4; color: #6B4423; border: 1px solid rgba(139, 94, 60, 0.22); }
-.tone-red   { background: #FDE8E6; color: #A6261E; border: 1px solid rgba(196, 48, 38, 0.30); }
-.tone-pink  { background: #FBEFF4; color: #8A3A5C; border: 1px solid rgba(182, 92, 130, 0.24); }
-.tone-stone { background: #F1EFEA; color: #59544C; border: 1px solid rgba(110, 102, 92, 0.18); }
-.booking-time .booking-time-end { color: currentColor; opacity: 0.72; }
+/* Option D: full pastel category cards + richer pills & bold solid time badges. */
+.tone-green { background: #DCECE1; color: #1E442C; border: 1px solid rgba(45, 90, 61, 0.28); }
+.tone-amber { background: #F9DFBE; color: #6E380F; border: 1px solid rgba(180, 106, 40, 0.32); }
+.tone-blue  { background: #D8E7F6; color: #1B3E62; border: 1px solid rgba(54, 108, 162, 0.30); }
+.tone-plum  { background: #E6DAF2; color: #432B5C; border: 1px solid rgba(110, 74, 148, 0.30); }
+.tone-brown { background: #E9D9C8; color: #5C381B; border: 1px solid rgba(139, 94, 60, 0.32); }
+.tone-red   { background: #FBD3CF; color: #961F18; border: 1px solid rgba(196, 48, 38, 0.38); }
+.tone-pink  { background: #F6DCE7; color: #7C2F50; border: 1px solid rgba(182, 92, 130, 0.32); }
+.tone-stone { background: #E6E2DA; color: #4A453E; border: 1px solid rgba(110, 102, 92, 0.28); }
+.booking-time.tone-green { background: #2D5A3D; color: #FFFFFF; border-color: transparent; }
+.booking-time.tone-amber { background: #BF6F2A; color: #FFFFFF; border-color: transparent; }
+.booking-time.tone-blue  { background: #36699B; color: #FFFFFF; border-color: transparent; }
+.booking-time.tone-plum  { background: #6E4C92; color: #FFFFFF; border-color: transparent; }
+.booking-time.tone-brown { background: #7E5130; color: #FFFFFF; border-color: transparent; }
+.booking-time.tone-red   { background: #C93127; color: #FFFFFF; border-color: transparent; }
+.booking-time.tone-pink  { background: #BA5982; color: #FFFFFF; border-color: transparent; }
+.booking-time.tone-stone { background: #756E65; color: #FFFFFF; border-color: transparent; }
+.booking-time .booking-time-end { color: rgba(255, 255, 255, 0.84); opacity: 1; }
 .category-option-label { display: inline-flex; align-items: center; gap: 8px; }
 .category-option-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; border: 0; }
 .category-option-dot.tone-green { background: #2D5A3D; }
@@ -1048,20 +1056,19 @@ button:focus-visible {
 .category-option-dot.tone-pink  { background: #C86C92; }
 .category-option-dot.tone-stone { background: #9A9389; }
 
-/* Option C: crisp 4px left accent bar + soft pastel wash across activity & post cards. */
-.card-tone-green { --card-accent: #2D5A3D; --card-wash: #F4F8F5; --card-border: rgba(45, 90, 61, 0.22); }
-.card-tone-amber { --card-accent: #C27636; --card-wash: #FEF8F1; --card-border: rgba(194, 118, 54, 0.24); }
-.card-tone-blue  { --card-accent: #3D70A4; --card-wash: #F4F8FC; --card-border: rgba(61, 112, 164, 0.24); }
-.card-tone-plum  { --card-accent: #7A579E; --card-wash: #F8F5FB; --card-border: rgba(122, 87, 158, 0.24); }
-.card-tone-brown { --card-accent: #8B5E3C; --card-wash: #F9F5F0; --card-border: rgba(139, 94, 60, 0.26); }
-.card-tone-red   { --card-accent: #D1342A; --card-wash: #FEF3F2; --card-border: rgba(209, 52, 42, 0.28); }
-.card-tone-pink  { --card-accent: #C86C92; --card-wash: #FDF6F9; --card-border: rgba(200, 108, 146, 0.26); }
-.card-tone-stone { --card-accent: #9A9389; --card-wash: #F8F7F4; --card-border: rgba(154, 147, 137, 0.26); }
+/* Option D: full pastel-tinted cards with uniform matching borders (no left stripe). */
+.card-tone-green { --card-wash: #EAF4ED; --card-border: rgba(45, 90, 61, 0.26); }
+.card-tone-amber { --card-wash: #FDF1E0; --card-border: rgba(194, 118, 54, 0.30); }
+.card-tone-blue  { --card-wash: #E9F1FA; --card-border: rgba(61, 112, 164, 0.28); }
+.card-tone-plum  { --card-wash: #F2ECF9; --card-border: rgba(122, 87, 158, 0.28); }
+.card-tone-brown { --card-wash: #F3E9DF; --card-border: rgba(139, 94, 60, 0.30); }
+.card-tone-red   { --card-wash: #FDE8E6; --card-border: rgba(209, 52, 42, 0.36); }
+.card-tone-pink  { --card-wash: #FBEDF3; --card-border: rgba(200, 108, 146, 0.30); }
+.card-tone-stone { --card-wash: #F2EFEA; --card-border: rgba(142, 135, 125, 0.28); }
 .activity-booking-card[class*="card-tone-"],
 .card.compact-card[class*="card-tone-"] {
   background: var(--card-wash);
   border-color: var(--card-border);
-  border-left: 4px solid var(--card-accent);
 }
 .activity-booking-card[class*="card-tone-"] > .booking-card,
 .activity-booking-card[class*="card-tone-"] > .booking-card.is-joined {
