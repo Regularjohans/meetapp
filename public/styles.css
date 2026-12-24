@@ -1056,19 +1056,26 @@ button:focus-visible {
 .category-option-dot.tone-pink  { background: #C86C92; }
 .category-option-dot.tone-stone { background: #9A9389; }
 
-/* Option D: full pastel-tinted cards with uniform matching borders (no left stripe). */
-.card-tone-green { --card-wash: #EAF4ED; --card-border: rgba(45, 90, 61, 0.26); }
-.card-tone-amber { --card-wash: #FDF1E0; --card-border: rgba(194, 118, 54, 0.30); }
-.card-tone-blue  { --card-wash: #E9F1FA; --card-border: rgba(61, 112, 164, 0.28); }
-.card-tone-plum  { --card-wash: #F2ECF9; --card-border: rgba(122, 87, 158, 0.28); }
-.card-tone-brown { --card-wash: #F3E9DF; --card-border: rgba(139, 94, 60, 0.30); }
-.card-tone-red   { --card-wash: #FDE8E6; --card-border: rgba(209, 52, 42, 0.36); }
-.card-tone-pink  { --card-wash: #FBEDF3; --card-border: rgba(200, 108, 146, 0.30); }
-.card-tone-stone { --card-wash: #F2EFEA; --card-border: rgba(142, 135, 125, 0.28); }
+/* Option E: crisp white cards + colored borders + subtle category glow on hover/open. */
+.card-tone-green { --card-border: rgba(45, 90, 61, 0.46); --card-divider: rgba(45, 90, 61, 0.16); --card-glow: rgba(45, 90, 61, 0.14); }
+.card-tone-amber { --card-border: rgba(191, 111, 42, 0.50); --card-divider: rgba(191, 111, 42, 0.18); --card-glow: rgba(191, 111, 42, 0.15); }
+.card-tone-blue  { --card-border: rgba(54, 105, 155, 0.48); --card-divider: rgba(54, 105, 155, 0.18); --card-glow: rgba(54, 105, 155, 0.15); }
+.card-tone-plum  { --card-border: rgba(110, 76, 146, 0.48); --card-divider: rgba(110, 76, 146, 0.18); --card-glow: rgba(110, 76, 146, 0.15); }
+.card-tone-brown { --card-border: rgba(126, 81, 48, 0.50); --card-divider: rgba(126, 81, 48, 0.18); --card-glow: rgba(126, 81, 48, 0.15); }
+.card-tone-red   { --card-border: rgba(201, 49, 39, 0.62); --card-divider: rgba(201, 49, 39, 0.22); --card-glow: rgba(201, 49, 39, 0.18); }
+.card-tone-pink  { --card-border: rgba(186, 89, 130, 0.50); --card-divider: rgba(186, 89, 130, 0.18); --card-glow: rgba(186, 89, 130, 0.15); }
+.card-tone-stone { --card-border: rgba(117, 110, 101, 0.42); --card-divider: rgba(117, 110, 101, 0.16); --card-glow: rgba(117, 110, 101, 0.12); }
 .activity-booking-card[class*="card-tone-"],
 .card.compact-card[class*="card-tone-"] {
-  background: var(--card-wash);
-  border-color: var(--card-border);
+  background: var(--surface);
+  border: 1.5px solid var(--card-border);
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.activity-booking-card[class*="card-tone-"]:hover,
+.activity-booking-card[class*="card-tone-"][open],
+.card.compact-card[class*="card-tone-"]:hover,
+.card.compact-card[class*="card-tone-"][open] {
+  box-shadow: 0 4px 14px var(--card-glow);
 }
 .activity-booking-card[class*="card-tone-"] > .booking-card,
 .activity-booking-card[class*="card-tone-"] > .booking-card.is-joined {
@@ -1076,10 +1083,10 @@ button:focus-visible {
 }
 .activity-booking-card[class*="card-tone-"] > .compact-card-body,
 .card.compact-card[class*="card-tone-"] > .compact-card-body {
-  border-top-color: var(--card-border);
+  border-top-color: var(--card-divider);
 }
 .activity-booking-card.is-joined[class*="card-tone-"] {
-  box-shadow: 0 0 0 1px rgba(45, 90, 61, 0.32), var(--shadow-sm);
+  box-shadow: 0 0 0 1.5px rgba(45, 90, 61, 0.34), var(--shadow-sm);
 }
 
 .category-picker { position: relative; min-width: 0; }
