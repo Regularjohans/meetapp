@@ -151,13 +151,6 @@ export async function renderExplore(container, ctx) {
         value="${distanceStopToIndex(areaFilter.radiusKm)}"
         aria-valuetext="${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}"
       />
-      <div class="distance-scale" aria-hidden="true">
-        <span>100 m</span>
-        <span>10 km</span>
-        <span>25 km</span>
-        <span>100 km</span>
-        <span>Any</span>
-      </div>
     </div>
     <div id="explore-results" class="stack-md"></div>
   `;
@@ -199,7 +192,7 @@ export async function renderExplore(container, ctx) {
         : null;
       const pin = await chooseMeetingPoint({ initialPin, ctx, isCurrent: () => areaPinBtn.isConnected });
       if (pin && areaPinBtn.isConnected) {
-        areaFilter = saveAreaFilter({ ...areaFilter, lat: pin.lat, lng: pin.lng, radiusKm: areaFilter.radiusKm || 25 });
+        areaFilter = saveAreaFilter({ ...areaFilter, lat: pin.lat, lng: pin.lng });
         distanceSlider.value = String(distanceStopToIndex(areaFilter.radiusKm));
         syncSliderVisual();
         updateResults();

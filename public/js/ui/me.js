@@ -309,7 +309,7 @@ export async function renderMe(container, ctx) {
         const initialPin = current.lat != null && current.lng != null ? { lat: current.lat, lng: current.lng } : null;
         const pin = await chooseMeetingPoint({ initialPin, ctx, isCurrent: () => areaMapBtn.isConnected });
         if (pin && areaMapBtn.isConnected) {
-          saveAreaFilter({ ...current, lat: pin.lat, lng: pin.lng, radiusKm: current.radiusKm || 25 });
+          saveAreaFilter({ ...current, lat: pin.lat, lng: pin.lng });
           ctx.showToast('Area center saved.');
           renderMe(container, ctx);
         }
