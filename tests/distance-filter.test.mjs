@@ -53,16 +53,29 @@ test('saveAreaFilter and getAreaFilter persist normalized values in localStorage
   assert.deepEqual(getAreaFilter(), saved);
   assert.equal(describeAreaFilter(saved, 'Oslo'), 'Within 25 km of chosen pin');
   assert.equal(describeAreaFilter({ radiusKm: 10, lat: null, lng: null }, 'Oslo'), 'Within 10 km of Oslo');
+  assert.equal(describeAreaFilter({ radiusKm: 0.5, lat: 59.91, lng: 10.75 }, 'Oslo'), 'Within 500 m of chosen pin');
+  assert.deepEqual(saveAreaFilter({ radiusKm: 0.1, lat: null, lng: null }), { radiusKm: 0.1, lat: null, lng: null });
   assert.deepEqual(saveAreaFilter({ radiusKm: 2, lat: null, lng: null }), { radiusKm: 2, lat: null, lng: null });
 });
 
 test('distance slider helpers map stops and labels accurately', () => {
-  assert.deepEqual(DISTANCE_SLIDER_STOPS, [2, 5, 10, 25, 50, 100, null]);
-  assert.equal(distanceStopToIndex(2), 0);
-  assert.equal(distanceStopToIndex(25), 3);
-  assert.equal(distanceStopToIndex(null), 6);
-  assert.equal(distanceStopToIndex(999), 6);
-  assert.equal(formatDistanceRadius(2), 'Within 2 km');
+  assert.deepEqual(DISTANCE_SLIDER_STOPS, [
+    0.1, 0.5,
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+    30, 40, 50, 75, 100,
+    null,
+  ]);
+  assert.equal(DISTANCE_SLIDER_STOPS.length, 33);
+  assert.equal(distanceStopToIndex(0.1), 0);
+  assert.equal(distanceStopToIndex(0.5), 1);
+  assert.equal(distanceStopToIndex(1), 2);
+  assert.equal(distanceStopToIndex(13), 14);
+  assert.equal(distanceStopToIndex(25), 26);
+  assert.equal(distanceStopToIndex(null), 32);
+  assert.equal(distanceStopToIndex(999), 32);
+  assert.equal(formatDistanceRadius(0.1), 'Within 100 m');
+  assert.equal(formatDistanceRadius(0.5), 'Within 500 m');
+  assert.equal(formatDistanceRadius(13), 'Within 13 km');
   assert.equal(formatDistanceRadius(25), 'Within 25 km');
   assert.equal(formatDistanceRadius(null), 'Any distance');
 });

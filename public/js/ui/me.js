@@ -2,7 +2,7 @@ import { unregisterNativeNotifications, getNativeNotificationStatus, registerPus
 import { escapeHtml } from '../constants.js';
 import { store } from '../store.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { DISTANCE_OPTIONS, getAreaFilter, saveAreaFilter, describeAreaFilter } from '../distance-filter.js';
+import { DISTANCE_OPTIONS, formatDistanceRadius, getAreaFilter, saveAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 export async function renderMe(container, ctx) {
   cleanupCategoryPickers();
@@ -105,7 +105,7 @@ export async function renderMe(container, ctx) {
           <div class="field">
             <label class="label" for="me-distance-radius">Max distance</label>
             <select id="me-distance-radius" class="input">
-              ${DISTANCE_OPTIONS.map((km) => `<option value="${km ?? ''}" ${areaFilter.radiusKm === km ? 'selected' : ''}>${km ? `Within ${km} km` : 'Any distance'}</option>`).join('')}
+              ${DISTANCE_OPTIONS.map((km) => `<option value="${km ?? ''}" ${areaFilter.radiusKm === km ? 'selected' : ''}>${escapeHtml(formatDistanceRadius(km))}</option>`).join('')}
             </select>
           </div>
           <div class="row-wrap">

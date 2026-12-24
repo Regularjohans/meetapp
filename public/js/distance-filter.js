@@ -1,14 +1,24 @@
 export const AREA_FILTER_STORAGE_KEY = 'wannajoin_area_filter_v1';
-export const DISTANCE_OPTIONS = [null, 2, 5, 10, 25, 50, 100];
-export const DISTANCE_SLIDER_STOPS = [2, 5, 10, 25, 50, 100, null];
+export const DISTANCE_SLIDER_STOPS = [
+  0.1, 0.5,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+  30, 40, 50, 75, 100,
+  null,
+];
+export const DISTANCE_OPTIONS = [null, ...DISTANCE_SLIDER_STOPS.filter(v => v != null)];
 
 export function distanceStopToIndex(radiusKm) {
   const idx = DISTANCE_SLIDER_STOPS.indexOf(radiusKm ?? null);
   return idx >= 0 ? idx : DISTANCE_SLIDER_STOPS.length - 1;
 }
 
+export function formatRadiusValue(radiusKm) {
+  if (!radiusKm) return '';
+  return radiusKm < 1 ? `${Math.round(radiusKm * 1000)} m` : `${radiusKm} km`;
+}
+
 export function formatDistanceRadius(radiusKm) {
-  return radiusKm ? `Within ${radiusKm} km` : 'Any distance';
+  return radiusKm ? `Within ${formatRadiusValue(radiusKm)}` : 'Any distance';
 }
 
 export function formatDistanceKm(km) {
@@ -77,7 +87,7 @@ export function describeAreaFilter(filter, fallbackCity = '') {
   const where = filter.lat != null && filter.lng != null
     ? 'chosen pin'
     : (fallbackCity || '').trim() || 'your city';
-  return `Within ${filter.radiusKm} km of ${where}`;
+  return `${formatDistanceRadius(filter.radiusKm)} of ${where}`;
 }
 
 export function matchesAreaFilter(item, filter, fallbackCity = '') {

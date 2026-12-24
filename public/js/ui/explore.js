@@ -152,7 +152,7 @@ export async function renderExplore(container, ctx) {
         aria-valuetext="${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}"
       />
       <div class="distance-scale" aria-hidden="true">
-        <span>2 km</span>
+        <span>100 m</span>
         <span>10 km</span>
         <span>25 km</span>
         <span>100 km</span>
