@@ -82,7 +82,7 @@ export async function renderExplore(container, ctx) {
   container.innerHTML = `
     <div>
       <h1 class="section-heading">Activities</h1>
-      <p class="section-sub">Find a plan and join in.</p>
+      <p class="section-sub">Find an activity to join, or create your own and let others join in.</p>
     </div>
     <button type="button" id="create-activity" class="btn btn-primary btn-full">${PLUS_ICON}<span>Create activity</span></button>
     <div class="search-bar-wrap">
