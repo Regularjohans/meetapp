@@ -1048,6 +1048,33 @@ button:focus-visible {
 .category-option-dot.tone-pink  { background: #C86C92; }
 .category-option-dot.tone-stone { background: #9A9389; }
 
+/* Option C: crisp 4px left accent bar + soft pastel wash across activity & post cards. */
+.card-tone-green { --card-accent: #2D5A3D; --card-wash: #F4F8F5; --card-border: rgba(45, 90, 61, 0.22); }
+.card-tone-amber { --card-accent: #C27636; --card-wash: #FEF8F1; --card-border: rgba(194, 118, 54, 0.24); }
+.card-tone-blue  { --card-accent: #3D70A4; --card-wash: #F4F8FC; --card-border: rgba(61, 112, 164, 0.24); }
+.card-tone-plum  { --card-accent: #7A579E; --card-wash: #F8F5FB; --card-border: rgba(122, 87, 158, 0.24); }
+.card-tone-brown { --card-accent: #8B5E3C; --card-wash: #F9F5F0; --card-border: rgba(139, 94, 60, 0.26); }
+.card-tone-red   { --card-accent: #D1342A; --card-wash: #FEF3F2; --card-border: rgba(209, 52, 42, 0.28); }
+.card-tone-pink  { --card-accent: #C86C92; --card-wash: #FDF6F9; --card-border: rgba(200, 108, 146, 0.26); }
+.card-tone-stone { --card-accent: #9A9389; --card-wash: #F8F7F4; --card-border: rgba(154, 147, 137, 0.26); }
+.activity-booking-card[class*="card-tone-"],
+.card.compact-card[class*="card-tone-"] {
+  background: var(--card-wash);
+  border-color: var(--card-border);
+  border-left: 4px solid var(--card-accent);
+}
+.activity-booking-card[class*="card-tone-"] > .booking-card,
+.activity-booking-card[class*="card-tone-"] > .booking-card.is-joined {
+  background: transparent;
+}
+.activity-booking-card[class*="card-tone-"] > .compact-card-body,
+.card.compact-card[class*="card-tone-"] > .compact-card-body {
+  border-top-color: var(--card-border);
+}
+.activity-booking-card.is-joined[class*="card-tone-"] {
+  box-shadow: 0 0 0 1px rgba(45, 90, 61, 0.32), var(--shadow-sm);
+}
+
 .category-picker { position: relative; min-width: 0; }
 .category-selection { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .category-selected-pill { border: 0; min-height: 44px; max-width: 100%; padding: 6px 11px; font-family: inherit; font-size: .8rem; cursor: pointer; }

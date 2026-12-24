@@ -300,8 +300,9 @@ function renderPendingMoment(m, userId, expanded) {
 function renderPublishedMoment(m, currentUserId, expanded) {
   const names = (m.participant_names || []).filter(Boolean);
   const isOwner = currentUserId && m.author_id === currentUserId;
+  const tone = getCategoryTone(m.category || 'Other');
   return `
-    <details class="card compact-card" data-post-id="${escapeHtml(m.id)}" ${expanded ? 'open' : ''}>
+    <details class="card compact-card card-tone-${tone}" data-post-id="${escapeHtml(m.id)}" ${expanded ? 'open' : ''}>
       <summary class="compact-card-summary">
         <h3 class="card-title">${escapeHtml(m.activity_title)}</h3>
         <p class="card-meta">${escapeHtml([formatFriendlyDate(m.activity_date), m.city, m.author_name].filter(Boolean).join(' · '))}</p>
