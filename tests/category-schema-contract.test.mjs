@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { CATEGORIES, MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH } from '../public/js/constants.js';
 
 const directory = new URL('../supabase/migrations/', import.meta.url);
-const filename = readdirSync(directory).filter(name => /_hybrid_categories_and_help_tags\.sql$/.test(name)).sort().at(-1);
+const filename = readdirSync(directory).filter(name => /_(?:hybrid_categories_and_help_tags|expand_categories_to_200)\.sql$/.test(name)).sort().at(-1);
 const migration = readFileSync(new URL(filename, directory), 'utf8');
 
 test('SQL hybrid canonicalizer agrees with the client taxonomy, order, and phone-call cleanup', () => {

@@ -17,12 +17,12 @@ async function demo() {
 
 test('taxonomy has five groups, preserves legacy canonical order, and contains the requested everyday tags', () => {
   assert.deepEqual(CATEGORY_GROUPS.map(group => group.label), ['Activity', 'People', 'Level', 'Cost', 'Vibe']);
-  assert.equal(CATEGORIES.length, 138); assert.equal(new Set(CATEGORIES).size, CATEGORIES.length);
+  assert.equal(CATEGORIES.length, 200); assert.equal(new Set(CATEGORIES).size, CATEGORIES.length);
   assert.deepEqual(CATEGORIES.slice(0, 7), legacy); assert.equal(MAX_ACTIVITY_CATEGORIES, 12);
   assert.equal(MAX_CATEGORY_LENGTH, 30);
   assert.equal(HIDDEN_CATEGORIES.has('Humane Help'), true);
   assert.equal(searchCategories('humane').includes('Humane Help'), false);
-  for (const value of ['Food', 'Companion', 'Physical activity', 'Workout', 'Running', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Free', 'Fee', 'Beginner', 'Fun', 'Movement', 'Tennis', 'Talking', 'Hanging out', 'Sauna', 'Chess', 'Thrifting', 'Book club', 'Meditation', 'Horseback riding', 'Horse care', 'Pet sitting', 'Animals / Pets', 'Urgent help', 'Quick favor', 'Help', 'Care', 'Caretaking', 'Lending a hand', 'Urgent', 'Hurry', 'Last minute']) {
+  for (const value of ['Food', 'Companion', 'Physical activity', 'Workout', 'Running', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Free', 'Fee', 'Beginner', 'Fun', 'Movement', 'Tennis', 'Talking', 'Hanging out', 'Sauna', 'Chess', 'Thrifting', 'Book club', 'Meditation', 'Horseback riding', 'Horse care', 'Pet sitting', 'Animals / Pets', 'Urgent help', 'Quick favor', 'Help', 'Care', 'Caretaking', 'Lending a hand', 'Urgent', 'Hurry', 'Last minute', 'Cat care', 'Need help now', 'Moving help', 'Waffles', 'Pottery', 'Coding / Tech', 'Bouldering', 'Ice skating', 'Assembly / IKEA']) {
     assert.ok(CATEGORIES.includes(value), `Missing ${value}`);
   }
   assert.ok(searchCategories('chat').includes('Talking'));
@@ -32,49 +32,59 @@ test('taxonomy has five groups, preserves legacy canonical order, and contains t
   assert.ok(searchCategories('emergency').includes('Urgent'));
   assert.ok(searchCategories('horses').includes('Horseback riding'));
   assert.ok(searchCategories('horses').includes('Horse care'));
+  assert.ok(searchCategories('ikea').includes('Assembly / IKEA'));
+  assert.ok(searchCategories('sup').includes('Paddleboarding'));
+  assert.ok(searchCategories('ceramics').includes('Pottery'));
   assert.equal(getCategoryTone('Walk'), 'green');
+  assert.equal(getCategoryTone('Bouldering'), 'green');
   assert.equal(getCategoryTone('Drink / Coffee'), 'amber');
+  assert.equal(getCategoryTone('Waffles'), 'amber');
   assert.equal(getCategoryTone('Talking'), 'blue');
+  assert.equal(getCategoryTone('Pottery'), 'blue');
   assert.equal(getCategoryTone('Study'), 'plum');
+  assert.equal(getCategoryTone('Coding / Tech'), 'plum');
   assert.equal(getCategoryTone('Dog walk'), 'brown');
   assert.equal(getCategoryTone('Horseback riding'), 'brown');
+  assert.equal(getCategoryTone('Cat care'), 'brown');
   assert.equal(getCategoryTone('Urgent'), 'red');
   assert.equal(getCategoryTone('Urgent help'), 'red');
+  assert.equal(getCategoryTone('Need help now'), 'red');
   assert.equal(getCategoryTone('Hurry'), 'red');
   assert.equal(getCategoryTone('Last minute'), 'red');
   assert.equal(getCategoryTone('Help'), 'pink');
   assert.equal(getCategoryTone('Care'), 'pink');
   assert.equal(getCategoryTone('Caretaking'), 'pink');
   assert.equal(getCategoryTone('Quick favor'), 'pink');
+  assert.equal(getCategoryTone('Moving help'), 'pink');
   assert.equal(getCategoryTone('Volunteering'), 'pink');
   assert.equal(getCategoryTone('Humane Help'), 'pink');
   assert.equal(getCategoryTone('Free'), 'stone');
   assert.equal(getCategoryTone('Dog agility'), 'brown');
   assert.equal(getCategoryTone('Emergency ride'), 'red');
-  assert.equal(getCategoryTone('Plant care'), 'pink');
-  assert.equal(getCategoryTone('Pottery'), 'stone');
+  assert.equal(getCategoryTone('Herb garden care'), 'pink');
+  assert.equal(getCategoryTone('Glassblowing'), 'stone');
 });
 
 test('legacy category rows and multi-category rows read in stable canonical order with valid custom tags', () => {
   for (const category of legacy) assert.deepEqual(getActivityCategories({ category }), [category]);
   assert.deepEqual(getActivityCategories({ category: 'Tennis', categories: ['Free', 'Tennis', 'Walk', 'Tennis'] }), ['Walk', 'Tennis', 'Free']);
   assert.deepEqual(getActivityCategories({ category: 'Music', categories: [] }), ['Music']);
-  assert.deepEqual(getActivityCategories({ categories: ['#custom', 'Free', 'Pottery', 'Kite flying'] }), ['Free', 'Kite flying', 'Pottery']);
+  assert.deepEqual(getActivityCategories({ categories: ['#custom', 'Free', 'Glassblowing', 'Kite flying'] }), ['Free', 'Glassblowing', 'Kite flying']);
   assert.deepEqual(getActivityCategories(null), []);
   assert.equal(normalizeCategoryTag('  dog   walk '), 'Dog walk');
-  assert.equal(normalizeCategoryTag('Pottery'), 'Pottery');
+  assert.equal(normalizeCategoryTag('Glassblowing'), 'Glassblowing');
   assert.equal(normalizeCategoryTag('#bad'), null);
   assert.equal(normalizeCategoryTag('   '), null);
   assert.equal(normalizeCategoryTag('a'.repeat(31)), null);
-  assert.deepEqual(canonicalizeCategories(['tennis', 'Pottery', 'pottery', 'Walk']), ['Walk', 'Tennis', 'Pottery']);
+  assert.deepEqual(canonicalizeCategories(['tennis', 'Glassblowing', 'glassblowing', 'Walk']), ['Walk', 'Tennis', 'Glassblowing']);
 });
 
 test('activity category filtering requires every selected tag and supports Set selections', () => {
-  const activity = { categories: ['Tennis', 'Free', 'Beginner', 'One on one', 'Pottery'] };
+  const activity = { categories: ['Tennis', 'Free', 'Beginner', 'One on one', 'Glassblowing'] };
   assert.equal(matchesActivityCategories(activity, []), true);
   assert.equal(matchesActivityCategories(activity, new Set(['Tennis', 'Free', 'Beginner'])), true);
-  assert.equal(matchesActivityCategories(activity, ['Pottery']), true);
-  assert.equal(matchesActivityCategories(activity, ['pottery']), true);
+  assert.equal(matchesActivityCategories(activity, ['Glassblowing']), true);
+  assert.equal(matchesActivityCategories(activity, ['glassblowing']), true);
   assert.equal(matchesActivityCategories(activity, ['Tennis', 'Fee']), false);
   assert.equal(matchesActivityCategories(activity, ['Free', 'Advanced']), false);
   assert.equal(matchesActivityCategories({ category: 'Walk' }, ['Walk']), true);
@@ -90,15 +100,15 @@ test('search finds predefined categories through case, punctuation and common al
   assert.deepEqual(searchCategories('not-a-real-category'), []);
   assert.equal(searchCategories('').length, CATEGORIES.length - HIDDEN_CATEGORIES.size);
   assert.ok(searchCategories('tennis').every(category => CATEGORIES.includes(category)));
-  assert.deepEqual(searchCategories('pottery', ['Pottery']), ['Pottery']);
+  assert.deepEqual(searchCategories('glassblowing', ['Glassblowing']), ['Glassblowing']);
 });
 
 test('create and edit validation accept hybrid tags and reject malformed or excess categories', () => {
   const chosen = CATEGORIES.filter(category => category !== 'Phone Call').slice(0, 12);
   assert.equal(normalizeNewActivity({ ...details, categories: chosen }).categories.length, 12);
   assert.equal(activityChanges({ categories: chosen }).categories.length, 12);
-  assert.deepEqual(normalizeNewActivity({ ...details, categories: ['Pottery', 'tennis'] }).categories, ['Tennis', 'Pottery']);
-  assert.deepEqual(activityChanges({ categories: ['Pottery'] }).categories, ['Pottery']);
+  assert.deepEqual(normalizeNewActivity({ ...details, categories: ['Glassblowing', 'tennis'] }).categories, ['Tennis', 'Glassblowing']);
+  assert.deepEqual(activityChanges({ categories: ['Glassblowing'] }).categories, ['Glassblowing']);
   for (const categories of [[], [...chosen, 'Fee'], ['#tennis'], ['   '], ['x'.repeat(31)]]) {
     assert.throws(() => normalizeNewActivity({ ...details, categories }));
     assert.throws(() => activityChanges({ categories }));

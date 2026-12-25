@@ -94,12 +94,71 @@ const ALIASES = {
   Urgent: ['emergency', 'asap', 'right now', 'hurry', 'sos'],
   Hurry: ['urgent', 'rush', 'asap', 'fast', 'quick', 'emergency'],
   'Last minute': ['last-minute', 'spontaneous', 'now', 'tonight', 'today', 'urgent'],
+  'Cat care': ['cat sitting', 'cats', 'kitten', 'feed cat'],
+  'Dog training': ['puppy training', 'obedience', 'dogs'],
+  'Barn chores': ['stable', 'horses', 'farm', 'mucking'],
+  Birdwatching: ['birds', 'birding', 'nature'],
+  'Farm visit': ['farm', 'animals', 'barn'],
+  'Dog meetup': ['dogs', 'playdate', 'puppies'],
+  'Need help now': ['urgent', 'emergency', 'asap', 'sos'],
+  'Emergency favor': ['urgent', 'emergency', 'quick help', 'asap'],
+  'Moving help': ['moving', 'carry', 'boxes', 'furniture', 'flytte'],
+  'House sitting': ['watch house', 'home care', 'plants'],
+  'Plant care': ['watering', 'repotting', 'plants', 'houseplants'],
+  'Car ride / Lift': ['carpool', 'ride', 'lift', 'driving', 'skyss'],
+  'Grocery run': ['groceries', 'shopping', 'handle'],
+  'Tech help': ['computer', 'phone help', 'wifi', 'fix laptop'],
+  'Repair / DIY': ['fix', 'tools', 'handyman', 'diy'],
+  'Assembly / IKEA': ['ikea', 'furniture', 'build furniture', 'flatpack'],
+  Babysitting: ['kids', 'childcare', 'barnevakt'],
+  'Senior support': ['elderly', 'visit senior', 'company'],
+  'Trail running': ['trail', 'running', 'sti'],
+  Bouldering: ['climb', 'climbing', 'buldring'],
+  Paddleboarding: ['sup', 'stand up paddle', 'paddle'],
+  Rowing: ['row', 'boat', 'roing'],
+  Sailing: ['sail', 'sailboat', 'seiling'],
+  Foraging: ['wild food', 'sanke', 'nature'],
+  'Berry picking': ['berries', 'blueberries', 'foraging', 'bær'],
+  'Mushroom picking': ['sopp', 'mushrooms', 'foraging'],
+  Rollerblading: ['inline', 'roller skating', 'blades'],
+  Orienteering: ['orientering', 'map', 'compass'],
+  CrossFit: ['cross fit', 'wod', 'workout'],
+  Calisthenics: ['bodyweight', 'pullups', 'street workout'],
+  Kickboxing: ['martial arts', 'muay thai', 'boxing'],
+  Frisbee: ['ultimate', 'disc'],
+  Pickleball: ['paddle', 'racket'],
+  Handball: ['håndball', 'ball'],
+  'Ice skating': ['skating', 'rink', 'skoyter', 'skøyter'],
+  Sledding: ['aking', 'toboggan', 'snow', 'sled'],
+  'Coffee walk': ['coffee', 'walk', 'fika', 'kaffetur'],
+  Waffles: ['vaffel', 'vafler', 'waffle', 'cafe'],
+  'Wine tasting': ['wine', 'vin', 'tasting'],
+  'Craft beer': ['beer', 'brewery', 'ipa', 'øl'],
+  Potluck: ['shared meal', 'dinner', 'spleiselag'],
+  'Farmers market': ['market', 'bondens marked', 'produce'],
+  'Hot chocolate': ['cocoa', 'kakao', 'warm drink'],
+  'Live music': ['concert', 'gig', 'band'],
+  'Escape room': ['puzzle', 'escape'],
+  Arcade: ['retro games', 'pinball', 'gaming'],
+  Pottery: ['ceramics', 'clay', 'keramikk'],
+  Woodworking: ['carpentry', 'wood', 'sløyd'],
+  Sewing: ['tailoring', 'mending', 'sy'],
+  Sketching: ['drawing', 'sketch', 'pen'],
+  'Street photography': ['camera', 'photos', 'street photo'],
+  'Open mic': ['comedy', 'poetry', 'music', 'stage'],
+  'Vinyl / Record shop': ['records', 'vinyl', 'music store', 'lp'],
+  'Silent reading': ['books', 'reading', 'quiet'],
+  Journaling: ['writing', 'diary', 'reflection'],
+  'Coding / Tech': ['programming', 'developer', 'hackathon', 'code'],
+  Brainstorming: ['ideas', 'creative', 'workshop'],
 };
 
 const AMBER_CATEGORIES = new Set([
   'Drink / Coffee', 'Food', 'Breakfast', 'Lunch', 'Dinner', 'Brunch', 'Cooking', 'Baking',
   'Picnic', 'Barbecue', 'Tea', 'Ice cream', 'Bakery', 'Street food', 'Pub / Bar',
   'Sunset watching', 'Spontaneous', 'Fun',
+  'Coffee walk', 'Waffles', 'Pizza', 'Sushi', 'Tacos', 'Ramen', 'Tapas', 'Wine tasting',
+  'Craft beer', 'Potluck', 'Farmers market', 'Hot chocolate',
 ]);
 
 const BLUE_CATEGORIES = new Set([
@@ -109,23 +168,30 @@ const BLUE_CATEGORIES = new Set([
   'Billiards / Pool', 'Darts', 'Chess', 'Drawing', 'Painting', 'Knitting / Crafts',
   'Singing', 'Jam session', 'Theater', 'Stand-up comedy', 'Thrifting', 'Flea market',
   'Day trip', 'Road trip', 'Stargazing', 'Social', 'Creative',
+  'Live music', 'Escape room', 'Arcade', 'Pottery', 'Woodworking', 'Sewing',
+  'Sketching', 'Street photography', 'Open mic', 'Vinyl / Record shop',
 ]);
 
 const PLUM_CATEGORIES = new Set([
   'Reading', 'Study', 'Work together', 'Language exchange',
   'Errands', 'Writing', 'Meditation', 'Book club', 'Networking', 'Quiet', 'Relaxed', 'Indoors',
+  'Silent reading', 'Journaling', 'Coding / Tech', 'Brainstorming',
 ]);
 
 const BROWN_CATEGORIES = new Set([
   'Dog walk', 'Dog park', 'Horseback riding', 'Horse care', 'Pet sitting', 'Animals / Pets',
+  'Cat care', 'Dog training', 'Barn chores', 'Birdwatching', 'Farm visit', 'Dog meetup',
 ]);
 
 const RED_CATEGORIES = new Set([
   'Urgent', 'Urgent help', 'Hurry', 'Last minute',
+  'Need help now', 'Emergency favor',
 ]);
 
 const PINK_CATEGORIES = new Set([
   'Help', 'Care', 'Caretaking', 'Quick favor', 'Lending a hand', 'Volunteering', 'Humane Help',
+  'Moving help', 'House sitting', 'Plant care', 'Car ride / Lift', 'Grocery run',
+  'Tech help', 'Repair / DIY', 'Assembly / IKEA', 'Babysitting', 'Senior support',
 ]);
 
 const STONE_CATEGORIES = new Set([
