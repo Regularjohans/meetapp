@@ -1056,26 +1056,47 @@ button:focus-visible {
 .category-option-dot.tone-pink  { background: #C86C92; }
 .category-option-dot.tone-stone { background: #9A9389; }
 
-/* Option E: crisp white cards + colored borders + subtle category glow on hover/open. */
-.card-tone-green { --card-border: rgba(45, 90, 61, 0.46); --card-divider: rgba(45, 90, 61, 0.16); --card-glow: rgba(45, 90, 61, 0.14); }
-.card-tone-amber { --card-border: rgba(191, 111, 42, 0.50); --card-divider: rgba(191, 111, 42, 0.18); --card-glow: rgba(191, 111, 42, 0.15); }
-.card-tone-blue  { --card-border: rgba(54, 105, 155, 0.48); --card-divider: rgba(54, 105, 155, 0.18); --card-glow: rgba(54, 105, 155, 0.15); }
-.card-tone-plum  { --card-border: rgba(110, 76, 146, 0.48); --card-divider: rgba(110, 76, 146, 0.18); --card-glow: rgba(110, 76, 146, 0.15); }
-.card-tone-brown { --card-border: rgba(126, 81, 48, 0.50); --card-divider: rgba(126, 81, 48, 0.18); --card-glow: rgba(126, 81, 48, 0.15); }
-.card-tone-red   { --card-border: rgba(201, 49, 39, 0.62); --card-divider: rgba(201, 49, 39, 0.22); --card-glow: rgba(201, 49, 39, 0.18); }
-.card-tone-pink  { --card-border: rgba(186, 89, 130, 0.50); --card-divider: rgba(186, 89, 130, 0.18); --card-glow: rgba(186, 89, 130, 0.15); }
-.card-tone-stone { --card-border: rgba(117, 110, 101, 0.42); --card-divider: rgba(117, 110, 101, 0.16); --card-glow: rgba(117, 110, 101, 0.12); }
+/* Option F: multi-category split left stripe + gentle pastel wash + bold badges & pills. */
+:root {
+  --accent-green: #2D5A3D;
+  --accent-amber: #C27636;
+  --accent-blue:  #3D70A4;
+  --accent-plum:  #7A579E;
+  --accent-brown: #8B5E3C;
+  --accent-red:   #D1342A;
+  --accent-pink:  #C86C92;
+  --accent-stone: #9A9389;
+}
+.card-tone-green { --stripe-1: var(--accent-green); --card-wash: #F4F8F5; --card-border: rgba(45, 90, 61, 0.22); }
+.card-tone-amber { --stripe-1: var(--accent-amber); --card-wash: #FEF8F1; --card-border: rgba(194, 118, 54, 0.24); }
+.card-tone-blue  { --stripe-1: var(--accent-blue);  --card-wash: #F4F8FC; --card-border: rgba(61, 112, 164, 0.24); }
+.card-tone-plum  { --stripe-1: var(--accent-plum);  --card-wash: #F8F5FB; --card-border: rgba(122, 87, 158, 0.24); }
+.card-tone-brown { --stripe-1: var(--accent-brown); --card-wash: #F9F5F0; --card-border: rgba(139, 94, 60, 0.26); }
+.card-tone-red   { --stripe-1: var(--accent-red);   --card-wash: #FEF3F2; --card-border: rgba(209, 52, 42, 0.28); }
+.card-tone-pink  { --stripe-1: var(--accent-pink);  --card-wash: #FDF6F9; --card-border: rgba(200, 108, 146, 0.26); }
+.card-tone-stone { --stripe-1: var(--accent-stone); --card-wash: #F8F7F4; --card-border: rgba(154, 147, 137, 0.26); }
 .activity-booking-card[class*="card-tone-"],
 .card.compact-card[class*="card-tone-"] {
-  background: var(--surface);
-  border: 1.5px solid var(--card-border);
-  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+  position: relative;
+  overflow: hidden;
+  padding-left: 5px;
+  background: var(--card-wash);
+  border: 1px solid var(--card-border);
 }
-.activity-booking-card[class*="card-tone-"]:hover,
-.activity-booking-card[class*="card-tone-"][open],
-.card.compact-card[class*="card-tone-"]:hover,
-.card.compact-card[class*="card-tone-"][open] {
-  box-shadow: 0 4px 14px var(--card-glow);
+.activity-booking-card[class*="card-tone-"]::before,
+.card.compact-card[class*="card-tone-"]::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  pointer-events: none;
+  background: var(--stripe-1);
+}
+.activity-booking-card[data-stripe-count="2"]::before {
+  background: linear-gradient(to bottom, var(--stripe-1) 0 50%, var(--stripe-2) 50% 100%);
+}
+.activity-booking-card[data-stripe-count="3"]::before {
+  background: linear-gradient(to bottom, var(--stripe-1) 0 33.33%, var(--stripe-2) 33.33% 66.66%, var(--stripe-3) 66.66% 100%);
 }
 .activity-booking-card[class*="card-tone-"] > .booking-card,
 .activity-booking-card[class*="card-tone-"] > .booking-card.is-joined {
@@ -1083,10 +1104,10 @@ button:focus-visible {
 }
 .activity-booking-card[class*="card-tone-"] > .compact-card-body,
 .card.compact-card[class*="card-tone-"] > .compact-card-body {
-  border-top-color: var(--card-divider);
+  border-top-color: var(--card-border);
 }
 .activity-booking-card.is-joined[class*="card-tone-"] {
-  box-shadow: 0 0 0 1.5px rgba(45, 90, 61, 0.34), var(--shadow-sm);
+  box-shadow: 0 0 0 1px rgba(45, 90, 61, 0.32), var(--shadow-sm);
 }
 
 .category-picker { position: relative; min-width: 0; }

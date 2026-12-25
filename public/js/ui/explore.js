@@ -455,14 +455,17 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null) {
   const joined = Boolean(a.my_participation);
   const full = a.participant_count >= a.max_people;
   const cats = getActivityCategories(a);
-  const primaryTone = cats.some(c => getCategoryTone(c) === 'red') ? 'red' : getCategoryTone(cats[0]);
+  const allTones = cats.map(c => getCategoryTone(c));
+  const primaryTone = allTones.includes('red') ? 'red' : (allTones[0] || 'green');
+  const stripeTones = [...new Set([primaryTone, ...allTones.filter(t => t !== 'stone')])].slice(0, 3);
+  const stripeStyle = stripeTones.map((tone, i) => `--stripe-${i + 1}:var(--accent-${tone})`).join(';');
   const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
   const distKm = itemDistanceKm(a, areaFilter);
   const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
   const startsSoon = formatStartsSoon(a);
 
   return `
-    <details class="activity-booking-card compact-card card-tone-${primaryTone} ${joined ? 'is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" ${expanded ? 'open' : ''}>
+    <details class="activity-booking-card compact-card card-tone-${primaryTone} ${joined ? 'is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
     <summary class="booking-card ${joined ? 'is-joined' : ''}">
       <div class="booking-time tone-${primaryTone}">
         <span class="booking-time-start">${escapeHtml(formatTimeShort(a.start_time))}</span>
