@@ -1027,24 +1027,29 @@ button:focus-visible {
   font-size: 0.7rem;
 }
 
-/* Option D: full pastel category cards + richer pills & bold solid time badges. */
-.tone-green { background: #DCECE1; color: #1E442C; border: 1px solid rgba(45, 90, 61, 0.28); }
-.tone-amber { background: #F9DFBE; color: #6E380F; border: 1px solid rgba(180, 106, 40, 0.32); }
-.tone-blue  { background: #D8E7F6; color: #1B3E62; border: 1px solid rgba(54, 108, 162, 0.30); }
-.tone-plum  { background: #E6DAF2; color: #432B5C; border: 1px solid rgba(110, 74, 148, 0.30); }
-.tone-brown { background: #E9D9C8; color: #5C381B; border: 1px solid rgba(139, 94, 60, 0.32); }
-.tone-red   { background: #FBD3CF; color: #961F18; border: 1px solid rgba(196, 48, 38, 0.38); }
-.tone-pink  { background: #F6DCE7; color: #7C2F50; border: 1px solid rgba(182, 92, 130, 0.32); }
-.tone-stone { background: #E6E2DA; color: #4A453E; border: 1px solid rgba(110, 102, 92, 0.28); }
-.booking-time.tone-green { background: #2D5A3D; color: #FFFFFF; border-color: transparent; }
-.booking-time.tone-amber { background: #BF6F2A; color: #FFFFFF; border-color: transparent; }
-.booking-time.tone-blue  { background: #36699B; color: #FFFFFF; border-color: transparent; }
-.booking-time.tone-plum  { background: #6E4C92; color: #FFFFFF; border-color: transparent; }
-.booking-time.tone-brown { background: #7E5130; color: #FFFFFF; border-color: transparent; }
-.booking-time.tone-red   { background: #C93127; color: #FFFFFF; border-color: transparent; }
-.booking-time.tone-pink  { background: #BA5982; color: #FFFFFF; border-color: transparent; }
-.booking-time.tone-stone { background: #756E65; color: #FFFFFF; border-color: transparent; }
-.booking-time .booking-time-end { color: rgba(255, 255, 255, 0.84); opacity: 1; }
+/* Option G: "Tactile Invite Card" — sleek top multi-tone ribbon, luminous corner gradient & rich gradient time badge. */
+.tone-green { background: rgba(220, 238, 226, 0.88); color: #1D452C; border: 1px solid rgba(45, 90, 61, 0.24); }
+.tone-amber { background: rgba(251, 229, 200, 0.90); color: #703910; border: 1px solid rgba(191, 111, 42, 0.28); }
+.tone-blue  { background: rgba(218, 233, 248, 0.90); color: #1C4065; border: 1px solid rgba(54, 105, 155, 0.26); }
+.tone-plum  { background: rgba(233, 221, 245, 0.90); color: #452B60; border: 1px solid rgba(110, 76, 146, 0.26); }
+.tone-brown { background: rgba(237, 221, 205, 0.92); color: #5D391C; border: 1px solid rgba(126, 81, 48, 0.28); }
+.tone-red   { background: rgba(252, 214, 210, 0.94); color: #991E17; border: 1px solid rgba(201, 49, 39, 0.34); }
+.tone-pink  { background: rgba(248, 223, 234, 0.92); color: #7E2E51; border: 1px solid rgba(186, 89, 130, 0.28); }
+.tone-stone { background: rgba(234, 230, 223, 0.88); color: #4C463F; border: 1px solid rgba(117, 110, 101, 0.24); }
+.booking-time[class*="tone-"] {
+  border-radius: 12px;
+  border: 0;
+  color: #FFFFFF;
+}
+.booking-time.tone-green { background: linear-gradient(155deg, #3A734E 0%, #244B32 100%); box-shadow: 0 3px 8px -2px rgba(36, 75, 50, 0.38); }
+.booking-time.tone-amber { background: linear-gradient(155deg, #D9853B 0%, #AD5E1F 100%); box-shadow: 0 3px 8px -2px rgba(173, 94, 31, 0.38); }
+.booking-time.tone-blue  { background: linear-gradient(155deg, #4A83B8 0%, #2C5A87 100%); box-shadow: 0 3px 8px -2px rgba(44, 90, 135, 0.38); }
+.booking-time.tone-plum  { background: linear-gradient(155deg, #8A65B0 0%, #5B3B7E 100%); box-shadow: 0 3px 8px -2px rgba(91, 59, 126, 0.38); }
+.booking-time.tone-brown { background: linear-gradient(155deg, #9C6B46 0%, #6D4426 100%); box-shadow: 0 3px 8px -2px rgba(109, 68, 38, 0.38); }
+.booking-time.tone-red   { background: linear-gradient(155deg, #E2473D 0%, #B3261D 100%); box-shadow: 0 3px 10px -2px rgba(179, 38, 29, 0.44); }
+.booking-time.tone-pink  { background: linear-gradient(155deg, #D1729B 0%, #A3456E 100%); box-shadow: 0 3px 8px -2px rgba(163, 69, 110, 0.38); }
+.booking-time.tone-stone { background: linear-gradient(155deg, #8F877D 0%, #625B53 100%); box-shadow: 0 3px 8px -2px rgba(98, 91, 83, 0.32); }
+.booking-time .booking-time-end { color: rgba(255, 255, 255, 0.86); opacity: 1; }
 .category-option-label { display: inline-flex; align-items: center; gap: 8px; }
 .category-option-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; border: 0; }
 .category-option-dot.tone-green { background: #2D5A3D; }
@@ -1056,7 +1061,6 @@ button:focus-visible {
 .category-option-dot.tone-pink  { background: #C86C92; }
 .category-option-dot.tone-stone { background: #9A9389; }
 
-/* Option F: multi-category split left stripe + gentle pastel wash + bold badges & pills. */
 :root {
   --accent-green: #2D5A3D;
   --accent-amber: #C27636;
@@ -1067,36 +1071,46 @@ button:focus-visible {
   --accent-pink:  #C86C92;
   --accent-stone: #9A9389;
 }
-.card-tone-green { --stripe-1: var(--accent-green); --card-wash: #F4F8F5; --card-border: rgba(45, 90, 61, 0.22); }
-.card-tone-amber { --stripe-1: var(--accent-amber); --card-wash: #FEF8F1; --card-border: rgba(194, 118, 54, 0.24); }
-.card-tone-blue  { --stripe-1: var(--accent-blue);  --card-wash: #F4F8FC; --card-border: rgba(61, 112, 164, 0.24); }
-.card-tone-plum  { --stripe-1: var(--accent-plum);  --card-wash: #F8F5FB; --card-border: rgba(122, 87, 158, 0.24); }
-.card-tone-brown { --stripe-1: var(--accent-brown); --card-wash: #F9F5F0; --card-border: rgba(139, 94, 60, 0.26); }
-.card-tone-red   { --stripe-1: var(--accent-red);   --card-wash: #FEF3F2; --card-border: rgba(209, 52, 42, 0.28); }
-.card-tone-pink  { --stripe-1: var(--accent-pink);  --card-wash: #FDF6F9; --card-border: rgba(200, 108, 146, 0.26); }
-.card-tone-stone { --stripe-1: var(--accent-stone); --card-wash: #F8F7F4; --card-border: rgba(154, 147, 137, 0.26); }
+.card-tone-green { --stripe-1: var(--accent-green); --card-grad-start: #E1EFE6; --card-grad-mid: #F4F9F5; --card-border: rgba(45, 90, 61, 0.22); --card-shadow: rgba(45, 90, 61, 0.16); }
+.card-tone-amber { --stripe-1: var(--accent-amber); --card-grad-start: #FCEAD2; --card-grad-mid: #FEF6EB; --card-border: rgba(194, 118, 54, 0.26); --card-shadow: rgba(194, 118, 54, 0.18); }
+.card-tone-blue  { --stripe-1: var(--accent-blue);  --card-grad-start: #DFECF8; --card-grad-mid: #F4F8FD; --card-border: rgba(61, 112, 164, 0.24); --card-shadow: rgba(61, 112, 164, 0.18); }
+.card-tone-plum  { --stripe-1: var(--accent-plum);  --card-grad-start: #ECE2F7; --card-grad-mid: #F8F4FC; --card-border: rgba(122, 87, 158, 0.24); --card-shadow: rgba(122, 87, 158, 0.18); }
+.card-tone-brown { --stripe-1: var(--accent-brown); --card-grad-start: #EFE2D4; --card-grad-mid: #FAF5EF; --card-border: rgba(139, 94, 60, 0.26); --card-shadow: rgba(139, 94, 60, 0.20); }
+.card-tone-red   { --stripe-1: var(--accent-red);   --card-grad-start: #FCD7D3; --card-grad-mid: #FEEFEE; --card-border: rgba(209, 52, 42, 0.34); --card-shadow: rgba(209, 52, 42, 0.26); }
+.card-tone-pink  { --stripe-1: var(--accent-pink);  --card-grad-start: #F8E1EB; --card-grad-mid: #FDF5F8; --card-border: rgba(200, 108, 146, 0.26); --card-shadow: rgba(200, 108, 146, 0.20); }
+.card-tone-stone { --stripe-1: var(--accent-stone); --card-grad-start: #EDEAE3; --card-grad-mid: #F8F6F3; --card-border: rgba(142, 135, 125, 0.24); --card-shadow: rgba(117, 110, 101, 0.15); }
 .activity-booking-card[class*="card-tone-"],
 .card.compact-card[class*="card-tone-"] {
   position: relative;
   overflow: hidden;
-  padding-left: 5px;
-  background: var(--card-wash);
+  padding-top: 3.5px;
+  padding-left: 0;
+  border-radius: 18px;
+  background: linear-gradient(135deg, var(--card-grad-start) 0%, var(--card-grad-mid) 38%, #FFFFFF 100%);
   border: 1px solid var(--card-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -4px var(--card-shadow);
+  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.activity-booking-card[class*="card-tone-"]:hover,
+.card.compact-card[class*="card-tone-"]:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 20px -6px var(--card-shadow);
 }
 .activity-booking-card[class*="card-tone-"]::before,
 .card.compact-card[class*="card-tone-"]::before {
   content: '';
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 5px;
+  inset: 0 0 auto 0;
+  height: 3.5px;
+  width: auto;
   pointer-events: none;
   background: var(--stripe-1);
 }
 .activity-booking-card[data-stripe-count="2"]::before {
-  background: linear-gradient(to bottom, var(--stripe-1) 0 50%, var(--stripe-2) 50% 100%);
+  background: linear-gradient(to right, var(--stripe-1) 0%, var(--stripe-1) 46%, var(--stripe-2) 54%, var(--stripe-2) 100%);
 }
 .activity-booking-card[data-stripe-count="3"]::before {
-  background: linear-gradient(to bottom, var(--stripe-1) 0 33.33%, var(--stripe-2) 33.33% 66.66%, var(--stripe-3) 66.66% 100%);
+  background: linear-gradient(to right, var(--stripe-1) 0%, var(--stripe-1) 30%, var(--stripe-2) 36%, var(--stripe-2) 64%, var(--stripe-3) 70%, var(--stripe-3) 100%);
 }
 .activity-booking-card[class*="card-tone-"] > .booking-card,
 .activity-booking-card[class*="card-tone-"] > .booking-card.is-joined {
@@ -1107,7 +1121,7 @@ button:focus-visible {
   border-top-color: var(--card-border);
 }
 .activity-booking-card.is-joined[class*="card-tone-"] {
-  box-shadow: 0 0 0 1px rgba(45, 90, 61, 0.32), var(--shadow-sm);
+  box-shadow: 0 0 0 1.5px rgba(45, 90, 61, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -4px var(--card-shadow);
 }
 
 .category-picker { position: relative; min-width: 0; }
