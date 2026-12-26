@@ -3,6 +3,7 @@ import { store } from '../store.js';
 
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
 export const MAP_PIN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
+export const CALENDAR_PLUS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>';
 
 export function buildMapsUrl(activity) {
   if (!activity) return null;
@@ -21,6 +22,98 @@ export function renderOpenInMapsLink(activity) {
   const url = buildMapsUrl(activity);
   if (!url) return '';
   return `<a class="btn-link inline-map-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${MAP_PIN_ICON}<span>Open in maps</span></a>`;
+}
+
+function escapeIcsText(value) {
+  return String(value || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function addMinutesHM(hm, minutes) {
+  const [h, m] = hm.split(':').map(Number);
+  const total = Math.min(h * 60 + m + minutes, 23 * 60 + 59);
+  return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
+}
+
+export function buildActivityIcs(activity, now = new Date()) {
+  if (!activity?.activity_date || !/^\d{4}-\d{2}-\d{2}$/.test(activity.activity_date)) return null;
+  const rawStart = String(activity.start_time || '').trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d/.test(rawStart)) return null;
+  const dateCompact = activity.activity_date.replace(/-/g, '');
+  const startHM = rawStart.slice(0, 5);
+  const rawEnd = String(activity.end_time || '').trim();
+  const validEnd = /^([01]\d|2[0-3]):[0-5]\d/.test(rawEnd) && rawEnd.slice(0, 5) > startHM;
+  const endHM = validEnd ? rawEnd.slice(0, 5) : addMinutesHM(startHM, 60);
+  const dtStart = `${dateCompact}T${startHM.replace(':', '')}00`;
+  const dtEnd = `${dateCompact}T${endHM.replace(':', '')}00`;
+  const dtStamp = `${now.getUTCFullYear()}${pad2(now.getUTCMonth() + 1)}${pad2(now.getUTCDate())}T${pad2(now.getUTCHours())}${pad2(now.getUTCMinutes())}${pad2(now.getUTCSeconds())}Z`;
+  const url = `https://regularjohans.github.io/wannajoin/?activity=${encodeURIComponent(String(activity.id || ''))}`;
+  const title = String(activity.title || 'Wanna Join? activity').trim();
+  const location = [activity.meeting_spot, activity.city].filter(Boolean).join(', ');
+  const description = [activity.description, `Open in Wanna Join?: ${url}`].filter(Boolean).join('\n\n');
+  const uid = `${String(activity.id || dateCompact).replace(/[^a-zA-Z0-9._-]/g, '-')}@wannajoin.app`;
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Wanna Join?//Activities//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${dtStamp}`,
+    `DTSTART:${dtStart}`,
+    `DTEND:${dtEnd}`,
+    `SUMMARY:${escapeIcsText(title)}`,
+    ...(location ? [`LOCATION:${escapeIcsText(location)}`] : []),
+    `DESCRIPTION:${escapeIcsText(description)}`,
+    `URL:${url}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'TRIGGER:-PT30M',
+    `DESCRIPTION:${escapeIcsText(`${title} starts in 30 minutes`)}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return lines.join('\r\n');
+}
+
+export function renderAddToCalendarButton(activity) {
+  if (!buildActivityIcs(activity)) return '';
+  return `<button type="button" class="btn-link inline-map-link" data-add-calendar="${escapeHtml(activity.id)}">${CALENDAR_PLUS_ICON}<span>Add to calendar</span></button>`;
+}
+
+export function downloadActivityIcs(activity, ctx) {
+  const ics = buildActivityIcs(activity);
+  if (!ics) return;
+  const slug = String(activity.title || 'activity').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'activity';
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = `wanna-join-${slug}.ics`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  ctx?.showToast?.('Calendar event saved (30 min reminder included).');
+}
+
+export function bindAddToCalendarButtons(container, activities, ctx) {
+  if (!container) return;
+  container.querySelectorAll('[data-add-calendar]').forEach(button => {
+    button.onclick = () => {
+      const activity = activities.find(item => item.id === button.dataset.addCalendar);
+      if (activity) downloadActivityIcs(activity, ctx);
+    };
+  });
 }
 
 const AVATAR_TONES = ['green', 'teal', 'amber', 'blue', 'plum', 'brown'];

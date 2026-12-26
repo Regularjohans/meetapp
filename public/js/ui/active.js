@@ -4,7 +4,7 @@ import { activityStart, formatStartsSoon, partitionMeetups } from '../activity-o
 import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
-import { SHARE_ICON, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 let refreshTimer = null;
 let activeGeneration = 0;
@@ -66,6 +66,7 @@ export async function renderActive(container, ctx) {
       if (act) shareActivity(act, ctx);
     };
   });
+  bindAddToCalendarButtons(container, activities, ctx);
   bindActivityOwnerActions(container, activities, user, ctx, { from: 'active' });
   container.querySelectorAll('[data-view-post]').forEach(button => {
     button.onclick = () => ctx.navigate('feed', { postId: button.dataset.viewPost });
@@ -242,7 +243,10 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     </summary>
     <div class="compact-card-body stack-sm">
     <p class="meetup-place">${escapeHtml(place)}</p>
-    ${renderOpenInMapsLink(a)}
+    ${(() => {
+      const links = [renderOpenInMapsLink(a), !past ? renderAddToCalendarButton(a) : ''].filter(Boolean);
+      return links.length ? `<div class="inline-action-links">${links.join('')}</div>` : '';
+    })()}
     ${others.length ? `<p class="meetup-people">With ${others.map(p => escapeHtml(p.display_name || 'a participant')).join(', ')}</p>` : ''}
     <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button><button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share</span></button>${renderActivityOwnerActions(a, uid)}</div>
     <p class="meetup-next">${next}</p>
