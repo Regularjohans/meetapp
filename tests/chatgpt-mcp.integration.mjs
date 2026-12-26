@@ -32,12 +32,52 @@ try {
   assert.notEqual(result.isError, true, JSON.stringify(result));
   assert.ok(Array.isArray(result.structuredContent.activities));
   assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+  const searchTool = listed.tools.find(tool => tool.name === 'search_activities');
+  assert.equal(searchTool.inputSchema.properties.date.maxLength, 12);
+  assert.match(searchTool.inputSchema.properties.date.description, /weekend/);
+  assert.match(searchTool.description, /traveling solo/);
+  const readSearch = async args => {
+    const response = await client.callTool({ name: 'search_activities', arguments: { city: 'Oslo', limit: 10, ...args } });
+    assert.notEqual(response.isError, true, JSON.stringify(response));
+    assert.deepEqual(JSON.parse(response.content[0].text), response.structuredContent);
+    return response.structuredContent;
+  };
+  const weekend = await readSearch({ date: 'weekend' });
+  const thisWeekend = await readSearch({ date: 'this weekend' });
+  const today = new Date(`${weekend.local_today}T12:00:00Z`);
+  const dow = today.getUTCDay();
+  const day = offset => new Date(today.getTime() + offset * 86400000).toISOString().slice(0, 10);
+  const first = day(dow === 0 || dow === 6 ? 0 : 6 - dow);
+  const last = day(dow === 0 ? 0 : 7 - dow);
+  for (const response of [weekend, thisWeekend]) {
+    assert.equal(response.search_truncated, false);
+    assert.equal(new URL(response.create_url).searchParams.get('date'), first);
+    for (const activity of response.activities) {
+      assert.ok(activity.activity_date >= first && activity.activity_date <= last, 'Activity outside weekend');
+      assert.equal(activity.city.toLowerCase(), 'oslo');
+      assert.ok(activity.spots_left === null || activity.spots_left > 0);
+    }
+  }
+  assert.deepEqual(weekend.activities.map(a => a.id), thisWeekend.activities.map(a => a.id));
+  const miss = await readSearch({ query: 'mcp-no-match-b6b3efa', date: 'weekend' });
+  assert.equal(miss.activities.length, 0);
+  assert.equal(miss.search_truncated, false);
+  if (weekend.activities.length) {
+    assert.ok(miss.nearby_alternatives?.length > 0, 'Missing alternatives despite available weekend activities');
+    assert.match(miss.summary, /alternatives/i);
+    for (const activity of miss.nearby_alternatives) {
+      assert.ok(activity.activity_date >= first && activity.activity_date <= last);
+      assert.equal(activity.city.toLowerCase(), 'oslo');
+      assert.ok(activity.spots_left === null || activity.spots_left > 0);
+      assert.equal(activity.creator_id, undefined);
+    }
+  }
   const generated = await client.callTool({ name: 'build_create_activity_link', arguments: { title: 'An hour walking together', category: 'Walk,Companion', city: 'Oslo', spot: 'Aker Brygge', people: 4, date: remote ? new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10) : '2027-01-10', time: '18:00' } });
   assert.notEqual(generated.isError, true);
   assert.equal(new URL(generated.structuredContent.create_url).searchParams.get('people'), '4');
   const invalid = await client.callTool({ name: 'search_activities', arguments: { city: 'Oslo', date: '2027-02-30' } });
   assert.equal(invalid.isError, true);
-  console.log(JSON.stringify({ target: remote ? 'deployed' : 'local', server: client.getServerVersion(), tools: listed.tools.map(t => t.name), searchCount: result.structuredContent.activities.length, spaces: result.structuredContent.activities.map(a => a.spots_left), truncated: result.structuredContent.search_truncated, create_url: generated.structuredContent.create_url, checks: 'initialize, notification, discovery, search, link, invalid input: PASS' }, null, 2));
+  console.log(JSON.stringify({ target: remote ? 'deployed' : 'local', server: client.getServerVersion(), tools: listed.tools.map(t => t.name), searchCount: result.structuredContent.activities.length, spaces: result.structuredContent.activities.map(a => a.spots_left), truncated: result.structuredContent.search_truncated, create_url: generated.structuredContent.create_url, weekendRange: [first, last], weekendCount: weekend.activities.length, nearbyAlternativesCount: miss.nearby_alternatives?.length || 0, checks: 'initialize, notification, updated metadata, search, weekend/this weekend, alternatives, link, invalid input: PASS' }, null, 2));
 } finally {
   await client.close();
   if (server) await new Promise(resolve => server.close(resolve));

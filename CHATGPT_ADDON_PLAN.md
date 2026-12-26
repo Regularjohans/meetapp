@@ -126,3 +126,14 @@ Everything below is committed and pushed on `origin/codex/launch-readiness` (unr
 3. Run `tests/chatgpt-mcp.integration.mjs` against the redeployed endpoint to confirm live handshake, `weekend`, and `nearby_alternatives` work end-to-end.
 4. Remind Johan to refresh his personal ChatGPT custom MCP connection after redeploy so ChatGPT picks up the updated tool schema (`date: weekend`) and descriptions.
 5. Antigravity will continue Web PWA polish in `public/` while Codex owns MCP deployment, SDK checks, and directory prep.
+
+## Codex deployment verification — 26 December 2026
+
+- Reviewed Antigravity handoff and deployed the exact seven-file runtime snapshot from **`b6b3efa`** to **`chatgpt-mcp` only**.
+- Supabase deployment **version 3**, status **ACTIVE**, `verify_jwt=false` preserved. MCP `serverInfo.version` remains `1.1.0` as recorded in the source commit; deployment version and application version are distinct.
+- Full unit suite: **269/269 passing**.
+- Extended `tests/chatgpt-mcp.integration.mjs` to check new date metadata, traveler routing description, both `weekend` spellings, weekend boundaries, and fallback alternatives through the official SDK. Passed locally and against the live HTTPS endpoint.
+- Live results: ordinary Oslo `stroll` search returned **2** activities (5 and 4 spaces); weekend **26–27 December** returned **4** activities; a deliberately unmatched keyword returned **0 exact matches and 4 nearby_alternatives**, all within the same city and weekend. These counts are observations, not promises of future availability.
+- Handshake, notification acknowledgement, discovery, create-link generation and invalid-date rejection also passed live. No test activities or accounts were created.
+- Other Edge Functions retained both their versions and deployed hashes: `activity-push` 6, `delete-account` 7, `save-apple-signin` 4, `cleanup-safety-vault` 6. No PWA/native deployment, DB changes, or store-review actions were performed.
+- **Johan's next step:** refresh the personal ChatGPT custom MCP connection so it loads the new schema/descriptions; start a fresh chat and try “What can I do with someone in Oslo this weekend?” Actual ChatGPT conversation-level testing remains separate from the successful live SDK checks.
