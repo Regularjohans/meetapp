@@ -40,18 +40,19 @@ export async function renderActive(container, ctx) {
   const { upcoming, history } = partitionMeetups(activities);
   const current = [...upcoming, ...history].filter(a => ['open', 'active'].includes(a.status) &&
     !['left', 'walked_away'].includes(a.my_participation.status));
-  const canShare = a => a.status === 'completed' && a.my_participation.met_confirmed_at &&
-    !moments.some(m => m.activity_id === a.id) && !dismissed.has(a.id);
+  const myPost = a => moments.find(m => m.activity_id === a.id && m.author_id === user.id);
+  const canShare = a => !['left', 'walked_away'].includes(a.my_participation.status) &&
+    a.status !== 'ended_early' && !myPost(a) && !dismissed.has(a.id);
   container.innerHTML = `<div><h1 class="section-heading">Meetups</h1>
     <p class="section-sub">Your next plans and the people you’ve met.</p></div>
     <div id="meetup-notices" class="stack-sm"></div>
     <section class="stack-md" id="upcoming-meetups" aria-labelledby="upcoming-heading">
       <h2 class="sub-heading" id="upcoming-heading">Upcoming · ${upcoming.length}</h2>
-      ${upcoming.length ? upcoming.map(a => meetupCard(a, user.id, false, expanded.has(a.id) || errors.has(a.id))).join('') : `<div class="card empty-state stack-md"><p class="compact-copy">No upcoming plans yet.</p><button class="btn btn-primary" id="meetups-explore">Find an activity</button></div>`}
+      ${upcoming.length ? upcoming.map(a => meetupCard(a, user.id, false, expanded.has(a.id) || errors.has(a.id), canShare(a), myPost(a))).join('') : `<div class="card empty-state stack-md"><p class="compact-copy">No upcoming plans yet.</p><button class="btn btn-primary" id="meetups-explore">Find an activity</button></div>`}
     </section>
     <section class="stack-md" id="meetup-history" aria-labelledby="history-heading">
       <h2 class="sub-heading" id="history-heading">History · ${history.length}</h2>
-      ${history.length ? history.map(a => historyCard(a, user.id, canShare(a), moments.find(m => m.activity_id === a.id), expanded.has(a.id) || errors.has(a.id))).join('') : '<p class="hint compact-copy">Your past meetups will appear here.</p>'}
+      ${history.length ? history.map(a => historyCard(a, user.id, canShare(a), myPost(a), expanded.has(a.id) || errors.has(a.id))).join('') : '<p class="hint compact-copy">Your past meetups will appear here.</p>'}
     </section>`;
   const exploreBtn = container.querySelector('#meetups-explore');
   if (exploreBtn) exploreBtn.onclick = () => ctx.navigate('explore');
@@ -195,7 +196,7 @@ export async function renderActive(container, ctx) {
       const button = form.querySelector('button[type="submit"]'); button.disabled = true;
       try {
         const post = await store.createPublicMoment(form.dataset.shareForm, { reflection: form.reflection.value });
-        ctx.showToast('Sent for approval.'); ctx.navigate('feed', { postId: post.id });
+        ctx.showToast('Post published!'); ctx.navigate('feed', { postId: post.id });
       } catch (err) { ctx.showToast(err.message, true); button.disabled = false; }
       finally { busy = false; }
     };
@@ -212,7 +213,7 @@ export async function renderActive(container, ctx) {
   }, 10000);
 }
 
-function meetupCard(a, uid, past = false, expanded = false) {
+function meetupCard(a, uid, past = false, expanded = false, canShare = false, post = null) {
   const mine = a.my_participation;
   const confirmed = Boolean(mine.met_confirmed_at);
   const others = (a.participants || []).filter(p => p.user_id !== uid && !['left', 'walked_away'].includes(p.status));
@@ -239,6 +240,8 @@ function meetupCard(a, uid, past = false, expanded = false) {
       ${store.isDemoMode() ? `<button class="btn btn-outline btn-sm" data-demo-confirm="${escapeHtml(a.id)}">Simulate My Location (Demo)</button>` : ''}` : ''}
     ${store.isDemoMode() && !confirmed && others.length ? `<button class="btn btn-outline btn-sm" data-demo-partner="${escapeHtml(a.id)}">Simulate Partner Confirmation (Demo)</button>` : ''}
     ${a.status === 'active' && confirmed ? `<button class="btn btn-primary btn-full" data-complete="${escapeHtml(a.id)}">Complete meetup</button>` : ''}
+    ${canShare ? shareCard(a) : ''}
+    ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
     <details class="disclosure">
       <summary>Meetup details &amp; safety</summary>
       <div class="stack-sm disclosure-body">
@@ -258,7 +261,7 @@ function meetupCard(a, uid, past = false, expanded = false) {
 function historyCard(a, uid, canShare, post, expanded) {
   const left = ['left', 'walked_away'].includes(a.my_participation.status);
   const manageable = ['open', 'active'].includes(a.status) && !left;
-  if (manageable) return meetupCard(a, uid, true, expanded);
+  if (manageable) return meetupCard(a, uid, true, expanded, canShare, post);
   const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? 'Left' : 'Past';
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
@@ -273,7 +276,7 @@ function historyCard(a, uid, canShare, post, expanded) {
     <p class="meetup-place">${escapeHtml(place)}</p>
     <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
     ${canShare ? shareCard(a) : ''}
-    ${post ? `<button type="button" class="btn btn-outline" data-view-post="${escapeHtml(post.id)}">View experience</button>` : ''}
+    ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
     </div>
   </details>`;
 }
@@ -281,11 +284,10 @@ function historyCard(a, uid, canShare, post, expanded) {
 function shareCard(a) {
   return `<details class="disclosure experience-share" data-share-prompt="${escapeHtml(a.id)}"><summary class="btn btn-outline btn-full">Share an experience</summary>
     <div class="stack-md disclosure-body">
-      <p class="hint compact-copy">Everyone included will preview and approve the post before it is shared.</p>
       <form data-share-form="${escapeHtml(a.id)}" class="stack-sm">
-        <label for="story-${escapeHtml(a.id)}">What did you do together?</label>
+        <label for="story-${escapeHtml(a.id)}">How was it?</label>
         <textarea class="textarea" id="story-${escapeHtml(a.id)}" name="reflection" maxlength="1000" required placeholder="A good walk and a good conversation."></textarea>
-        <button type="submit" class="btn btn-primary">Send for approval</button>
+        <button type="submit" class="btn btn-primary">Post experience</button>
         <button type="button" class="btn btn-outline" data-skip="${escapeHtml(a.id)}">Not now</button>
       </form>
     </div></details>`;

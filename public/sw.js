@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v48';
+const CACHE_NAME = 'wannajoin-shell-v49';
 
 const APP_SHELL_ASSETS = [
   './',

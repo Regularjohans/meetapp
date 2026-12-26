@@ -731,7 +731,7 @@ export class LiveStore {
     const { data, error } = await this.supabase
       .from('public_moments')
       .select(
-        'id, activity_id, author_id, reflection, participant_ids, location_confirmed, approved_by, declined_by, content_revision, is_published, published_at, created_at, author:profiles!author_id(display_name), activity:activities(title, category, city, activity_date, is_phone_call, meeting_lat, meeting_lng)'
+        'id, activity_id, author_id, reflection, participant_ids, location_confirmed, approved_by, declined_by, content_revision, is_published, published_at, created_at, author:profiles!author_id(display_name), activity:activities(title, category, categories, city, activity_date, is_phone_call, meeting_lat, meeting_lng)'
       )
       .order('created_at', { ascending: false });
 
@@ -757,6 +757,7 @@ export class LiveStore {
         author_name: m.author?.display_name || 'Participant',
         activity_title: m.activity?.title || 'Meetup',
         category: m.activity?.category || 'Other',
+        categories: m.activity?.categories?.length ? m.activity.categories : [m.activity?.category || 'Other'],
         city: m.activity?.city || '',
         activity_date: m.activity?.activity_date || '',
         is_phone_call: Boolean(m.activity?.is_phone_call),
@@ -775,7 +776,7 @@ export class LiveStore {
       activity_id: activityId, author_id: this.user.id,
       reflection: String(reflection || '').trim(), approved_by: [this.user.id],
     }).select('*').single();
-    if (error?.code === '23505') throw new Error('A post already exists for this meetup. Open it to review or edit.');
+    if (error?.code === '23505') throw new Error('You have already shared a post for this activity.');
     if (error) throw error;
     return data;
   }
