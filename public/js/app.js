@@ -156,10 +156,23 @@ async function renderRoute(tab, params = {}) {
   };
 
   const loadingTimer = setTimeout(() => {
+    const skeletonCard = `<div class="skeleton-booking-card" aria-hidden="true">
+      <div class="skeleton-shimmer skeleton-time"></div>
+      <div class="skeleton-body">
+        <div class="skeleton-shimmer skeleton-line-lg"></div>
+        <div class="skeleton-shimmer skeleton-line-sm"></div>
+        <div class="skeleton-pills">
+          <div class="skeleton-shimmer skeleton-pill"></div>
+          <div class="skeleton-shimmer skeleton-pill skeleton-pill-sm"></div>
+        </div>
+      </div>
+    </div>`;
     viewEl.innerHTML = `<div class="view-loading stack-md" aria-busy="true" aria-label="Loading">
-      <div class="skeleton-line skeleton-title"></div>
-      <div class="skeleton-line skeleton-card"></div>
-      <div class="skeleton-line skeleton-card"></div>
+      <div class="skeleton-header" aria-hidden="true">
+        <div class="skeleton-shimmer skeleton-title"></div>
+        <div class="skeleton-shimmer skeleton-subtitle"></div>
+      </div>
+      ${skeletonCard}${skeletonCard}${skeletonCard}
     </div>`;
   }, 180);
 
