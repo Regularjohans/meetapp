@@ -84,7 +84,7 @@ export async function renderComments(container, ctx) {
       <form id="comment-form" class="card stack-sm comment-composer">
         <label class="sr-only" for="comment-body">Add a comment</label>
         <div class="comment-composer-row">
-          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="Add a comment…">${escapeHtml(draft.body)}</textarea>
+          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="Say hi, let them know you're coming, or share if you're running late…">${escapeHtml(draft.body)}</textarea>
           <button type="submit" class="btn btn-primary btn-sm comment-send-btn" id="comment-send">Send</button>
         </div>
         <p id="comment-send-error" class="hint comments-error hidden" role="alert"></p>
@@ -151,9 +151,12 @@ export async function renderComments(container, ctx) {
       try {
         await store.joinActivity(activityId);
         if (!current()) return;
-        ctx.showToast('You’re in!');
+        ctx.showToast('You’re in! Say hi in comments below.');
         Promise.resolve(ctx.onJoined?.()).catch(() => {});
         await refreshActivity();
+        const input = container.querySelector('#comment-body');
+        input?.scrollIntoView({ block: 'end' });
+        input?.focus({ preventScroll: true });
       } catch (err) {
         if (!current()) return;
         ctx.showToast(err.message || 'Could not join activity.', true);

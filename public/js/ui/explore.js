@@ -4,7 +4,7 @@ import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { CALENDAR_PLUS_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
@@ -572,14 +572,35 @@ export async function renderExplore(container, ctx) {
           return;
         }
         const id = btn.dataset.joinActivity;
+        const joinedActivity = upcoming.find((x) => x.id === id);
         btn.disabled = true;
         try {
           const scrollY = window.scrollY;
           await store.joinActivity(id);
           Promise.resolve(ctx.onJoined?.()).catch(() => {});
-          ctx.showToast('Joined!');
           await renderExplore(container, ctx);
           window.scrollTo(0, scrollY);
+          const canCal = Boolean(joinedActivity && buildActivityIcs(joinedActivity));
+          ctx.showModal(`<div class="stack-md" id="joined-prompt-dialog">
+            <h3 class="modal-title">You’re in!</h3>
+            <p class="compact-copy">Let the group know you’re coming — drop a quick hello in comments, or post there anytime if you’re running late.</p>
+            <div class="stack-sm">
+              <button type="button" class="btn btn-primary btn-full" id="joined-prompt-comment">Say hi in comments</button>
+              <div class="row-wrap">
+                ${canCal ? `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="joined-prompt-calendar">${CALENDAR_PLUS_ICON}<span>Add to calendar</span></button>` : ''}
+                <button type="button" class="btn btn-outline btn-sm" id="joined-prompt-done">Done</button>
+              </div>
+            </div>
+          </div>`);
+          const dialog = document.getElementById('joined-prompt-dialog');
+          dialog?.querySelector('#joined-prompt-comment')?.addEventListener('click', () => {
+            ctx.closeModal();
+            ctx.navigate('comments', { activityId: id, from: 'explore', focusComments: true });
+          });
+          dialog?.querySelector('#joined-prompt-calendar')?.addEventListener('click', () => {
+            if (joinedActivity) downloadActivityIcs(joinedActivity, ctx);
+          });
+          dialog?.querySelector('#joined-prompt-done')?.addEventListener('click', () => ctx.closeModal());
         } catch (err) {
           ctx.showToast(err.message || 'Could not join activity.', true);
           btn.disabled = false;

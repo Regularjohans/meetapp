@@ -180,7 +180,9 @@ async function renderRoute(tab, params = {}) {
     await ROUTES[tab](viewEl, ctx);
     clearTimeout(loadingTimer);
     if (tab === 'comments' && params.focusComments) {
-      viewEl.querySelector('#comment-body')?.scrollIntoView({ block: 'end' });
+      const input = viewEl.querySelector('#comment-body');
+      input?.scrollIntoView({ block: 'end' });
+      input?.focus({ preventScroll: true });
     } else if (tab === 'feed' && params.postId) {
       const post = [...viewEl.querySelectorAll('[data-post-id]')].find(el => el.dataset.postId === params.postId);
       if (post) post.scrollIntoView({ block: 'start' });
