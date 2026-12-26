@@ -1,7 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORY_GROUPS, CATEGORIES, HIDDEN_CATEGORIES, MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH } from '../public/js/constants.js';
-import { canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
+import { QUICK_VIBE_FILTERS, canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivityTone, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
 import { activityChanges, normalizeActivity, normalizeNewActivity } from '../public/js/activity-data.js';
 import { DemoStore } from '../public/js/demo-store.js';
 import { LiveStore } from '../public/js/live-store.js';
@@ -88,6 +88,19 @@ test('activity category filtering requires every selected tag and supports Set s
   assert.equal(matchesActivityCategories(activity, ['Tennis', 'Fee']), false);
   assert.equal(matchesActivityCategories(activity, ['Free', 'Advanced']), false);
   assert.equal(matchesActivityCategories({ category: 'Walk' }, ['Walk']), true);
+});
+
+test('quick vibe tone filtering matches predefined tones and custom keyword tags', () => {
+  assert.deepEqual(QUICK_VIBE_FILTERS.map(v => v.tone), ['', 'green', 'amber', 'blue', 'plum', 'brown', 'pink', 'red']);
+  assert.equal(matchesActivityTone({ categories: ['Walk'] }, ''), true);
+  assert.equal(matchesActivityTone({ categories: ['Walk', 'Free'] }, 'green'), true);
+  assert.equal(matchesActivityTone({ categories: ['Drink / Coffee'] }, 'amber'), true);
+  assert.equal(matchesActivityTone({ categories: ['Talking'] }, 'blue'), true);
+  assert.equal(matchesActivityTone({ categories: ['Coding / Tech'] }, 'plum'), true);
+  assert.equal(matchesActivityTone({ categories: ['Dog agility'] }, 'brown'), true);
+  assert.equal(matchesActivityTone({ categories: ['Herb garden care'] }, 'pink'), true);
+  assert.equal(matchesActivityTone({ categories: ['Emergency ride'] }, 'red'), true);
+  assert.equal(matchesActivityTone({ categories: ['Walk'] }, 'red'), false);
 });
 
 test('search finds predefined categories through case, punctuation and common aliases', () => {
