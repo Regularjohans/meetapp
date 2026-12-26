@@ -1098,6 +1098,37 @@ details.compact-card[open] .post-headline {
   font-variant-numeric: tabular-nums;
 }
 
+.active-filters-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  border: 1px solid rgba(45, 90, 61, 0.16);
+  font-size: 0.78rem;
+}
+
+.active-filters-count {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.active-filters-reset {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.active-filters-reset:hover { text-decoration: underline; }
+
 .starts-soon-badge {
   align-self: flex-start;
   display: inline-flex;
