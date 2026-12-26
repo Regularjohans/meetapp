@@ -69,20 +69,15 @@ test('preference changes clear newly disabled alerts without replaying backlog w
   assert.equal((await store.listNotifications()).length, 0);
 });
 
-test('post alerts wait for publication and are sent once; new-post preferences suppress recipients', async () => {
+test('post alerts fire immediately on publish once; new-post preferences suppress recipients', async () => {
   const store = await fixture();
-  const activity = store.state.activities.find(item => item.id === activityId); activity.status = 'completed';
   store.state.participants = ['demo-host-ingrid', 'demo-user'].map(user_id => ({ activity_id: activityId, user_id,
-    display_name: user_id, status: 'checked_in', met_confirmed_at: new Date().toISOString() }));
+    display_name: user_id, status: 'joined', met_confirmed_at: null }));
   user(store, 'posts-off'); await store.setNotificationPreferences({ ...defaults, new_posts: false });
   user(store, 'demo-host-ingrid'); const post = await store.createPublicMoment(activityId, { reflection: 'A lovely walk.' });
-  assert.equal(store.state.activity_notifications.filter(note => note.kind === 'post_published').length, 0);
-  user(store, 'demo-user'); await store.approvePublicMoment(post.id, post.content_revision);
-  const notes = store.state.activity_notifications.filter(note => note.kind === 'post_published');
+  const notes = store.state.activity_notifications.filter(note => note.kind === 'post_published' && note.post_id === post.id);
   assert.ok(notes.some(note => note.user_id === 'demo-user' && note.post_id === post.id));
   assert.ok(!notes.some(note => ['demo-host-ingrid', 'posts-off'].includes(note.user_id)));
-  await store.approvePublicMoment(post.id, post.content_revision);
-  assert.equal(store.state.activity_notifications.filter(note => note.kind === 'post_published').length, notes.length);
 });
 
 test('social, discovery and post reads keep their own target, kind, account and fetched cutoff', async () => {

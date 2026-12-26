@@ -37,16 +37,16 @@ async function demo() {
  globalThis.localStorage={getItem:()=>null,setItem:()=>{}};
  const s=new DemoStore();await s.init();return s;
 }
-test('photo-free demo requires both confirmations and both story approvals',async()=>{
+test('photo-free demo requires both confirmations and publishes individual posts immediately',async()=>{
  const s=await demo(), id='demo-act-oslo-walk';
  await assert.rejects(s.completeActivity(id),/Confirm/);
  const first=await s.submitCheckIn(id,{lat:59.91,lng:10.75,accuracy:10});
  assert.equal(first.confirmed,false);
  await s.simulatePartnerCheckIn(id);await s.completeActivity(id);
- const story=await s.createPublicMoment(id,{reflection:'Ken and I went to the gym. Wanna join?!'});
- assert.equal(story.is_published,false);assert.equal(story.location_confirmed,true);
+ const story=await s.createPublicMoment(id,{reflection:'Went for a walk by the river. Wanna join?!'});
+ assert.equal(story.is_published,true);assert.equal(story.location_confirmed,true);
  assert.equal('photo_url' in story,false);
- const approved=await s.simulatePartnerApproval(story.id);assert.equal(approved.is_published,true);
+ assert.deepEqual(story.participant_names,[]);
  assert.ok(s.state.participants.filter(p=>p.activity_id===id).every(p=>p.checkin_lat==null));
 });
 test('demo rejects stale and inaccurate positions',async()=>{

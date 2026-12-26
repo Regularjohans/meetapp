@@ -32,16 +32,15 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - Saved changes notify the distinct set of current participants, people who like the activity and people who have commented, respecting mute/block settings and excluding the editor. Unchanged saves do not create alerts.
 - A meeting place can be a typed address/description, a manually chosen map pin, or both. Opening the picker never requests GPS; **Use my location** is an optional explicit action. Hosts can pan/zoom and choose a meeting point away from their current location. Preserve an existing pin until a replacement is confirmed; Cancel leaves it unchanged.
 - Keep meetup confirmation. Preserve reporting, blocking, account deletion and the existing consent for publishing shared experiences.
-- After confirming and completing a meetup, make **Share an experience** easy to find. Other confirmed participants receive a private request, read the full proposed post, then choose **Approve** or **Decline**. The shared post stays private unless everyone included approves. Editing a pending or declined draft resets consent and requests approval of the new text; approvals of an older preview cannot authorize edited text.
+- **Posts (updated 26 December 2026):** No mutual-approval step. Anyone who joined or hosted an activity can share their own individual experience immediately (one post per author per activity, no completion or GPS check required). Each post shows only the author's own name (never other participants' names), and the author's text is the card headline with `Author · Activity · City · Date` underneath.
 - On expanded posts, keep **Comment** visible. Anyone signed in can read and add post comments. Load the conversation when opened, without a separate screen or private messages.
-- Authors have a small **⋯** menu with **Edit** and **Remove**, including while their post awaits approval. Remove uses a short confirmation and leaves the activity and meetup history intact. Keep Johan's existing Fiskesuppe post until he tests the new control himself.
-- Editing a published post makes it private again and requests fresh approval from the included participants. Unchanged saves preserve approval; an older preview cannot approve revised text. Remove the “Mutual-consent reflection” label.
+- Authors can **Edit** or **Delete** their post anytime. Editing keeps the post published immediately (and rejects stale concurrent edits). Delete uses a short confirmation and leaves the activity and meetup history intact.
 
 ## Notification choices
 
 - Keep one Notifications section in Profile with a master on/off switch, New activities and New posts switches. All default to on; native alerts still need the phone's permission.
 - New-activity alerts can use the existing searchable category picker. No selected categories means all activities. Selecting several categories matches **any** of them (for example Companion, Walk or Workout); this is different from the Activities tab's narrowing filters.
-- Notify about new public posts only after all participant approvals are complete. Private approval requests go only to the confirmed participants included in that shared experience, respecting the master switch, activity mute and blocks. Never notify uninvolved people about private drafts or put draft text in phone notifications.
+- Notify about new public posts immediately when published (respecting the master switch, new posts switch, activity mute and blocks). Legacy approval-request notifications are no longer sent for new posts.
 - Keep likes, joins, comments and activity-change alerts. Respect the master switch, per-activity mute and blocks. Turning notifications back on does not send a backlog.
 - No separate notifications navigation tab, private messages, frequency controls or extra onboarding.
 

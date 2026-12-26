@@ -652,6 +652,23 @@ button:focus-visible {
   line-height: 1.5;
 }
 
+.post-headline {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.38;
+}
+
+details.compact-card[open] .post-headline {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Me Tab Stat */
 .stat-box {
   display: flex;

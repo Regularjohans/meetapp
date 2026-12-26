@@ -924,6 +924,8 @@ export class DemoStore {
         const linked = this.state.activities.find((a) => a.id === m.activity_id);
         return {
           ...structuredClone(m),
+          categories: linked?.categories?.length ? [...linked.categories] : m.categories?.length ? [...m.categories] : [m.category || 'Other'],
+          participant_names: [],
           is_phone_call: Boolean(m.is_phone_call ?? linked?.is_phone_call),
           meeting_lat: m.meeting_lat ?? linked?.meeting_lat ?? null,
           meeting_lng: m.meeting_lng ?? linked?.meeting_lng ?? null,
@@ -987,43 +989,41 @@ export class DemoStore {
 
   async createPublicMoment(activityId, { reflection }) {
     this.#momentData();
-    const uid = this.state.profile.id;
+    const uid = this.state.profile?.id;
     const act = this.state.activities.find((a) => a.id === activityId);
-    if (!act) throw new Error('Activity not found');
-
-    if (act.status !== 'completed') throw new Error('Complete the meetup first.');
-    const activeParticipants = this.state.participants.filter(p => p.activity_id === activityId && p.status === 'checked_in' && p.met_confirmed_at);
-    if (activeParticipants.length < 2) throw new Error('Both participants must confirm.');
-    const participantIds = activeParticipants.map((p) => p.user_id);
-    const participantNames = activeParticipants.map((p) => p.display_name);
-    if (!participantIds.includes(uid)) throw new Error('Only confirmed meetup participants can share a story.');
-    if (this.state.public_moments.some(moment => moment.activity_id === activityId)) throw new Error('A post already exists for this meetup. Open it to review or edit.');
+    if (!act || act.status === 'ended_early') throw new Error('This activity is not available for posts.');
+    const myPart = this.state.participants.find(p => p.activity_id === activityId && p.user_id === uid && ['joined', 'checked_in'].includes(p.status));
+    if (!uid || !myPart) throw new Error('Join or host this activity before sharing an experience.');
+    if (this.state.public_moments.some(moment => moment.activity_id === activityId && moment.author_id === uid)) {
+      throw new Error('You have already shared a post for this activity.');
+    }
     const text = this.#momentText(reflection);
+    const now = new Date().toISOString();
 
     const moment = {
       id: uuid(),
       activity_id: activityId,
       activity_title: act.title,
       category: act.category,
+      categories: act.categories?.length ? [...act.categories] : [act.category || 'Other'],
       city: act.city,
       activity_date: act.activity_date,
       author_id: uid,
       author_name: this.state.profile.display_name,
-      participant_ids: participantIds.length ? participantIds : [uid],
-      participant_names: participantNames.length ? participantNames : [this.state.profile.display_name],
+      participant_ids: [uid],
+      participant_names: [],
       reflection: text,
-      location_confirmed: true,
+      location_confirmed: Boolean(myPart.met_confirmed_at),
       approved_by: [uid],
       declined_by: [],
       content_revision: uuid(),
-      is_published: false,
-      published_at: null,
-      created_at: new Date().toISOString(),
+      is_published: true,
+      published_at: now,
+      created_at: now,
     };
 
-    this.#syncMomentPublication(moment);
     this.state.public_moments.unshift(moment);
-    this.#notifyPostApprovalRequests(moment);
+    this.#notifyDiscovery('post_published', act, moment);
     this.save();
     return structuredClone(moment);
   }
@@ -1092,8 +1092,13 @@ export class DemoStore {
     if (!expectedRevision || expectedRevision !== m.content_revision) throw Object.assign(new Error('This post changed. Open it again before editing.'), { code: '40001' });
     const text = this.#momentText(reflection);
     if (m.reflection !== text) {
-      m.reflection = text; m.content_revision = uuid(); m.approved_by = [m.author_id]; m.declined_by = [];
-      this.#syncMomentPublication(m); this.#notifyPostApprovalRequests(m); this.save();
+      m.reflection = text;
+      m.content_revision = uuid();
+      m.approved_by = [m.author_id];
+      m.declined_by = [];
+      m.is_published = true;
+      m.published_at = m.published_at || new Date().toISOString();
+      this.save();
     }
     return structuredClone(m);
   }

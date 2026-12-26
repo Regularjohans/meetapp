@@ -11,7 +11,6 @@ async function fixture() {
   Object.assign(s.state.activities.find(a => a.id === activityId), { status: 'completed', creator_id: 'author' });
   s.state.participants = ['author', 'partner'].map(user_id => ({ activity_id: activityId, user_id, status: 'checked_in', met_confirmed_at: new Date().toISOString() }));
   asUser(s, 'author'); const post = await s.createPublicMoment(activityId, { reflection: 'Original experience.' });
-  asUser(s, 'partner'); await s.approvePublicMoment(post.id, post.content_revision);
   asUser(s, 'visitor'); return { s, post };
 }
 
@@ -30,21 +29,19 @@ test('any signed-in user can comment without joining; exact retries are idempote
   await assert.rejects(s.listPostComments(post.id), /Sign in/);
 });
 
-test('published edits preserve comments privately and require fresh consent; unchanged saves preserve publication', async () => {
+test('published edits stay published and preserve comments without re-approval', async () => {
   const { s, post } = await fixture(); await s.addPostComment(post.id, 'Before the edit', 'retained');
   asUser(s, 'author');
   const unchanged = await s.updatePublicMoment(post.id, { reflection: ' Original experience. ' }, post.content_revision);
   assert.equal(unchanged.is_published, true); assert.equal(unchanged.content_revision, post.content_revision);
   const edited = await s.updatePublicMoment(post.id, { reflection: 'A revised experience.' }, post.content_revision);
-  assert.equal(edited.is_published, false); assert.equal(edited.published_at, null);
-  assert.deepEqual(edited.approved_by, ['author']); assert.notEqual(edited.content_revision, post.content_revision);
-  assert.ok(s.state.activity_notifications.some(n => n.user_id === 'partner' && n.kind === 'post_approval_requested' && n.event_id === edited.content_revision));
-  asUser(s, 'visitor'); assert.deepEqual(await s.listPostComments(post.id), []);
-  await assert.rejects(s.addPostComment(post.id, 'During review'), /unavailable/);
-  asUser(s, 'partner'); await assert.rejects(s.approvePublicMoment(post.id, post.content_revision), { code: '40001' });
-  await assert.rejects(s.updatePublicMoment(post.id, { reflection: 'Not mine' }, edited.content_revision), /author/);
-  await s.approvePublicMoment(post.id, edited.content_revision);
+  assert.equal(edited.is_published, true); assert.ok(edited.published_at);
+  assert.notEqual(edited.content_revision, post.content_revision);
+  assert.equal(s.state.activity_notifications.filter(n => n.kind === 'post_approval_requested').length, 0);
+  asUser(s, 'partner'); await assert.rejects(s.updatePublicMoment(post.id, { reflection: 'Not mine' }, edited.content_revision), /author/);
   asUser(s, 'visitor'); assert.equal((await s.listPostComments(post.id))[0].id, 'retained');
+  const reply = await s.addPostComment(post.id, 'After the edit', 'after');
+  assert.equal(reply.id, 'after');
   asUser(s, 'author'); await s.deletePublicMoment(post.id); assert.equal(s.state.post_comments.length, 0);
 });
 
