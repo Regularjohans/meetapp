@@ -2008,6 +2008,41 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   color: var(--text-muted);
   white-space: nowrap;
 }
+.card-joined-block {
+  display: grid;
+  gap: 6px;
+}
+.card-joined-heading {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+.card-joined-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.joined-person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(45, 90, 61, 0.14);
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.joined-host-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
 .comments-error{margin:0;color:var(--danger)}
 
 /* Activity likes stay separate from the card's open action. */
