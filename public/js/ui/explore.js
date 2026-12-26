@@ -177,6 +177,7 @@ export async function renderExplore(container, ctx) {
         aria-valuetext="${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}"
       />
     </div>
+    <div id="explore-active-filters" class="active-filters-bar hidden" aria-live="polite"></div>
     <div id="explore-results" class="stack-md"></div>
   `;
 
@@ -424,6 +425,7 @@ export async function renderExplore(container, ctx) {
   const datePanel = container.querySelector('#explore-date-panel');
   const dateOptions = container.querySelector('#explore-date-options');
   const specificDateInput = container.querySelector('#explore-specific-date');
+  const activeFiltersBar = container.querySelector('#explore-active-filters');
   const resultsEl = container.querySelector('#explore-results');
   const categoryPicker = mountCategoryPicker(container.querySelector('#explore-category-picker'), {
     id: 'explore-categories', selected: exploreState.categories,
@@ -476,6 +478,21 @@ export async function renderExplore(container, ctx) {
     }
   }, { signal });
 
+  function resetAllFilters() {
+    exploreState.search = '';
+    searchInput.value = '';
+    exploreState.selectedTone = '';
+    syncVibeChips();
+    exploreState.categories.clear();
+    categoryPicker.refresh();
+    exploreState.selectedDate = 'ALL';
+    setDatePanelOpen(false);
+    areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: null });
+    distanceSlider.value = String(distanceStopToIndex(null));
+    syncSliderVisual();
+    updateResults();
+  }
+
   function updateResults() {
     if (resultsEl.children.length > 0) {
       for (const el of resultsEl.querySelectorAll('details[data-activity-card]')) {
@@ -494,6 +511,23 @@ export async function renderExplore(container, ctx) {
 
     if (distanceCount) {
       distanceCount.textContent = areaFilter.radiusKm ? `· ${visible.length} shown` : '';
+    }
+    const hasAnyFilter = Boolean(
+      exploreState.search.trim() ||
+      exploreState.selectedTone ||
+      exploreState.categories.size > 0 ||
+      exploreState.selectedDate !== 'ALL' ||
+      areaFilter.radiusKm != null
+    );
+    activeFiltersBar.classList.toggle('hidden', !hasAnyFilter);
+    if (hasAnyFilter) {
+      activeFiltersBar.innerHTML = `
+        <span class="active-filters-count">Showing ${visible.length} of ${allUpcoming.length}</span>
+        <button type="button" class="active-filters-reset" id="explore-reset-all-filters">Clear filters</button>
+      `;
+      activeFiltersBar.querySelector('#explore-reset-all-filters').onclick = resetAllFilters;
+    } else {
+      activeFiltersBar.innerHTML = '';
     }
     dateLabel.textContent = activeLabel;
     dateCount.textContent = String(visible.length);
