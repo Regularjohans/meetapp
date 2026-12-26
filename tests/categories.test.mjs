@@ -2,7 +2,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORY_GROUPS, CATEGORIES, HIDDEN_CATEGORIES, MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH } from '../public/js/constants.js';
 import { PICKER_TONE_TABS, QUICK_VIBE_FILTERS, buildCategoryPickerSections, canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivityTone, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
-import { activityChanges, normalizeActivity, normalizeNewActivity } from '../public/js/activity-data.js';
+import { activityChanges, normalizeActivity, normalizeNewActivity, parseCreateLinkParams } from '../public/js/activity-data.js';
 import { DemoStore } from '../public/js/demo-store.js';
 import { LiveStore } from '../public/js/live-store.js';
 
@@ -284,4 +284,27 @@ test('category picker groups 300 tags into color sections sorted A-Z and support
   for (const tag of ['Rave', 'Party', 'Lottery', 'Bingo', 'Bonfire']) {
     assert.ok(blueFiltered[0].categories.includes(tag), `Missing ${tag} in blue filter`);
   }
+});
+
+test('parseCreateLinkParams parses prefilled ?create= deep links and sanitizes bad values', () => {
+  assert.equal(parseCreateLinkParams('?category=Walk', '2026-12-26'), null);
+  assert.equal(parseCreateLinkParams('?create=0&category=Walk', '2026-12-26'), null);
+  assert.deepEqual(
+    parseCreateLinkParams('?create=1&category=rave,Social,Beekeeping&title=Late+rave&city=Oslo&spot=Blå&description=Come+dance&people=6&date=2027-05-01&time=22:00', '2026-12-26'),
+    {
+      prefillCategories: ['Rave', 'Social', 'Beekeeping'],
+      prefillTitle: 'Late rave',
+      prefillDescription: 'Come dance',
+      prefillCity: 'Oslo',
+      prefillSpot: 'Blå',
+      prefillMaxPeople: 6,
+      prefillDate: '2027-05-01',
+      prefillStart: '22:00',
+    }
+  );
+  assert.deepEqual(
+    parseCreateLinkParams('?create=true&category=%23bad,Walk&people=99&date=2020-01-01&time=25:99', '2026-12-26'),
+    { prefillCategories: ['Walk'] }
+  );
+  assert.deepEqual(parseCreateLinkParams('?create=1&people=1', '2026-12-26'), {});
 });

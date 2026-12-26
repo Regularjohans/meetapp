@@ -9,7 +9,8 @@ import { renderActive, cleanupActiveResources } from './ui/active.js';
 import { renderFeed } from './ui/feed.js';
 import { renderMe } from './ui/me.js';
 import { registerNativeAuth } from './auth.js';
-import { escapeHtml } from './constants.js';
+import { escapeHtml, localDateISO } from './constants.js';
+import { parseCreateLinkParams } from './activity-data.js';
 
 const viewEl = document.getElementById('app-view');
 const modeBadgeEl = document.getElementById('mode-badge');
@@ -296,6 +297,18 @@ async function bootstrap() {
     const cleanSearch = cleanParams.toString();
     window.history.replaceState({}, document.title, `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`);
     bootTarget = { tab: 'comments', params: { activityId: sharedActivityId, from: 'explore' } };
+  }
+  if (!bootTarget) {
+    const createPrefill = parseCreateLinkParams(window.location.search, localDateISO());
+    if (createPrefill) {
+      const cleanParams = new URLSearchParams(window.location.search);
+      for (const key of ['create', 'category', 'categories', 'title', 'description', 'city', 'spot', 'meeting_spot', 'people', 'max_people', 'date', 'time', 'start_time']) {
+        cleanParams.delete(key);
+      }
+      const cleanSearch = cleanParams.toString();
+      window.history.replaceState({}, document.title, `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`);
+      bootTarget = { tab: 'post', params: createPrefill };
+    }
   }
 
   const user = await store.init();
