@@ -2,7 +2,7 @@ import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../con
 import { isPublicListing, activityStart, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
-import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivityTone } from '../categories.js';
+import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
@@ -46,14 +46,7 @@ function formatTimeShort(t) {
 }
 
 function matchesSearch(a, rawQuery) {
-  const q = rawQuery.trim().toLowerCase();
-  if (!q) return true;
-  const cats = getActivityCategories(a).join(' ');
-  const haystack = [a.title, a.description, a.meeting_spot, a.city, a.category, cats]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
-  return haystack.includes(q);
+  return matchesActivitySearch(a, rawQuery);
 }
 
 export async function renderExplore(container, ctx) {

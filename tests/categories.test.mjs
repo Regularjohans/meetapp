@@ -1,7 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORY_GROUPS, CATEGORIES, HIDDEN_CATEGORIES, MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH } from '../public/js/constants.js';
-import { PICKER_TONE_TABS, QUICK_VIBE_FILTERS, buildCategoryPickerSections, canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivityTone, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
+import { PICKER_TONE_TABS, QUICK_VIBE_FILTERS, buildCategoryPickerSections, canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
 import { activityChanges, normalizeActivity, normalizeNewActivity, parseCreateLinkParams } from '../public/js/activity-data.js';
 import { DemoStore } from '../public/js/demo-store.js';
 import { LiveStore } from '../public/js/live-store.js';
@@ -336,4 +336,22 @@ test('parseCreateLinkParams parses prefilled ?create= deep links and sanitizes b
     { prefillCategories: ['Walk'] }
   );
   assert.deepEqual(parseCreateLinkParams('?create=1&people=1', '2026-12-26'), {});
+});
+
+test('D1 multilingual search matches activities across EN, NO, SV, ES, AR, SO, UR without false positives', () => {
+  for (const term of ['gåtur', 'promenad', 'caminar', 'مشي', 'socod', 'چلنا']) {
+    assert.ok(searchCategories(term).includes('Walk'), `Walk missing ${term}`);
+    assert.equal(matchesActivitySearch({ title: 'Evening stroll', city: 'Oslo', categories: ['Walk'] }, term), true, term);
+  }
+  for (const term of ['kaffe', 'fika', 'café', 'قهوة', 'qaxwo', 'کافی']) {
+    assert.ok(searchCategories(term).includes('Drink / Coffee'), `Coffee missing ${term}`);
+    assert.equal(matchesActivitySearch({ title: 'Morning brew', city: 'Oslo', categories: ['Drink / Coffee'] }, term), true, term);
+  }
+  for (const term of ['fotball', 'fútbol', 'كرة قدم', 'kubad', 'فٹبال']) {
+    assert.ok(searchCategories(term).includes('Football'), `Football missing ${term}`);
+    assert.equal(matchesActivitySearch({ title: '5-a-side match', city: 'Oslo', categories: ['Football'] }, term), true, term);
+  }
+  assert.ok(searchCategories('øl').includes('Pub / Bar'));
+  assert.equal(matchesActivitySearch({ title: 'Morning brew', city: 'Oslo', categories: ['Drink / Coffee'] }, 'kaffe oslo'), true);
+  assert.equal(matchesActivitySearch({ title: 'Morning brew', city: 'Oslo', categories: ['Drink / Coffee'] }, 'kaffe bergen'), false);
 });
