@@ -237,26 +237,31 @@ const AMBER_CATEGORIES = new Set([
 ]);
 
 const BLUE_CATEGORIES = new Set([
-  'Talking', 'Hanging out', 'Deep talks', 'Phone Call', 'Music', 'Singing', 'Jam session',
+  'Talking', 'Hanging out', 'Deep talks', 'Phone Call',
   'Concert', 'Live music', 'Karaoke', 'Open mic', 'Stand-up comedy',
   'Shopping', 'Thrifting', 'Flea market', 'Vinyl / Record shop',
-  'Explore the city', 'Photography', 'Street photography',
-  'Language exchange', 'Networking', 'Social', 'Creative',
+  'Explore the city',
+  'Language exchange', 'Networking', 'Social',
   'Rave', 'Party', 'Lottery', 'Clubbing', 'Festival', 'DJ set', 'House party', 'Pregame',
   'Afterparty', 'Rooftop hangout', 'Pub quiz', 'Quiz', 'Mini golf', 'Laser tag',
-  'Improv', 'Poetry', 'Choir', 'Filmmaking', 'New in town', 'Car meet',
+  'New in town', 'Car meet',
+]);
+
+const GOLD_CATEGORIES = new Set([
+  'Creative', 'Art', 'Drawing', 'Painting', 'Sketching', 'Knitting / Crafts', 'Pottery',
+  'Woodworking', 'Sewing', 'Origami', 'Embroidery', 'Crochet', 'Calligraphy', '3D printing',
+  'Writing', 'Journaling', 'Poetry', 'Brainstorming', 'Music', 'Singing', 'Jam session',
+  'Choir', 'Music production', 'Podcasting', 'Photography', 'Street photography',
+  'Filmmaking', 'Improv', 'Art gallery',
 ]);
 
 const PLUM_CATEGORIES = new Set([
   'Indoors', 'Reading', 'Silent reading', 'Book club', 'Study', 'Work together',
-  'Writing', 'Journaling', 'Coding / Tech', 'Brainstorming', 'Meditation', 'Quiet', 'Relaxed',
+  'Coding / Tech', 'Meditation', 'Quiet', 'Relaxed',
   'Board games', 'Card games', 'Video games', 'Movies', 'Chess',
   'Bowling', 'Billiards / Pool', 'Darts', 'Escape room', 'Arcade',
-  'Art', 'Drawing', 'Painting', 'Sketching', 'Knitting / Crafts', 'Pottery',
-  'Woodworking', 'Sewing', 'Museum', 'Art gallery', 'Theater',
-  'Music production', 'Podcasting',
-  'Bingo', 'Poker', 'Dungeons & Dragons', 'Puzzles', 'Lego', 'Origami', 'Embroidery',
-  'Crochet', 'Calligraphy', '3D printing', 'Movie marathon', 'Anime', 'Comics / Manga',
+  'Museum', 'Theater',
+  'Bingo', 'Poker', 'Dungeons & Dragons', 'Puzzles', 'Lego', 'Movie marathon', 'Anime', 'Comics / Manga',
   'Mahjong', 'Backgammon', 'Catan / Strategy games', 'VR gaming',
   'LAN party', 'Spa / Wellness', 'Breathwork',
 ]);
@@ -287,7 +292,10 @@ const EXTRA_TONES = {
   'Pub / Bar': ['blue'], 'Wine tasting': ['blue'], 'Craft beer': ['blue'],
   'Dog walk': ['green'], 'Dog park': ['green'], 'Horseback riding': ['green', 'teal'], 'Birdwatching': ['green'], 'Dog meetup': ['blue'],
   'Board games': ['blue'], 'Card games': ['blue'], 'Quiz': ['plum'], 'Bowling': ['blue'],
-  'Art gallery': ['blue'], 'Music production': ['blue'], 'Podcasting': ['blue'],
+  'Art gallery': ['plum', 'blue'], 'Music production': ['plum'], 'Podcasting': ['plum'],
+  'Jam session': ['blue'], 'Choir': ['blue'], 'Improv': ['blue'],
+  'Museum': ['gold'], 'Theater': ['gold'], 'Concert': ['gold'], 'Live music': ['gold'], 'Open mic': ['gold'],
+  'Pottery': ['plum'], 'Knitting / Crafts': ['plum'],
   'Billiards / Pool': ['blue'], 'Darts': ['blue'], 'Escape room': ['blue'], 'Arcade': ['blue'], 'Book club': ['blue'],
   'Hiking': ['teal'], 'Kayaking': ['green'], 'Paddleboarding': ['green'], 'Rowing': ['green'], 'Surfing': ['green'], 'Orienteering': ['green'],
   'Sailing': ['teal'], 'Sauna': ['plum'], 'Dancing': ['blue'],
@@ -354,6 +362,7 @@ export function getCategoryTone(category) {
   if (TEAL_CATEGORIES.has(normalized)) return 'teal';
   if (AMBER_CATEGORIES.has(normalized)) return 'amber';
   if (BLUE_CATEGORIES.has(normalized)) return 'blue';
+  if (GOLD_CATEGORIES.has(normalized)) return 'gold';
   if (PLUM_CATEGORIES.has(normalized)) return 'plum';
   if (STONE_CATEGORIES.has(normalized)) return 'stone';
   if (PREDEFINED_MAP.has(normalized.toLowerCase())) return 'green';
@@ -363,7 +372,8 @@ export function getCategoryTone(category) {
   if (/\b(help|care|caretaking|favor|favour|assist|volunteer|support|babysit|sitting|errand)\b/.test(lower)) return 'pink';
   if (/\b(workout|gym|run|running|jog|sport|sports|fitness|exercise|yoga|pilates|swim|swimming|climb|climbing|boulder|bouldering|tennis|padel|football|soccer|basketball|boxing|cycling|ski|skiing|crossfit)\b/.test(lower)) return 'teal';
   if (/\b(food|coffee|cafe|café|tea|eat|dinner|lunch|breakfast|brunch|bake|cook|pizza|sushi|drink|bar|pub)\b/.test(lower)) return 'amber';
-  if (/\b(indoor|indoors|study|reading|board game|chess|pottery|craft|crafts|knitting|coding|meditation|bingo|poker|mahjong)\b/.test(lower)) return 'plum';
+  if (/\b(indoor|indoors|study|reading|board game|chess|coding|meditation|bingo|poker|mahjong)\b/.test(lower)) return 'plum';
+  if (/\b(art|draw|drawing|paint|painting|sketch|pottery|craft|crafts|knitting|crochet|sewing|photo|photography|music|singing|writing|poetry|creative|ceramic|ceramics|film)\b/.test(lower)) return 'gold';
   if (/\b(rave|party|club|clubbing|festival|dj|nightlife|lottery|lotto|raffle)\b/.test(lower)) return 'blue';
   return 'rainbow';
 }
@@ -403,6 +413,7 @@ export const QUICK_VIBE_FILTERS = [
   { key: 'plum', tone: 'plum', label: 'Indoors' },
   { key: 'amber', tone: 'amber', label: 'Food & Drink' },
   { key: 'blue', tone: 'blue', label: 'Social' },
+  { key: 'gold', tone: 'gold', label: 'Creative' },
   { key: 'brown', tone: 'brown', label: 'Animals' },
   { key: 'pink', tone: 'pink', label: 'Help' },
   { key: 'red', tone: 'red', label: 'Urgent' },
@@ -416,6 +427,7 @@ export const PICKER_TONE_TABS = [
   { key: 'plum', tone: 'plum', label: 'Indoors' },
   { key: 'amber', tone: 'amber', label: 'Food & Drink' },
   { key: 'blue', tone: 'blue', label: 'Social' },
+  { key: 'gold', tone: 'gold', label: 'Creative' },
   { key: 'brown', tone: 'brown', label: 'Animals' },
   { key: 'pink', tone: 'pink', label: 'Help' },
   { key: 'red', tone: 'red', label: 'Urgent' },
@@ -427,13 +439,14 @@ const ACTIVITY_TONE_SECTIONS = [
   { tone: 'plum', label: 'Indoors', mainCategory: 'Indoors' },
   { tone: 'amber', label: 'Food & Drink', mainCategory: null, pinned: ['Drink / Coffee', 'Food'] },
   { tone: 'blue', label: 'Social', mainCategory: 'Social' },
+  { tone: 'gold', label: 'Creative', mainCategory: 'Creative' },
   { tone: 'brown', label: 'Animals / Pets', mainCategory: 'Animals / Pets' },
   { tone: 'pink', label: 'Help', mainCategory: 'Help' },
   { tone: 'red', label: 'Urgent', mainCategory: 'Urgent' },
   { tone: 'stone', label: 'Other', mainCategory: null },
 ];
 
-const PROMOTED_VIBE_MAIN = new Set(['Outdoors', 'Indoors', 'Social']);
+const PROMOTED_VIBE_MAIN = new Set(['Outdoors', 'Indoors', 'Social', 'Creative']);
 
 function orderSectionCategories(list, section) {
   const sorted = [...list].sort((a, b) => a.localeCompare(b));

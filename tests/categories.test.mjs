@@ -46,7 +46,13 @@ test('taxonomy has five groups, preserves legacy canonical order, and contains t
   assert.equal(getCategoryTone('Drink / Coffee'), 'amber');
   assert.equal(getCategoryTone('Waffles'), 'amber');
   assert.equal(getCategoryTone('Talking'), 'blue');
-  assert.equal(getCategoryTone('Pottery'), 'plum');
+  assert.equal(getCategoryTone('Pottery'), 'gold');
+  assert.equal(getCategoryTone('Creative'), 'gold');
+  assert.equal(getCategoryTone('Art'), 'gold');
+  assert.equal(getCategoryTone('Painting'), 'gold');
+  assert.equal(getCategoryTone('Photography'), 'gold');
+  assert.equal(getCategoryTone('Jam session'), 'gold');
+  assert.equal(getCategoryTone('Filmmaking'), 'gold');
   assert.equal(getCategoryTone('Indoors'), 'plum');
   assert.equal(getCategoryTone('Board games'), 'plum');
   assert.equal(getCategoryTone('Errands'), 'pink');
@@ -93,9 +99,9 @@ test('taxonomy has five groups, preserves legacy canonical order, and contains t
   assert.equal(getCategoryTone('Quiz'), 'blue');
   assert.equal(getCategoryTone('Mini golf'), 'blue');
   assert.equal(getCategoryTone('Laser tag'), 'blue');
-  assert.equal(getCategoryTone('Art gallery'), 'plum');
-  assert.equal(getCategoryTone('Music production'), 'plum');
-  assert.equal(getCategoryTone('Podcasting'), 'plum');
+  assert.equal(getCategoryTone('Art gallery'), 'gold');
+  assert.equal(getCategoryTone('Music production'), 'gold');
+  assert.equal(getCategoryTone('Podcasting'), 'gold');
   assert.equal(matchesActivityTone({ categories: ['Mini golf'] }, 'green'), true);
   assert.equal(matchesActivityTone({ categories: ['Laser tag'] }, 'teal'), true);
 });
@@ -126,7 +132,7 @@ test('activity category filtering requires every selected tag and supports Set s
 });
 
 test('quick vibe tone filtering uses 8 unique-color pills with Food & Drink and crossover matching', () => {
-  assert.deepEqual(QUICK_VIBE_FILTERS.map(v => v.key), ['', 'green', 'teal', 'plum', 'amber', 'blue', 'brown', 'pink', 'red', 'rainbow']);
+  assert.deepEqual(QUICK_VIBE_FILTERS.map(v => v.key), ['', 'green', 'teal', 'plum', 'amber', 'blue', 'gold', 'brown', 'pink', 'red', 'rainbow']);
   assert.equal(QUICK_VIBE_FILTERS.find(v => v.key === 'amber').label, 'Food & Drink');
   assert.equal(matchesActivityTone({ categories: ['Walk'] }, ''), true);
   assert.equal(matchesActivityTone({ categories: ['Walk', 'Free'] }, 'green'), true);
@@ -279,17 +285,17 @@ test('getCardToneMeta orders urgent red first, skips stone secondary tones, and 
 });
 
 test('category picker groups 300 tags into color sections sorted A-Z and supports tone filtering with crossovers', () => {
-  assert.equal(PICKER_TONE_TABS.length, 9);
-  assert.deepEqual(PICKER_TONE_TABS.map(t => t.key), ['', 'green', 'teal', 'plum', 'amber', 'blue', 'brown', 'pink', 'red']);
+  assert.equal(PICKER_TONE_TABS.length, 10);
+  assert.deepEqual(PICKER_TONE_TABS.map(t => t.key), ['', 'green', 'teal', 'plum', 'amber', 'blue', 'gold', 'brown', 'pink', 'red']);
   const sections = buildCategoryPickerSections(searchCategories(''));
   assert.deepEqual(
     sections.map(s => s.label),
-    ['Outdoors', 'Physical activity', 'Indoors', 'Food & Drink', 'Social', 'Animals / Pets', 'Help', 'Urgent', 'Other', 'People', 'Level', 'Cost', 'Vibe']
+    ['Outdoors', 'Physical activity', 'Indoors', 'Food & Drink', 'Social', 'Creative', 'Animals / Pets', 'Help', 'Urgent', 'Other', 'People', 'Level', 'Cost', 'Vibe']
   );
   const allItems = sections.flatMap(s => s.categories);
   assert.equal(allItems.length, CATEGORIES.length - HIDDEN_CATEGORIES.size);
   assert.equal(new Set(allItems).size, allItems.length);
-  for (const main of ['Outdoors', 'Physical activity', 'Indoors', 'Social', 'Animals / Pets', 'Help', 'Urgent']) {
+  for (const main of ['Outdoors', 'Physical activity', 'Indoors', 'Social', 'Creative', 'Animals / Pets', 'Help', 'Urgent']) {
     const section = sections.find(s => s.label === main);
     assert.equal(section.mainCategory, main);
     assert.equal(section.categories[0], main);
