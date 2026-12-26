@@ -1052,9 +1052,17 @@ details.compact-card[open] .post-headline {
 }
 
 .booking-dist {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.distance-live-count {
+  font-size: 0.76rem;
+  font-weight: 600;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
 }
 
 .starts-soon-badge {
