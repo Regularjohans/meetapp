@@ -1,6 +1,7 @@
 import { MAX_ACTIVITY_CATEGORIES, escapeHtml, localDateISO } from '../constants.js';
 import { defaultMeetupSlot } from '../activity-order.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
+import { SHARE_ICON, shareActivity } from './activity-actions.js';
 import { store } from '../store.js';
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
@@ -46,7 +47,7 @@ export async function renderPost(container, ctx) {
   }
   const today = localDateISO();
   const tomorrow = localDateISO(1);
-  const selectedCategories = new Set(existing?.categories || (existing?.category ? [existing.category] : []));
+  const selectedCategories = new Set(existing?.categories || (existing?.category ? [existing.category] : ctx.params?.prefillCategory ? [ctx.params.prefillCategory] : []));
   const slot = defaultMeetupSlot();
   const date = existing?.activity_date || slot.date;
   const start = String(existing?.start_time || slot.start).slice(0, 5);
@@ -244,8 +245,19 @@ export async function renderPost(container, ctx) {
         ctx.navigate('comments', { activityId, from: ctx.params?.from || 'active' });
       } else {
         Promise.resolve(ctx.onJoined?.()).catch(() => {});
-        ctx.showToast('Posted! Your activity is ready for people to join.');
-        ctx.navigate('active', { activityId: activity?.id });
+        await ctx.navigate('active', { activityId: activity?.id });
+        ctx.showModal(`<div class="stack-md" id="post-shared-dialog">
+          <h3 class="modal-title">Activity posted!</h3>
+          <p class="compact-copy">Share the invite link in a group chat so people can join in one tap.</p>
+          <div class="stack-sm">
+            <button type="button" class="btn btn-primary btn-full inline-icon-btn" id="post-share-invite">${SHARE_ICON}<span>Share invite link</span></button>
+            <button type="button" class="btn btn-outline btn-full" id="post-share-done">Done</button>
+          </div>
+        </div>`);
+        const shareBtn = document.getElementById('post-share-invite');
+        const doneBtn = document.getElementById('post-share-done');
+        if (shareBtn) shareBtn.onclick = async () => { await shareActivity(activity, ctx); ctx.closeModal(); };
+        if (doneBtn) doneBtn.onclick = () => ctx.closeModal();
       }
     } catch (err) {
       const conflict = String(err.code) === '40001' || /activity changed|conflict/i.test(err.message || '');

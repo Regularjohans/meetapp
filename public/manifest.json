@@ -1,7 +1,7 @@
 {
   "name": "Wanna Join?",
   "short_name": "Wanna Join?",
-  "description": "Calm, activity-first meetups with mutual meetup confirmation.",
+  "description": "Find an activity to join, or create your own and let others join in.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

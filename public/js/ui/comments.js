@@ -1,17 +1,16 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
 import { isCurrentActivity } from '../activity-order.js';
 import { store } from '../store.js';
-import { getCategoryTone } from '../categories.js';
+import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
-import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
+import { SHARE_ICON, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 const PAGE_SIZE = 50;
 const MAX_BODY = 2000;
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
 const MORE_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
 const ARROW_DOWN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
-const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
 const drafts = new Map();
 let cleanup = null;
 let generation = 0;
@@ -105,7 +104,12 @@ export async function renderComments(container, ctx) {
     const canJoin = isCurrentActivity(activity) && !joined();
     const full = activity.participant_count >= activity.max_people;
     const names = (activity.participants || []).filter(p => !['left', 'walked_away'].includes(p.status)).map(p => p.display_name).filter(Boolean);
-    container.querySelector('#comments-activity').innerHTML = `
+    const activityCard = container.querySelector('#comments-activity');
+    const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(activity);
+    activityCard.className = `card stack-md card-tone-${primaryTone}`;
+    activityCard.dataset.stripeCount = String(stripeTones.length);
+    activityCard.setAttribute('style', stripeStyle);
+    activityCard.innerHTML = `
       <div class="comments-header">
         <h1 class="section-heading">${escapeHtml(activity.title)}</h1>
         ${user ? `<details class="comment-menu"><summary aria-label="Activity options">${MORE_ICON}</summary>
@@ -133,26 +137,7 @@ export async function renderComments(container, ctx) {
     const commentButton = container.querySelector('#comments-focus');
     if (commentButton) commentButton.onclick = () => container.querySelector('#comment-body')?.focus();
     const shareButton = container.querySelector('#comments-share');
-    if (shareButton) shareButton.onclick = async () => {
-      const shareUrl = window.Capacitor?.isNativePlatform?.()
-        ? `https://regularjohans.github.io/wannajoin/?activity=${encodeURIComponent(activity.id)}`
-        : `${window.location.origin}${window.location.pathname}?activity=${encodeURIComponent(activity.id)}`;
-      const shareText = [activity.title, `${formatFriendlyDate(activity.activity_date)} ${String(activity.start_time || '').slice(0, 5)}`, place].filter(Boolean).join(' · ');
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: activity.title, text: shareText, url: shareUrl });
-          return;
-        } catch (err) {
-          if (err?.name === 'AbortError') return;
-        }
-      }
-      try {
-        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-        ctx.showToast('Activity link copied!');
-      } catch {
-        ctx.showToast('Could not copy link.', true);
-      }
-    };
+    if (shareButton) shareButton.onclick = () => shareActivity(activity, ctx);
     markUpdatesRead();
     markEngagementRead();
     markDiscoveryRead();
