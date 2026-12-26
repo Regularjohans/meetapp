@@ -2,45 +2,53 @@ import { CATEGORIES, CATEGORY_GROUPS, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH } f
 
 // Aliases help discovery; only the predefined category names are stored.
 const ALIASES = {
-  Walk: ['walking', 'stroll'],
-  'Phone Call': ['phonecall', 'call', 'remote', 'telephone'],
-  Sport: ['sports', 'exercise'],
+  Walk: ['walking', 'stroll', 'gåtur', 'tur', 'promenad', 'caminar', 'paseo', 'مشي', 'تمشية', 'socod', 'lugayn', 'چلنا', 'سیر'],
+  'Phone Call': ['phonecall', 'call', 'remote', 'telephone', 'ring', 'telefonsamtale', 'ringa', 'llamada', 'مكالمة', 'اتصال', 'wac', 'telefoon', 'فون', 'کال'],
+  Sport: ['sports', 'exercise', 'idrett', 'trening', 'deporte', 'رياضة', 'ciyaaro', 'isboorti', 'کھیل'],
+  Music: ['musikk', 'musik', 'música', 'موسيقى', 'muusig', 'موسیقی'],
   'Humane Help': ['helping', 'help others', 'community help'],
-  'Drink / Coffee': ['coffee', 'cafe', 'café', 'tea', 'drinks'],
-  Food: ['eat', 'eating', 'meal', 'restaurant'],
+  'Drink / Coffee': ['coffee', 'cafe', 'café', 'tea', 'drinks', 'kaffe', 'kafe', 'fika', 'قهوة', 'qaxwo', 'bun', 'کافی'],
+  Food: ['eat', 'eating', 'meal', 'restaurant', 'mat', 'spise', 'äta', 'comida', 'comer', 'طعام', 'أكل', 'cunto', 'کھانا'],
+  Tea: ['te', 'té', 'شاي', 'shaah', 'چائے'],
+  Dinner: ['middag', 'cena', 'عشاء', 'casho', 'رات کا کھانا'],
+  Lunch: ['lunsj', 'almuerzo', 'غداء', 'qado', 'دوپہر کا کھانا'],
+  Breakfast: ['frokost', 'frukost', 'desayuno', 'فطور', 'quraac', 'ناشتہ'],
   Barbecue: ['bbq', 'grill', 'grilling'],
   'Physical activity': ['physical', 'exercise', 'fitness'],
-  Workout: ['work out', 'exercise', 'training', 'fitness'],
-  Running: ['run', 'jog', 'jogging'],
+  Workout: ['work out', 'exercise', 'training', 'fitness', 'trene', 'trening', 'träning', 'entrenar', 'تمرين', 'jimicsi', 'ورزش'],
+  Running: ['run', 'jog', 'jogging', 'løpe', 'løping', 'jogge', 'löpning', 'correr', 'جري', 'ركض', 'orod', 'دوڑ'],
   Movement: ['move', 'moving'],
-  Hiking: ['hike', 'trek', 'trail'],
-  Cycling: ['cycle', 'bike', 'biking', 'bicycle'],
-  Swimming: ['swim', 'pool'],
-  Gym: ['weights', 'strength training'],
-  Dancing: ['dance'],
+  Hiking: ['hike', 'trek', 'trail', 'fjelltur', 'skogstur', 'vandring', 'senderismo', 'مشي جبلي', 'buur', 'ہائیکنگ'],
+  Cycling: ['cycle', 'bike', 'biking', 'bicycle', 'sykle', 'sykling', 'cykla', 'ciclismo', 'bici', 'دراجة', 'baaskiil', 'سائیکل'],
+  Swimming: ['swim', 'pool', 'svømme', 'svømming', 'bade', 'simma', 'nadar', 'سباحة', 'dabaal', 'تیراکی'],
+  Gym: ['weights', 'strength training', 'treningssenter', 'styrke', 'gimnasio', 'نادي رياضي', 'جيم', 'جیم'],
+  Yoga: ['يوغا', 'یوگا'],
+  Dancing: ['dance', 'danse', 'dans', 'bailar', 'baile', 'رقص', 'ciyaar'],
   'Table tennis': ['ping pong', 'pingpong'],
-  Football: ['soccer'],
+  Football: ['soccer', 'fotball', 'fotboll', 'fútbol', 'كرة قدم', 'kubad', 'kubadda cagta', 'فٹبال'],
+  Basketball: ['basket', 'baloncesto', 'كرة سلة', 'kubadda kolayga', 'باسکٹ بال'],
   Climbing: ['climb', 'bouldering'],
   Skating: ['skate', 'ice skating', 'roller skating'],
   Skiing: ['ski', 'cross country skiing'],
   Kayaking: ['kayak', 'canoe', 'paddling'],
-  'Dog walk': ['dog walking', 'walk dog', 'dogs'],
-  'Board games': ['boardgames', 'tabletop'],
-  'Card games': ['cards'],
-  'Video games': ['gaming', 'videogames'],
+  'Dog walk': ['dog walking', 'walk dog', 'dogs', 'hundetur', 'hund', 'hundpromenad', 'pasear perro', 'كلب', 'ey', 'کتا'],
+  'Board games': ['boardgames', 'tabletop', 'brettspill', 'brädspel', 'juegos de mesa', 'ألعاب لوحية', 'بورڈ گیمز'],
+  'Card games': ['cards', 'kortspill', 'kortspel', 'cartas', 'ورق', 'تاش'],
+  'Video games': ['gaming', 'videogames', 'spill', 'spela', 'videojuegos', 'ألعاب فيديو', 'گیمنگ'],
+  Chess: ['sjakk', 'schack', 'ajedrez', 'شطرنج'],
   Quiz: ['trivia'],
-  Movies: ['movie', 'cinema', 'film'],
-  Reading: ['read', 'books', 'book club'],
-  Art: ['drawing', 'painting', 'crafts'],
+  Movies: ['movie', 'cinema', 'film', 'kino', 'bio', 'película', 'cine', 'أفلام', 'سينما', 'filim', 'فلم'],
+  Reading: ['read', 'books', 'book club', 'lese', 'bøker', 'läsa', 'leer', 'libros', 'قراءة', 'كتب', 'akhris', 'مطالعہ'],
+  Art: ['drawing', 'painting', 'crafts', 'kunst', 'tegne', 'male', 'konst', 'arte', 'فن', 'رسم', 'farshaxan', 'آرٹ'],
   Photography: ['photos', 'photo walk', 'camera'],
   Museum: ['museums', 'gallery', 'exhibition'],
   Concert: ['concerts', 'gig', 'live music'],
-  Study: ['studying', 'homework'],
+  Study: ['studying', 'homework', 'studere', 'lese sammen', 'plugga', 'estudiar', 'دراسة', 'مذاكرة', 'waxbarasho', 'پڑھائی'],
   'Work together': ['coworking', 'co working', 'co-working', 'work'],
-  'Language exchange': ['languages', 'language practice', 'conversation practice'],
+  'Language exchange': ['languages', 'language practice', 'conversation practice', 'språkkafé', 'språkutveksling', 'intercambio', 'تبادل لغات', 'luqad', 'زبان'],
   Volunteering: ['volunteer', 'helping', 'community service'],
   Errands: ['errand', 'chores'],
-  'Explore the city': ['exploring', 'sightseeing', 'city walk'],
+  'Explore the city': ['exploring', 'sightseeing', 'city walk', 'utforske', 'byvandring', 'explorar', 'استكشاف المدينة', 'magaalo', 'شہر'],
   Companion: ['company', 'companionship', 'buddy'],
   'Group activity': ['group', 'groups', 'team'],
   'One on one': ['one-on-one', 'oneonone', '1 on 1', '1on1', '1v1', 'one to one'],
@@ -51,7 +59,7 @@ const ALIASES = {
   Intermediate: ['some experience'],
   Advanced: ['experienced', 'expert'],
   'All levels': ['any level', 'all abilities', 'all skill levels'],
-  Free: ['no cost', 'free of charge'],
+  Free: ['no cost', 'free of charge', 'gratis', 'مجاني', 'bilaash', 'مفت'],
   Fee: ['paid', 'cost', 'ticket', 'entry fee'],
   Fun: ['playful'],
   Relaxed: ['relax', 'chill', 'easygoing', 'casual'],
@@ -60,12 +68,12 @@ const ALIASES = {
   Active: ['energetic'],
   Creative: ['creativity'],
   Spontaneous: ['spontaneous', 'now', 'last minute'],
-  Outdoors: ['outside', 'outdoor'],
-  Indoors: ['inside', 'indoor'],
-  Talking: ['talk', 'chat', 'chatting', 'conversation', 'speak'],
-  'Hanging out': ['hang out', 'hangout', 'chill'],
+  Outdoors: ['outside', 'outdoor', 'ute', 'utendørs', 'utomhus', 'aire libre', 'في الخارج', 'bannaanka', 'باہر'],
+  Indoors: ['inside', 'indoor', 'inne', 'innendørs', 'inomhus', 'interior', 'في الداخل', 'gudaha', 'اندر'],
+  Talking: ['talk', 'chat', 'chatting', 'conversation', 'speak', 'prate', 'snakke', 'prat', 'hablar', 'charla', 'دردشة', 'كلام', 'sheeko', 'بات چیت'],
+  'Hanging out': ['hang out', 'hangout', 'chill', 'henge', 'sosialt', 'hänga', 'pasar el rato', 'تجمع', 'جلسة', 'la joog', 'ملنا'],
   'Deep talks': ['meaningful talk', 'philosophy'],
-  Sauna: ['badstue', 'bastu', 'steam'],
+  Sauna: ['badstue', 'bastu', 'steam', 'ساونا', 'سونا'],
   'Ice bath': ['cold plunge', 'winter swim', 'isbading'],
   'Billiards / Pool': ['pool', 'snooker', '8 ball'],
   'Cross-country skiing': ['langrenn', 'nordic ski'],
@@ -74,7 +82,7 @@ const ALIASES = {
   Thrifting: ['second hand', 'vintage', 'loppis'],
   'Flea market': ['loppemarked', 'market'],
   'Jam session': ['jam', 'instruments', 'band'],
-  'Pub / Bar': ['pub', 'bar', 'beer', 'wine'],
+  'Pub / Bar': ['pub', 'bar', 'beer', 'wine', 'øl', 'utepils', 'cerveza', 'حانة', 'بیئر'],
   'Book club': ['books'],
   Meditation: ['mindfulness', 'breathing'],
   'Sunset watching': ['sunset', 'viewpoint'],
@@ -85,9 +93,9 @@ const ALIASES = {
   'Horse care': ['horse', 'horses', 'stable', 'stables', 'barn', 'grooming', 'helping with horses'],
   'Pet sitting': ['dog sitting', 'watch my dog', 'cat sitting', 'dog sitter', 'pet care', 'babysit dog'],
   'Animals / Pets': ['animals', 'animal', 'pets', 'pet', 'dog', 'cat', 'horse'],
-  'Urgent help': ['emergency', 'help needed', 'urgent', 'today', 'last minute help', 'sos', 'need help'],
+  'Urgent help': ['emergency', 'help needed', 'urgent', 'today', 'last minute help', 'sos', 'need help', 'haster', 'akutt', 'urgente', 'مساعدة عاجلة', 'degdeg', 'فوری مدد'],
   'Quick favor': ['favor', 'favour', 'quick help', 'lend a hand', 'small help'],
-  Help: ['assist', 'assistance', 'support', 'help out', 'helping', 'help others', 'community help'],
+  Help: ['assist', 'assistance', 'support', 'help out', 'helping', 'help others', 'community help', 'hjelp', 'hjelpe', 'hjälp', 'ayuda', 'مساعدة', 'caawimo', 'caawi', 'مدد'],
   Care: ['caring', 'kindness', 'check in', 'caregiver', 'support'],
   Caretaking: ['caregiver', 'look after', 'watch over', 'house sitting', 'elder care', 'pet care'],
   'Lending a hand': ['lend a hand', 'favor', 'help move', 'help out'],
@@ -152,7 +160,7 @@ const ALIASES = {
   'Coding / Tech': ['programming', 'developer', 'hackathon', 'code'],
   Brainstorming: ['ideas', 'creative', 'workshop'],
   Rave: ['techno', 'electronic', 'edm', 'club', 'clubbing', 'nightlife', 'dj'],
-  Party: ['celebration', 'fest', 'nightlife', 'pregame', 'vorspiel', 'house party'],
+  Party: ['celebration', 'fest', 'nightlife', 'pregame', 'vorspiel', 'house party', 'fiesta', 'حفلة', 'xaflad', 'پارٹی'],
   Lottery: ['lotto', 'raffle', 'draw', 'lodd', 'scratch off'],
   Bingo: ['bingo night', 'numbers game', 'game night'],
   Clubbing: ['nightclub', 'club', 'nightlife', 'dance floor', 'dj'],
@@ -378,10 +386,19 @@ export function getCategoryTone(category) {
   return 'rainbow';
 }
 
-function searchText(value) {
-  return String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+export function normalizeSearchText(value) {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/ø/g, 'o')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss')
+    .replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
 }
+const searchText = normalizeSearchText;
 
 export function getActivityCategories(activity) {
   if (!activity) return [];
@@ -545,4 +562,23 @@ export function searchCategories(query = '', extraCategories = []) {
     const text = searchText([category, ...(ALIASES[category] || [])].join(' '));
     return terms.every(term => text.includes(term));
   });
+}
+
+export function matchesActivitySearch(activity, rawQuery = '') {
+  const q = normalizeSearchText(rawQuery);
+  if (!q) return true;
+  const cats = getActivityCategories(activity);
+  const haystack = normalizeSearchText([
+    activity?.title,
+    activity?.description,
+    activity?.meeting_spot,
+    activity?.city,
+    activity?.category,
+    ...cats,
+  ].filter(Boolean).join(' '));
+  const terms = q.split(' ').filter(Boolean);
+  if (terms.every(term => haystack.includes(term))) return true;
+  const catSet = new Set(cats.map(c => c.toLowerCase()));
+  if (searchCategories(q).some(c => catSet.has(c.toLowerCase()))) return true;
+  return terms.every(term => haystack.includes(term) || searchCategories(term).some(c => catSet.has(c.toLowerCase())));
 }
