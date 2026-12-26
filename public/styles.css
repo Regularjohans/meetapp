@@ -1334,11 +1334,6 @@ details.compact-card[open] .post-headline {
   padding-bottom: 10px;
   border-bottom: 1px solid rgba(45, 90, 61, 0.10);
 }
-.post-starter-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .activity-booking-card[class*="card-tone-"]:hover,
 .card.compact-card[class*="card-tone-"]:hover {
   transform: translateY(-1px);

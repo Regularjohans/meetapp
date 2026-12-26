@@ -1,20 +1,9 @@
 import { MAX_ACTIVITY_CATEGORIES, escapeHtml, localDateISO } from '../constants.js';
 import { defaultMeetupSlot } from '../activity-order.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { getCardToneMeta, getCategoryTone } from '../categories.js';
+import { getCardToneMeta } from '../categories.js';
 import { SHARE_ICON, shareActivity } from './activity-actions.js';
 import { store } from '../store.js';
-
-const POST_STARTERS = [
-  { category: 'Walk', label: 'Walk', placeholder: 'e.g. A walk by the river' },
-  { category: 'Drink / Coffee', label: 'Coffee', placeholder: 'e.g. Quick coffee at a cozy café' },
-  { category: 'Workout', label: 'Workout', placeholder: 'e.g. Gym session or quick run' },
-  { category: 'Board games', label: 'Board games', placeholder: 'e.g. Board games & chill' },
-  { category: 'Talking', label: 'Hang out', placeholder: 'e.g. Hang out and chat' },
-  { category: 'Dog walk', label: 'Dog walk', placeholder: 'e.g. Dog walk in the park' },
-  { category: 'Help', label: 'Help', placeholder: 'e.g. Need an extra pair of hands' },
-  { category: 'Urgent', label: 'Urgent', placeholder: 'e.g. Quick urgent favor nearby' },
-];
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
 const LAST_CITY_STORAGE_KEY = 'wannajoin_last_city_v1';
@@ -77,13 +66,6 @@ export async function renderPost(container, ctx) {
     <form id="post-activity-form" class="card stack-md post-live-card">
       <div class="field post-category-section">
         <span class="label">Category</span>
-        <div class="post-starter-strip" id="post-starters" role="group" aria-label="Popular categories">
-          ${POST_STARTERS.map((s) => {
-            const tone = getCategoryTone(s.category);
-            const active = selectedCategories.has(s.category);
-            return `<button type="button" class="vibe-chip vibe-tone-${tone} ${active ? 'is-active' : ''}" data-post-starter="${escapeHtml(s.category)}" data-starter-placeholder="${escapeHtml(s.placeholder)}" aria-pressed="${active}"><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(s.label)}</span></button>`;
-          }).join('')}
-        </div>
         <div id="post-category-picker"></div>
       </div>
       <div class="field"><label class="label" for="post-title">Activity</label>
@@ -143,7 +125,6 @@ export async function renderPost(container, ctx) {
 
   container.querySelector('#post-back').onclick = back;
   const form = container.querySelector('#post-activity-form');
-  const titleInput = container.querySelector('#post-title');
   const syncFormTone = () => {
     if (selectedCategories.size > 0) {
       const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta({ categories: [...selectedCategories] });
@@ -155,26 +136,12 @@ export async function renderPost(container, ctx) {
       delete form.dataset.stripeCount;
       form.removeAttribute('style');
     }
-    container.querySelectorAll('[data-post-starter]').forEach((btn) => {
-      const active = selectedCategories.has(btn.dataset.postStarter);
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
   };
-  const picker = mountCategoryPicker(container.querySelector('#post-category-picker'), {
+  mountCategoryPicker(container.querySelector('#post-category-picker'), {
     id: 'post-categories', selected: selectedCategories,
-    label: 'More categories', limit: () => MAX_ACTIVITY_CATEGORIES, allowCustom: true, onChange: syncFormTone,
+    label: 'Choose or add a category', limit: () => MAX_ACTIVITY_CATEGORIES, allowCustom: true, onChange: syncFormTone,
   });
   syncFormTone();
-  container.querySelectorAll('[data-post-starter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const cat = btn.dataset.postStarter;
-      picker.toggle(cat);
-      if (selectedCategories.has(cat) && titleInput && !titleInput.value.trim()) {
-        titleInput.placeholder = btn.dataset.starterPlaceholder || 'e.g. A walk by the river';
-      }
-    });
-  });
   const cityInput = container.querySelector('#post-city');
   const spotInput = container.querySelector('#post-spot');
   const maxInput = container.querySelector('#post-max');
