@@ -24,6 +24,8 @@ const CALENDAR_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="n
 const CHEVRON_ICON = '<svg class="icon-svg icon-sm date-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const CHEVRON_LEFT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
 const CHEVRON_RIGHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const CHAT_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
 const DATE_PRESETS = [
   { key: 'ALL', label: 'All activities' },
@@ -662,14 +664,22 @@ export async function renderExplore(container, ctx) {
           await renderExplore(container, ctx);
           window.scrollTo(0, scrollY);
           const canCal = Boolean(joinedActivity && buildActivityIcs(joinedActivity));
-          ctx.showModal(`<div class="stack-md" id="joined-prompt-dialog">
-            <h3 class="modal-title">You’re in!</h3>
-            <p class="compact-copy">Let the group know you’re coming — drop a quick hello in comments, or post there anytime if you’re running late.</p>
-            <div class="stack-sm">
-              <button type="button" class="btn btn-primary btn-full" id="joined-prompt-comment">Say hi in comments</button>
-              <div class="row-wrap">
-                ${canCal ? `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="joined-prompt-calendar">${CALENDAR_PLUS_ICON}<span>Add to calendar</span></button>` : ''}
-                <button type="button" class="btn btn-outline btn-sm" id="joined-prompt-skip">Skip</button>
+          const toneMeta = joinedActivity ? getCardToneMeta(joinedActivity) : { primaryTone: 'green', stripeTones: ['green'], stripeStyle: '--stripe-1:var(--accent-green)' };
+          const whenLine = joinedActivity ? `${formatFriendlyDate(joinedActivity.activity_date)} · ${formatTimeShort(joinedActivity.start_time)}–${formatTimeShort(joinedActivity.end_time)}` : '';
+          const whereLine = joinedActivity ? [joinedActivity.meeting_spot, joinedActivity.city].filter(Boolean).join(' · ') : '';
+          ctx.showModal(`<div class="joined-modal" id="joined-prompt-dialog">
+            <div class="joined-modal-badge booking-time tone-${toneMeta.primaryTone}" aria-hidden="true">${CHECK_ICON}</div>
+            <h3 class="joined-modal-title">You’re in!</h3>
+            ${joinedActivity ? `<div class="joined-modal-ticket card-tone-${toneMeta.primaryTone}" data-stripe-count="${toneMeta.stripeTones.length}" style="${toneMeta.stripeStyle}">
+              <div class="joined-modal-ticket-title">${escapeHtml(joinedActivity.title)}</div>
+              <div class="joined-modal-ticket-meta">${escapeHtml(whenLine)}${whereLine ? ` · ${escapeHtml(whereLine)}` : ''}</div>
+            </div>` : ''}
+            <p class="joined-modal-copy">Say hi in comments so the group knows you’re coming — or post there anytime if you’re running late.</p>
+            <div class="joined-modal-actions">
+              <button type="button" class="btn btn-primary btn-full inline-icon-btn" id="joined-prompt-comment">${CHAT_ICON}<span>Say hi in comments</span></button>
+              <div class="joined-modal-secondary">
+                ${canCal ? `<button type="button" class="btn btn-outline inline-icon-btn joined-modal-cal" id="joined-prompt-calendar">${CALENDAR_PLUS_ICON}<span>Add to calendar</span></button>` : ''}
+                <button type="button" class="btn btn-ghost joined-modal-skip" id="joined-prompt-skip">Skip</button>
               </div>
             </div>
           </div>`);
