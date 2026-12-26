@@ -73,7 +73,7 @@ test('taxonomy has five groups, preserves legacy canonical order, and contains t
   assert.equal(getCategoryTone('Dog agility'), 'brown');
   assert.equal(getCategoryTone('Emergency ride'), 'red');
   assert.equal(getCategoryTone('Herb garden care'), 'pink');
-  assert.equal(getCategoryTone('Glassblowing'), 'stone');
+  assert.equal(getCategoryTone('Glassblowing'), 'rainbow');
   assert.equal(getCategoryTone('Rave'), 'blue');
   assert.equal(getCategoryTone('Party'), 'blue');
   assert.equal(getCategoryTone('Lottery'), 'blue');
@@ -112,7 +112,7 @@ test('activity category filtering requires every selected tag and supports Set s
 });
 
 test('quick vibe tone filtering uses 8 unique-color pills with Food & Drink and crossover matching', () => {
-  assert.deepEqual(QUICK_VIBE_FILTERS.map(v => v.key), ['', 'green', 'teal', 'plum', 'amber', 'blue', 'brown', 'pink', 'red']);
+  assert.deepEqual(QUICK_VIBE_FILTERS.map(v => v.key), ['', 'green', 'teal', 'plum', 'amber', 'blue', 'brown', 'pink', 'red', 'rainbow']);
   assert.equal(QUICK_VIBE_FILTERS.find(v => v.key === 'amber').label, 'Food & Drink');
   assert.equal(matchesActivityTone({ categories: ['Walk'] }, ''), true);
   assert.equal(matchesActivityTone({ categories: ['Walk', 'Free'] }, 'green'), true);
@@ -143,6 +143,7 @@ test('quick vibe tone filtering uses 8 unique-color pills with Food & Drink and 
   assert.equal(matchesActivityTone({ categories: ['Bingo'] }, 'blue'), true);
   assert.equal(matchesActivityTone({ categories: ['Bonfire'] }, 'blue'), true);
   assert.equal(matchesActivityTone({ categories: ['Cat cafe'] }, 'amber'), true);
+  assert.equal(matchesActivityTone({ categories: ['Glassblowing'] }, 'rainbow'), true);
 });
 
 test('search finds predefined categories through case, punctuation and common aliases', () => {

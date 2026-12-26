@@ -359,7 +359,7 @@ export function getCategoryTone(category) {
   if (/\b(food|coffee|cafe|café|tea|eat|dinner|lunch|breakfast|brunch|bake|cook|pizza|sushi|drink|bar|pub)\b/.test(lower)) return 'amber';
   if (/\b(indoor|indoors|study|reading|board game|chess|pottery|craft|crafts|knitting|coding|meditation|bingo|poker|mahjong)\b/.test(lower)) return 'plum';
   if (/\b(rave|party|club|clubbing|festival|dj|nightlife|lottery|lotto|raffle)\b/.test(lower)) return 'blue';
-  return 'stone';
+  return 'rainbow';
 }
 
 function searchText(value) {
@@ -400,6 +400,7 @@ export const QUICK_VIBE_FILTERS = [
   { key: 'brown', tone: 'brown', label: 'Animals' },
   { key: 'pink', tone: 'pink', label: 'Help' },
   { key: 'red', tone: 'red', label: 'Urgent' },
+  { key: 'rainbow', tone: 'rainbow', label: 'Custom' },
 ];
 
 export const PICKER_TONE_TABS = [
