@@ -1970,14 +1970,40 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .activity-like[aria-pressed="true"] svg { fill: currentColor; }
 .activity-like:disabled { opacity: .5; cursor: wait; }
 
-@keyframes skeleton-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.52; }
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 .view-loading { padding-top: 4px; }
-.skeleton-line { border-radius: var(--radius-md); background: #EAE6DE; animation: skeleton-pulse 1.2s ease-in-out infinite; }
-.skeleton-title { width: 42%; height: 24px; border-radius: 8px; }
-.skeleton-card { width: 100%; height: 92px; }
+.skeleton-header { display: grid; gap: 8px; padding: 2px 0 4px; }
+.skeleton-shimmer {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #EDE9E0 0%, #F7F4EE 45%, #EDE9E0 90%);
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.45s ease-in-out infinite;
+}
+.skeleton-title { width: 42%; height: 24px; }
+.skeleton-subtitle { width: 68%; height: 14px; border-radius: 6px; }
+.skeleton-booking-card {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F3 100%);
+  border: 1px solid rgba(45, 90, 61, 0.08);
+  box-shadow: 0 2px 8px rgba(32, 34, 30, 0.04);
+}
+.skeleton-time { flex: 0 0 64px; min-height: 68px; border-radius: 13px; }
+.skeleton-body { flex: 1; min-width: 0; display: grid; gap: 8px; align-content: center; }
+.skeleton-line-lg { width: 78%; height: 15px; }
+.skeleton-line-sm { width: 52%; height: 12px; border-radius: 6px; }
+.skeleton-pills { display: flex; gap: 6px; padding-top: 2px; }
+.skeleton-pill { width: 64px; height: 20px; border-radius: 999px; }
+.skeleton-pill-sm { width: 48px; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer { animation: none; background: #EDE9E0; }
+}
 
 /* Compact list cards. Summaries contain text only; actions live in the body. */
 .compact-card { padding: 0; min-width: 0; }
