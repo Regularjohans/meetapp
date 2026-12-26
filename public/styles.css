@@ -1685,6 +1685,15 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .mini-avatar{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#FFFFFF;flex-shrink:0;line-height:1;box-shadow:0 1px 4px rgba(31,41,35,0.14)}
 .mini-avatar-xs{width:20px;height:20px;font-size:0.66rem;font-weight:800}
 .mini-avatar-sm{width:26px;height:26px;font-size:0.76rem;font-weight:800}
+.mini-avatar-lg{width:52px;height:52px;font-size:1.3rem;font-weight:800;box-shadow:0 4px 12px -2px rgba(36,75,50,0.26)}
+.profile-hero-card{background:linear-gradient(145deg,#E8F2EB 0%,#F7FAF8 42%,#FFFFFF 100%);border-color:rgba(45,90,61,0.20);box-shadow:0 6px 18px -12px rgba(45,90,61,0.25)}
+.profile-hero-row{display:flex;align-items:center;gap:14px}
+.profile-stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.profile-stat-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 6px;border-radius:var(--radius-sm);border:1px solid rgba(45,90,61,0.14);background:rgba(255,255,255,0.85);color:var(--text);font-family:inherit;cursor:pointer;transition:transform 0.14s ease,border-color 0.14s ease,background 0.14s ease}
+.profile-stat-tile:hover{border-color:rgba(45,90,61,0.32);background:#FFFFFF}
+.profile-stat-tile:active{transform:scale(0.97)}
+.profile-stat-tile strong{font-size:1.15rem;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums;line-height:1.15}
+.profile-stat-tile span{font-size:0.72rem;font-weight:600;color:var(--text-muted)}
 .avatar-tone-green{background:linear-gradient(155deg,#3A734E 0%,#244B32 100%)}
 .avatar-tone-teal{background:linear-gradient(155deg,#1E9494 0%,#106060 100%)}
 .avatar-tone-amber{background:linear-gradient(155deg,#D9853B 0%,#AD5E1F 100%)}
