@@ -2,6 +2,7 @@ import { SAFETY_FLAG_REASONS, escapeHtml, formatFriendlyDate } from '../constant
 import { requestLiveGPS, getDemoGPS } from '../safety.js';
 import { partitionMeetups } from '../activity-order.js';
 import { store } from '../store.js';
+import { getCardToneMeta } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
 import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
 
@@ -218,7 +219,8 @@ function meetupCard(a, uid, past = false, expanded = false) {
   const status = confirmed ? 'Together' : mine.checked_in_at ? 'Waiting for confirmation' : others.length ? 'Ready to meet' : 'Waiting for someone to join';
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   const next = past ? 'The scheduled time has passed. You can still finish or leave this meetup.' : confirmed ? 'Enjoy your time together. Tap complete when you’re done.' : !others.length ? 'Your activity is in Activities. Check back here for anyone who joins.' : mine.checked_in_at ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.' : 'When you’re together, both tap “We’ve met” to confirm.';
-  return `<details class="card compact-card" data-meetup="${escapeHtml(a.id)}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
+  const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
+  return `<details class="card compact-card card-tone-${primaryTone}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
     <summary class="compact-card-summary">
       <h3 class="card-title">${escapeHtml(a.title)}</h3>
       <p class="card-time">${escapeHtml(formatFriendlyDate(a.activity_date))} · ${escapeHtml(String(a.start_time || '').slice(0,5))}–${escapeHtml(String(a.end_time || '').slice(0,5))}</p>
@@ -259,7 +261,8 @@ function historyCard(a, uid, canShare, post, expanded) {
   if (manageable) return meetupCard(a, uid, true, expanded);
   const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? 'Left' : 'Past';
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
-  return `<details class="card compact-card history-entry" data-history-meetup="${escapeHtml(a.id)}" ${expanded ? 'open' : ''}>
+  const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
+  return `<details class="card compact-card history-entry card-tone-${primaryTone}" data-history-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
     <summary class="compact-card-summary">
       <h3 class="card-title">${escapeHtml(a.title)}</h3>
       <p class="card-time">${escapeHtml(formatFriendlyDate(a.activity_date))} · ${escapeHtml(String(a.start_time || '').slice(0,5))}–${escapeHtml(String(a.end_time || '').slice(0,5))}</p>

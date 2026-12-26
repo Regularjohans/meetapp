@@ -57,6 +57,10 @@ export async function renderFeed(container, ctx) {
   `;
 
   container.querySelector('#share-experience').onclick = async () => {
+    if (!user && !store.isDemoMode()) {
+      ctx.requireAuth('active');
+      return;
+    }
     await ctx.navigate('active');
     document.getElementById('meetup-history')?.scrollIntoView({ block: 'start' });
   };

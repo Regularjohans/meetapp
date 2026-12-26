@@ -86,9 +86,9 @@ async function renderRoute(tab, params = {}) {
   if (!ROUTES[tab]) tab = 'explore';
   const user = await store.getSessionUser();
   const signedOut = !store.isDemoMode() && !user;
-  bottomNav.classList.toggle('hidden', signedOut);
-  profileButton.classList.toggle('hidden', signedOut);
-  if (signedOut && tab !== 'me') {
+  bottomNav.classList.remove('hidden');
+  profileButton.classList.remove('hidden');
+  if (signedOut && ['active', 'post'].includes(tab)) {
     pendingAuthRedirect = { tab, params };
     try { sessionStorage.setItem('pending-route', JSON.stringify(pendingAuthRedirect)); } catch {}
     tab = 'me';
@@ -216,8 +216,8 @@ async function bootstrap() {
   modeBadgeEl.classList.toggle('mode-demo', isDemo);
   modeBadgeEl.classList.toggle('mode-live', !isDemo);
 
-  bottomNav.classList.add('hidden');
-  profileButton.classList.add('hidden');
+  bottomNav.classList.remove('hidden');
+  profileButton.classList.remove('hidden');
   profileButton.disabled = true;
   profileButton.onclick = () => navigate('me');
   navButtons.forEach((btn) => {
@@ -284,7 +284,7 @@ async function bootstrap() {
     else navigate(target.tab, target.params);
   } }).catch(() => {});
   booting = false;
-  const target = bootTarget || (signedInUserId && pendingAuthRedirect) || { tab: signedInUserId ? 'explore' : 'me', params: {} };
+  const target = bootTarget || (signedInUserId && pendingAuthRedirect) || { tab: 'explore', params: {} };
   if (signedInUserId) {
     pendingAuthRedirect = null;
     try { sessionStorage.removeItem('pending-route'); } catch {}

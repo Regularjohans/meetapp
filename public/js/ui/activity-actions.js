@@ -1,5 +1,31 @@
-import { escapeHtml } from '../constants.js';
+import { escapeHtml, formatFriendlyDate } from '../constants.js';
 import { store } from '../store.js';
+
+export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
+
+export async function shareActivity(activity, ctx) {
+  if (!activity?.id) return;
+  const shareUrl = window.Capacitor?.isNativePlatform?.()
+    ? `https://regularjohans.github.io/wannajoin/?activity=${encodeURIComponent(activity.id)}`
+    : `${window.location.origin}${window.location.pathname}?activity=${encodeURIComponent(activity.id)}`;
+  const place = [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
+  const when = [formatFriendlyDate(activity.activity_date), String(activity.start_time || '').slice(0, 5)].filter(Boolean).join(' ');
+  const shareText = `${[activity.title, when, place].filter(Boolean).join(' · ')} — Wanna join?`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: activity.title, text: shareText, url: shareUrl });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+    ctx.showToast('Invite link copied!');
+  } catch {
+    ctx.showToast('Could not copy link.', true);
+  }
+}
 
 export function renderActivityOwnerActions(activity, userId) {
   if (!userId || activity.creator_id !== userId) return '';

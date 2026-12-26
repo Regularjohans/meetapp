@@ -1,7 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORY_GROUPS, CATEGORIES, HIDDEN_CATEGORIES, MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH } from '../public/js/constants.js';
-import { canonicalizeCategories, getActivityCategories, getCategoryTone, matchesActivityCategories, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
+import { canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
 import { activityChanges, normalizeActivity, normalizeNewActivity } from '../public/js/activity-data.js';
 import { DemoStore } from '../public/js/demo-store.js';
 import { LiveStore } from '../public/js/live-store.js';
@@ -195,4 +195,15 @@ test('live create rolls back orphaned activity if inserting host participant fai
   };
   await assert.rejects(store.createActivity({ ...details, categories: ['Walk'] }), error => error === failure);
   assert.deepEqual(rpcCalls, [{ name: 'delete_activity', args: { p_activity_id: 'orphan-act' } }]);
+});
+
+test('getCardToneMeta orders urgent red first, skips stone secondary tones, and caps stripes at 3', () => {
+  assert.deepEqual(getCardToneMeta({ categories: ['Walk'] }).stripeTones, ['green']);
+  assert.deepEqual(getCardToneMeta({ categories: ['Pet sitting', 'Urgent', 'Free'] }), {
+    primaryTone: 'red',
+    stripeTones: ['red', 'brown'],
+    stripeStyle: '--stripe-1:var(--accent-red);--stripe-2:var(--accent-brown)',
+  });
+  assert.deepEqual(getCardToneMeta({ categories: ['Horse care', 'Help', 'Waffles', 'Pottery', 'Free'] }).stripeTones, ['brown', 'pink', 'amber']);
+  assert.equal(getCardToneMeta({ categories: ['Free'] }).primaryTone, 'stone');
 });

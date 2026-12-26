@@ -2,9 +2,9 @@ import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../con
 import { isPublicListing, activityStart, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
-import { getActivityCategories, getCategoryTone, matchesActivityCategories } from '../categories.js';
+import { getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
+import { SHARE_ICON, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
@@ -155,7 +155,13 @@ export async function renderExplore(container, ctx) {
     <div id="explore-results" class="stack-md"></div>
   `;
 
-  container.querySelector('#create-activity').onclick = () => ctx.navigate('post');
+  container.querySelector('#create-activity').onclick = () => {
+    if (!user && !store.isDemoMode()) {
+      ctx.requireAuth('post');
+      return;
+    }
+    ctx.navigate('post');
+  };
   const distanceSlider = container.querySelector('#explore-distance-slider');
   const distanceValue = container.querySelector('#explore-distance-value');
   const areaPinBtn = container.querySelector('#explore-area-pin');
@@ -329,7 +335,7 @@ export async function renderExplore(container, ctx) {
     resultsEl.querySelectorAll('[data-join-activity]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (!user) {
-          ctx.requireAuth('explore');
+          ctx.requireAuth('comments', { activityId: btn.dataset.joinActivity, from: 'explore' });
           return;
         }
         const id = btn.dataset.joinActivity;
@@ -376,12 +382,35 @@ export async function renderExplore(container, ctx) {
       if (activity) bindActivityLike(button, activity, user, ctx);
     });
 
+    resultsEl.querySelectorAll('[data-share-activity]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = upcoming.find((x) => x.id === btn.dataset.shareActivity);
+        if (act) shareActivity(act, ctx);
+      });
+    });
+
     const postPrefillBtn = resultsEl.querySelector('#btn-post-prefill');
     if (postPrefillBtn) {
       postPrefillBtn.addEventListener('click', () => {
-        ctx.navigate('post', { prefillTitle: exploreState.search.trim() });
+        const params = { prefillTitle: exploreState.search.trim() };
+        if (!user && !store.isDemoMode()) {
+          ctx.requireAuth('post', params);
+          return;
+        }
+        ctx.navigate('post', params);
       });
     }
+
+    resultsEl.querySelectorAll('[data-quick-start-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const params = { prefillCategory: btn.dataset.quickStartCat };
+        if (!user && !store.isDemoMode()) {
+          ctx.requireAuth('post', params);
+          return;
+        }
+        ctx.navigate('post', params);
+      });
+    });
 
     const showAllBtn = resultsEl.querySelector('#btn-show-all-days');
     if (showAllBtn) {
@@ -455,10 +484,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null) {
   const joined = Boolean(a.my_participation);
   const full = a.participant_count >= a.max_people;
   const cats = getActivityCategories(a);
-  const allTones = cats.map(c => getCategoryTone(c));
-  const primaryTone = allTones.includes('red') ? 'red' : (allTones[0] || 'green');
-  const stripeTones = [...new Set([primaryTone, ...allTones.filter(t => t !== 'stone')])].slice(0, 3);
-  const stripeStyle = stripeTones.map((tone, i) => `--stripe-${i + 1}:var(--accent-${tone})`).join(';');
+  const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
   const distKm = itemDistanceKm(a, areaFilter);
   const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
@@ -506,6 +532,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null) {
       </div>
       <div class="content-actions">
         <button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">Comment${a.comment_count ? ` · ${a.comment_count}` : ''}</button>
+        <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-activity="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share</span></button>
         ${renderActivityOwnerActions(a, userId)}
       </div>
     </div>
@@ -530,9 +557,18 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false) {
             ? `No activities found for <strong>“${escapeHtml(q)}”</strong>${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''}.`
             : filteredByDistance
             ? 'No activities within this distance.'
-            : `No activities scheduled${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet.`
+            : `No activities scheduled${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet. Be the first in your area — most meetups start with one quick 30-second post.`
         }
       </div>
+      ${
+        !hasCategoryFilters && !q
+          ? `<div class="row-wrap quick-start-row">
+              <button type="button" class="pill quick-start-pill tone-amber" data-quick-start-cat="Coffee walk">Coffee walk</button>
+              <button type="button" class="pill quick-start-pill tone-brown" data-quick-start-cat="Dog walk">Dog walk</button>
+              <button type="button" class="pill quick-start-pill tone-green" data-quick-start-cat="Walk">Walk</button>
+            </div>`
+          : ''
+      }
       <div class="stack-sm">
         ${filteredByDistance ? '<button type="button" id="btn-clear-distance-filter" class="btn btn-outline btn-full">Show any distance</button>' : ''}
         ${hasCategoryFilters ? '<button type="button" id="btn-clear-category-filters" class="btn btn-outline btn-full">Clear category filters</button>' : ''}

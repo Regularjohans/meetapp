@@ -261,6 +261,15 @@ export function getActivityCategories(activity) {
   return canonicalizeCategories(values);
 }
 
+export function getCardToneMeta(activity) {
+  const cats = getActivityCategories(activity);
+  const allTones = cats.map(c => getCategoryTone(c));
+  const primaryTone = allTones.includes('red') ? 'red' : (allTones[0] || 'green');
+  const stripeTones = [...new Set([primaryTone, ...allTones.filter(t => t !== 'stone')])].slice(0, 3);
+  const stripeStyle = stripeTones.map((tone, i) => `--stripe-${i + 1}:var(--accent-${tone})`).join(';');
+  return { primaryTone, stripeTones, stripeStyle };
+}
+
 export function matchesActivityCategories(activity, selected = []) {
   const categories = new Set(getActivityCategories(activity).map(category => category.toLowerCase()));
   return [...selected].every(category => {
