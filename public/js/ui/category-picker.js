@@ -222,5 +222,5 @@ export function mountCategoryPicker(container, {
   mountedPickers.add(destroy);
   renderSelection();
   renderOptions();
-  return { clear, refresh: renderOptions, destroy };
+  return { clear, toggle: (category) => change(category, !selected.has(category)), refresh: () => { renderSelection(); renderOptions(); }, destroy };
 }
