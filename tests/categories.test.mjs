@@ -354,4 +354,10 @@ test('D1 multilingual search matches activities across EN, NO, SV, ES, AR, SO, U
   assert.ok(searchCategories('øl').includes('Pub / Bar'));
   assert.equal(matchesActivitySearch({ title: 'Morning brew', city: 'Oslo', categories: ['Drink / Coffee'] }, 'kaffe oslo'), true);
   assert.equal(matchesActivitySearch({ title: 'Morning brew', city: 'Oslo', categories: ['Drink / Coffee'] }, 'kaffe bergen'), false);
+  for (const term of ['guide', 'tourist', 'local guide', 'omvisning', 'turista', 'سياحة', 'dalxiis', 'سیاح']) {
+    assert.ok(searchCategories(term).includes('Explore the city'), `Explore missing ${term}`);
+    assert.equal(matchesActivitySearch({ title: 'City stroll', city: 'Oslo', categories: ['Explore the city'] }, term), true, term);
+  }
+  assert.ok(searchCategories('backpacker').includes('New in town'));
+  assert.ok(searchCategories('solo traveler').includes('New in town'));
 });
