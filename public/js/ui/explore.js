@@ -63,6 +63,13 @@ export async function renderExplore(container, ctx) {
     exploreState.selectedTone = '';
     exploreState.categories.clear();
   }
+  if (ctx.params?.filterCategory) {
+    exploreState.categories.clear();
+    exploreState.categories.add(ctx.params.filterCategory);
+    exploreState.selectedTone = '';
+    exploreState.search = '';
+    exploreState.selectedDate = 'ALL';
+  }
 
   const [activities, user, profile] = await Promise.all([
     store.listActivities(),
@@ -565,6 +572,28 @@ export async function renderExplore(container, ctx) {
       });
     });
 
+    resultsEl.querySelectorAll('[data-filter-category]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.filterCategory;
+        if (!cat) return;
+        if (exploreState.categories.has(cat) && exploreState.categories.size === 1) {
+          exploreState.categories.clear();
+          categoryPicker.refresh();
+          updateResults();
+          ctx.showToast(`Cleared ${cat} filter.`);
+        } else {
+          exploreState.categories.clear();
+          exploreState.categories.add(cat);
+          exploreState.selectedTone = '';
+          syncVibeChips();
+          categoryPicker.refresh();
+          updateResults();
+          ctx.showToast(`Filtered by ${cat}`);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    });
+
     resultsEl.querySelectorAll('[data-join-activity]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (!user) {
@@ -814,7 +843,10 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
         <p class="card-meta compact-copy">${spotLine}${distLabel ? ` · <strong class="booking-dist">${escapeHtml(distLabel)} away</strong>` : ''}${!joinedPeople.length && !a.host_name ? ` · ${a.participant_count}/${a.max_people} joined` : ''}</p>
         ${renderOpenInMapsLink(a)}
       </div>
-      ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs tone-${getCategoryTone(c)}">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
+      ${cats.length ? `<div class="row-wrap card-tags">${cats.map(c => {
+        const selected = exploreState.categories.has(c);
+        return `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(c)}${selected ? ' is-selected-filter' : ''}" data-filter-category="${escapeHtml(c)}" aria-pressed="${selected}" title="Filter by ${escapeHtml(c)}">${escapeHtml(c)}</button>`;
+      }).join('')}</div>` : ''}
       <div class="row-between">
         ${!joined && !full && a.creator_id !== userId
           ? `<button type="button" class="btn btn-primary btn-sm" data-join-activity="${escapeHtml(a.id)}">Join</button>`

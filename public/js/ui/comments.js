@@ -125,7 +125,7 @@ export async function renderComments(container, ctx) {
         return links.length ? `<div class="inline-action-links">${links.join('')}</div>` : '';
       })()}
       ${activity.description ? `<p class="comment-body">${escapeHtml(activity.description)}</p>` : ''}
-      <div class="row-wrap">${(activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean).map(category => `<span class="pill pill-xs tone-${getCategoryTone(category)}">${escapeHtml(category)}</span>`).join('')}</div>
+      <div class="row-wrap">${(activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean).map(category => `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(category)}" data-filter-category="${escapeHtml(category)}" title="See all ${escapeHtml(category)} activities">${escapeHtml(category)}</button>`).join('')}</div>
       <div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${activity.participant_count}/${activity.max_people} joined</span></div>
       ${names.length ? `<p class="meetup-people">${escapeHtml(names.join(', '))}</p>` : ''}
       ${joined() ? `<div class="row-between"><span class="pill">Joined</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
@@ -136,6 +136,9 @@ export async function renderComments(container, ctx) {
     const editButton = container.querySelector('[data-edit-activity]');
     if (editButton) editButton.id = 'comments-edit-activity';
     bindAddToCalendarButtons(container.querySelector('#comments-activity'), [activity], ctx);
+    container.querySelectorAll('#comments-activity [data-filter-category]').forEach(btn => {
+      btn.onclick = () => ctx.navigate('explore', { filterCategory: btn.dataset.filterCategory });
+    });
     bindActivityOwnerActions(container.querySelector('#comments-activity'), [activity], user, ctx, { from: returnTab });
     const commentButton = container.querySelector('#comments-focus');
     if (commentButton) commentButton.onclick = () => container.querySelector('#comment-body')?.focus();
