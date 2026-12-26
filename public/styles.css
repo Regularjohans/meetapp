@@ -1213,16 +1213,14 @@ details.compact-card[open] .post-headline {
   gap: 7px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 2px 28px 4px 2px;
+  padding: 2px 28px 4px 28px;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
-  scroll-snap-type: x proximity;
   scrollbar-width: none;
   cursor: grab;
   user-select: none;
 }
-.quick-vibe-strip.is-dragging { cursor: grabbing; scroll-snap-type: none; }
-.quick-vibe-strip .vibe-chip { scroll-snap-align: start; }
+.quick-vibe-strip.is-dragging { cursor: grabbing; }
 .quick-vibe-strip::-webkit-scrollbar { display: none; }
 
 .vibe-chip {
