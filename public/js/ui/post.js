@@ -75,23 +75,22 @@ export async function renderPost(container, ctx) {
     <div><h1 class="section-heading">${editing ? 'Edit activity' : 'What’s the plan?'}</h1>
       ${editing ? '' : '<p class="section-sub">Say what, where, and when. Someone can join.</p>'}</div>
     <form id="post-activity-form" class="card stack-md post-live-card">
-      ${editing ? '' : `<div class="field">
-        <span class="label">Quick start <span class="hint">optional</span></span>
-        <div class="post-starter-strip" id="post-starters" role="group" aria-label="Quick activity starters">
+      <div class="field post-category-section">
+        <span class="label">Category</span>
+        <div class="post-starter-strip" id="post-starters" role="group" aria-label="Popular categories">
           ${POST_STARTERS.map((s) => {
             const tone = getCategoryTone(s.category);
             const active = selectedCategories.has(s.category);
             return `<button type="button" class="vibe-chip vibe-tone-${tone} ${active ? 'is-active' : ''}" data-post-starter="${escapeHtml(s.category)}" data-starter-placeholder="${escapeHtml(s.placeholder)}" aria-pressed="${active}"><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(s.label)}</span></button>`;
           }).join('')}
         </div>
-      </div>`}
+        <div id="post-category-picker"></div>
+      </div>
       <div class="field"><label class="label" for="post-title">Activity</label>
         <input id="post-title" class="input" name="title" type="text" maxlength="90" required
           value="${escapeHtml(existing?.title || ctx.params?.prefillTitle || '')}" placeholder="e.g. A walk by the river" /></div>
       <div class="field"><label class="label" for="post-description">Description <span class="hint">optional</span></label>
         <textarea id="post-description" class="textarea" name="description" maxlength="2000" rows="2" placeholder="Anything people should know?">${escapeHtml(existing?.description || '')}</textarea></div>
-      <div class="field"><span class="label">Categories <span class="hint">optional</span></span>
-        <div id="post-category-picker"></div></div>
       <div id="in-person-fields" class="stack-sm">
         <div class="field"><label class="label" for="post-city">City</label>
           <input id="post-city" class="input" name="city" type="text" maxlength="120" required
@@ -164,7 +163,7 @@ export async function renderPost(container, ctx) {
   };
   const picker = mountCategoryPicker(container.querySelector('#post-category-picker'), {
     id: 'post-categories', selected: selectedCategories,
-    limit: () => MAX_ACTIVITY_CATEGORIES, allowCustom: true, onChange: syncFormTone,
+    label: 'More categories', limit: () => MAX_ACTIVITY_CATEGORIES, allowCustom: true, onChange: syncFormTone,
   });
   syncFormTone();
   container.querySelectorAll('[data-post-starter]').forEach((btn) => {
