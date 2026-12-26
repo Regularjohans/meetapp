@@ -1,4 +1,4 @@
-import { CATEGORIES, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH } from './constants.js';
+import { CATEGORIES, CATEGORY_GROUPS, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH } from './constants.js';
 
 // Aliases help discovery; only the predefined category names are stored.
 const ALIASES = {
@@ -401,6 +401,73 @@ export const QUICK_VIBE_FILTERS = [
   { key: 'pink', tone: 'pink', label: 'Help' },
   { key: 'red', tone: 'red', label: 'Urgent' },
 ];
+
+export const PICKER_TONE_TABS = [
+  { key: '', tone: '', label: 'All' },
+  { key: 'green', tone: 'green', label: 'Outdoors' },
+  { key: 'teal', tone: 'teal', label: 'Physical' },
+  { key: 'plum', tone: 'plum', label: 'Indoors' },
+  { key: 'amber', tone: 'amber', label: 'Food & Drink' },
+  { key: 'blue', tone: 'blue', label: 'Social' },
+  { key: 'brown', tone: 'brown', label: 'Animals' },
+  { key: 'pink', tone: 'pink', label: 'Help' },
+  { key: 'red', tone: 'red', label: 'Urgent' },
+];
+
+const ACTIVITY_TONE_SECTIONS = [
+  { tone: 'green', label: 'Outdoors' },
+  { tone: 'teal', label: 'Physical activity' },
+  { tone: 'plum', label: 'Indoors' },
+  { tone: 'amber', label: 'Food & Drink' },
+  { tone: 'blue', label: 'Social & Nightlife' },
+  { tone: 'brown', label: 'Animals' },
+  { tone: 'pink', label: 'Help' },
+  { tone: 'red', label: 'Urgent' },
+  { tone: 'stone', label: 'Other' },
+];
+
+export function buildCategoryPickerSections(matchedCategories, activeTone = '') {
+  const matchedSet = matchedCategories instanceof Set ? matchedCategories : new Set(matchedCategories);
+  const activityGroup = CATEGORY_GROUPS[0];
+  const metaGroups = CATEGORY_GROUPS.slice(1);
+  if (activeTone) {
+    const meta = ACTIVITY_TONE_SECTIONS.find(s => s.tone === activeTone);
+    if (!meta) return [];
+    const seen = new Set();
+    const categories = [];
+    for (const group of [activityGroup, ...metaGroups]) {
+      for (const category of group.categories) {
+        if (!matchedSet.has(category) || seen.has(category)) continue;
+        if (getCategoryFilterTones(category).includes(activeTone)) {
+          seen.add(category);
+          categories.push(category);
+        }
+      }
+    }
+    categories.sort((a, b) => a.localeCompare(b));
+    return categories.length ? [{ key: activeTone, tone: activeTone, label: meta.label, categories }] : [];
+  }
+  const buckets = new Map(ACTIVITY_TONE_SECTIONS.map(s => [s.tone, []]));
+  for (const category of activityGroup.categories) {
+    if (!matchedSet.has(category)) continue;
+    const tone = getCategoryTone(category);
+    const key = buckets.has(tone) ? tone : 'stone';
+    buckets.get(key).push(category);
+  }
+  const sections = [];
+  for (const section of ACTIVITY_TONE_SECTIONS) {
+    const categories = buckets.get(section.tone);
+    if (!categories.length) continue;
+    categories.sort((a, b) => a.localeCompare(b));
+    sections.push({ key: section.tone, tone: section.tone, label: section.label, categories });
+  }
+  for (const group of metaGroups) {
+    const categories = group.categories.filter(category => matchedSet.has(category));
+    if (!categories.length) continue;
+    sections.push({ key: group.label.toLowerCase(), tone: 'stone', label: group.label, categories });
+  }
+  return sections;
+}
 
 export function matchesActivityTone(activity, key) {
   if (!key) return true;
