@@ -2,7 +2,8 @@ import { unregisterNativeNotifications, getNativeNotificationStatus, registerPus
 import { escapeHtml } from '../constants.js';
 import { store } from '../store.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { DISTANCE_OPTIONS, formatDistanceRadius, getAreaFilter, saveAreaFilter, describeAreaFilter } from '../distance-filter.js';
+import { renderAvatar } from './activity-actions.js';
+import { DISTANCE_SLIDER_STOPS, distanceStopToIndex, formatDistanceRadius, getAreaFilter, saveAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 export async function renderMe(container, ctx) {
   cleanupCategoryPickers();
@@ -12,7 +13,7 @@ export async function renderMe(container, ctx) {
     bindLiveSignIn(container, ctx);
     return;
   }
-  const [profile, blockedUsers, appInfo, preferences, phoneStatus] = await Promise.all([
+  const [profile, blockedUsers, appInfo, preferences, phoneStatus, activities, moments] = await Promise.all([
     user ? store.getProfile() : Promise.resolve(null),
     user ? store.listBlockedUsers() : Promise.resolve([]),
     window.Capacitor?.isNativePlatform?.()
@@ -20,9 +21,15 @@ export async function renderMe(container, ctx) {
       : Promise.resolve(null),
     user ? store.getNotificationPreferences().catch(() => null) : null,
     user ? getNativeNotificationStatus(store).catch(() => ({ status: 'unavailable' })) : { status: 'unavailable' },
+    user || store.isDemoMode() ? store.listActivities().catch(() => []) : Promise.resolve([]),
+    user || store.isDemoMode() ? store.listPublicMoments().catch(() => []) : Promise.resolve([]),
   ]);
   const isDemo = store.isDemoMode();
   const areaFilter = getAreaFilter();
+  const uid = user?.id || profile?.id;
+  const hostedCount = activities.filter(a => a.creator_id === uid).length;
+  const joinedCount = activities.filter(a => a.creator_id !== uid && a.my_participation && !['left', 'walked_away'].includes(a.my_participation.status)).length;
+  const postsCount = moments.filter(m => m.author_id === uid && m.is_published).length;
 
   container.innerHTML = `
     <div>
@@ -35,9 +42,19 @@ export async function renderMe(container, ctx) {
       !isDemo && !user
         ? renderLiveSignInCard()
         : `
-      <div class="card stack-sm">
-        <h2 class="activity-title">${escapeHtml(profile?.display_name || 'You’re signed in')}</h2>
-        <p class="hint compact-copy">${escapeHtml(profile?.home_city || 'Ready for your next meetup.')}</p>
+      <div class="card profile-hero-card stack-md">
+        <div class="profile-hero-row">
+          ${renderAvatar(profile?.display_name || 'You', 'lg')}
+          <div>
+            <h2 class="activity-title">${escapeHtml(profile?.display_name || 'You’re signed in')}</h2>
+            <p class="hint compact-copy">${escapeHtml(profile?.home_city || 'Ready for your next meetup.')}</p>
+          </div>
+        </div>
+        <div class="profile-stats-grid" role="group" aria-label="Your activity summary">
+          <button type="button" class="profile-stat-tile" data-me-stat="active"><strong>${hostedCount}</strong><span>Hosted</span></button>
+          <button type="button" class="profile-stat-tile" data-me-stat="active"><strong>${joinedCount}</strong><span>Joined</span></button>
+          <button type="button" class="profile-stat-tile" data-me-stat="feed"><strong>${postsCount}</strong><span>Posts</span></button>
+        </div>
         <button type="button" id="me-meetups" class="btn btn-primary btn-full">My meetups</button>
       </div>
       <details class="disclosure card">
@@ -103,10 +120,22 @@ export async function renderMe(container, ctx) {
         <div class="disclosure-body stack-md">
           <p class="hint compact-copy" id="me-area-summary">Applies to both Activities and Posts: ${escapeHtml(describeAreaFilter(areaFilter, profile?.home_city))}</p>
           <div class="field">
-            <label class="label" for="me-distance-radius">Max distance</label>
-            <select id="me-distance-radius" class="input">
-              ${DISTANCE_OPTIONS.map((km) => `<option value="${km ?? ''}" ${areaFilter.radiusKm === km ? 'selected' : ''}>${escapeHtml(formatDistanceRadius(km))}</option>`).join('')}
-            </select>
+            <div class="distance-bar-header">
+              <label class="distance-bar-label" for="me-distance-slider">
+                <span>Max distance</span>
+                <strong id="me-distance-value">${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}</strong>
+              </label>
+            </div>
+            <input
+              id="me-distance-slider"
+              class="distance-slider"
+              type="range"
+              min="0"
+              max="${DISTANCE_SLIDER_STOPS.length - 1}"
+              step="1"
+              value="${distanceStopToIndex(areaFilter.radiusKm)}"
+              aria-valuetext="${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}"
+            />
           </div>
           <div class="row-wrap">
             <button type="button" id="me-area-map-btn" class="btn btn-outline btn-sm">${areaFilter.lat != null ? 'Change area pin' : 'Choose area on map'}</button>
@@ -202,6 +231,9 @@ export async function renderMe(container, ctx) {
 
   const meetupsBtn = container.querySelector('#me-meetups');
   if (meetupsBtn) meetupsBtn.onclick = () => ctx.navigate('active');
+  container.querySelectorAll('[data-me-stat]').forEach((btn) => {
+    btn.onclick = () => ctx.navigate(btn.dataset.meStat);
+  });
 
   if (ctx.params?.openSection === 'area') {
     container.querySelector('#me-area-filter')?.scrollIntoView({ block: 'start' });
@@ -286,15 +318,24 @@ export async function renderMe(container, ctx) {
     });
   }
 
-  const radiusSelect = container.querySelector('#me-distance-radius');
-  if (radiusSelect) {
-    radiusSelect.addEventListener('change', () => {
-      const current = getAreaFilter();
-      const val = radiusSelect.value ? Number(radiusSelect.value) : null;
-      const updated = saveAreaFilter({ ...current, radiusKm: val });
+  const distanceSlider = container.querySelector('#me-distance-slider');
+  const distanceValue = container.querySelector('#me-distance-value');
+  if (distanceSlider && distanceValue) {
+    const syncMeSlider = (radiusKm) => {
+      const maxIndex = DISTANCE_SLIDER_STOPS.length - 1;
+      const pct = (Number(distanceSlider.value) / maxIndex) * 100;
+      const label = formatDistanceRadius(radiusKm);
+      distanceSlider.style.setProperty('--slider-pct', `${pct}%`);
+      distanceSlider.setAttribute('aria-valuetext', label);
+      distanceValue.textContent = label;
+    };
+    syncMeSlider(areaFilter.radiusKm);
+    distanceSlider.addEventListener('input', () => {
+      const nextRadius = DISTANCE_SLIDER_STOPS[Number(distanceSlider.value)] ?? null;
+      const updated = saveAreaFilter({ ...getAreaFilter(), radiusKm: nextRadius });
+      syncMeSlider(updated.radiusKm);
       const summary = container.querySelector('#me-area-summary');
       if (summary) summary.textContent = `Applies to both Activities and Posts: ${describeAreaFilter(updated, profile?.home_city)}`;
-      ctx.showToast('Distance filter updated.');
     });
   }
 
