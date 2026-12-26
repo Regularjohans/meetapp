@@ -34,10 +34,21 @@ const DATE_PRESETS = [
 
 let dateFilterAbort = null;
 
+const MAIN_CATEGORY_TONE = {
+  Outdoors: 'green',
+  'Physical activity': 'teal',
+  Indoors: 'plum',
+  Social: 'blue',
+  Creative: 'gold',
+  'Animals / Pets': 'brown',
+  Help: 'pink',
+  Urgent: 'red',
+};
+
 const exploreState = {
   search: '',
   selectedDate: 'ALL', // 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'YYYY-MM-DD'
-  selectedTone: '',
+  selectedTones: new Set(),
   categories: new Set(),
 };
 
@@ -60,13 +71,15 @@ export async function renderExplore(container, ctx) {
   if (ctx.params?.selectedDate) {
     exploreState.selectedDate = ctx.params.selectedDate;
     exploreState.search = '';
-    exploreState.selectedTone = '';
+    exploreState.selectedTones.clear();
     exploreState.categories.clear();
   }
   if (ctx.params?.filterCategory) {
     exploreState.categories.clear();
-    exploreState.categories.add(ctx.params.filterCategory);
-    exploreState.selectedTone = '';
+    exploreState.selectedTones.clear();
+    const mainTone = MAIN_CATEGORY_TONE[ctx.params.filterCategory];
+    if (mainTone) exploreState.selectedTones.add(mainTone);
+    else exploreState.categories.add(ctx.params.filterCategory);
     exploreState.search = '';
     exploreState.selectedDate = 'ALL';
   }
@@ -112,13 +125,13 @@ export async function renderExplore(container, ctx) {
     <div class="quick-vibe-bar" id="explore-vibe-strip" role="group" aria-label="Quick category filters">
       ${(() => {
         const [allVibe, ...scrollVibes] = QUICK_VIBE_FILTERS;
-        const allActive = exploreState.selectedTone === allVibe.key;
+        const allActive = exploreState.selectedTones.size === 0;
         return `<button type="button" class="vibe-chip vibe-tone-all vibe-pinned-all ${allActive ? 'is-active' : ''}" data-vibe-tone="${allVibe.key}" aria-pressed="${allActive}"><span>${escapeHtml(allVibe.label)}</span></button>
           <div class="quick-vibe-scroll-wrap" id="explore-vibe-scroll-wrap">
             <button type="button" class="vibe-nav-btn vibe-nav-left" id="explore-vibe-left" aria-label="Scroll categories left">${CHEVRON_LEFT_ICON}</button>
             <div class="quick-vibe-strip" id="explore-vibe-scroll">
               ${[0, 1, 2].map((copyIdx) => scrollVibes.map((v) => {
-                const active = exploreState.selectedTone === v.key;
+                const active = exploreState.selectedTones.has(v.key);
                 const tabAttr = copyIdx === 1 ? '' : ' tabindex="-1"';
                 return `<button type="button" class="vibe-chip vibe-tone-${v.tone} ${active ? 'is-active' : ''}" data-vibe-tone="${v.key}" aria-pressed="${active}"${tabAttr}><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(v.label)}</span></button>`;
               }).join('')).join('')}
@@ -154,6 +167,7 @@ export async function renderExplore(container, ctx) {
       </div>
       <div id="explore-category-picker"></div>
     </div>
+    <div id="explore-active-chips" class="category-selection explore-active-chips hidden" aria-label="Active category filters"></div>
     <div class="distance-bar" id="explore-distance-bar">
       <div class="distance-bar-header">
         <label class="distance-bar-label" for="explore-distance-slider">
@@ -246,7 +260,8 @@ export async function renderExplore(container, ctx) {
   let suppressVibeClick = false;
   const syncVibeChips = () => {
     vibeStrip?.querySelectorAll('[data-vibe-tone]').forEach((chip) => {
-      const active = exploreState.selectedTone === chip.dataset.vibeTone;
+      const key = chip.dataset.vibeTone;
+      const active = key ? exploreState.selectedTones.has(key) : exploreState.selectedTones.size === 0;
       chip.classList.toggle('is-active', active);
       chip.setAttribute('aria-pressed', String(active));
     });
@@ -409,7 +424,13 @@ export async function renderExplore(container, ctx) {
         return;
       }
       const tone = chip.dataset.vibeTone;
-      exploreState.selectedTone = tone && exploreState.selectedTone === tone ? '' : tone;
+      if (!tone) {
+        exploreState.selectedTones.clear();
+      } else if (exploreState.selectedTones.has(tone)) {
+        exploreState.selectedTones.delete(tone);
+      } else {
+        exploreState.selectedTones.add(tone);
+      }
       syncVibeChips();
       updateResults();
       if (vibeScroll?.contains(chip)) {
@@ -425,11 +446,12 @@ export async function renderExplore(container, ctx) {
   const datePanel = container.querySelector('#explore-date-panel');
   const dateOptions = container.querySelector('#explore-date-options');
   const specificDateInput = container.querySelector('#explore-specific-date');
+  const activeChipsBar = container.querySelector('#explore-active-chips');
   const activeFiltersBar = container.querySelector('#explore-active-filters');
   const resultsEl = container.querySelector('#explore-results');
   const categoryPicker = mountCategoryPicker(container.querySelector('#explore-category-picker'), {
     id: 'explore-categories', selected: exploreState.categories,
-    label: 'Categories', clearable: true, onChange: updateResults,
+    label: 'Categories', clearable: true, showSelection: false, onChange: updateResults,
     extraCategories: () => {
       const predefined = new Set(CATEGORIES.map(c => c.toLowerCase()));
       const set = new Set();
@@ -481,7 +503,7 @@ export async function renderExplore(container, ctx) {
   function resetAllFilters() {
     exploreState.search = '';
     searchInput.value = '';
-    exploreState.selectedTone = '';
+    exploreState.selectedTones.clear();
     syncVibeChips();
     exploreState.categories.clear();
     categoryPicker.refresh();
@@ -504,17 +526,46 @@ export async function renderExplore(container, ctx) {
 
     const today = localDateISO(0);
     const upcoming = allUpcoming.filter(a => matchesAreaFilter(a, areaFilter, effectiveCity));
-    const searchMatched = upcoming.filter(a => matchesSearch(a, exploreState.search) && matchesActivityCategories(a, exploreState.categories) && matchesActivityTone(a, exploreState.selectedTone));
+    const toneMatched = a => exploreState.selectedTones.size === 0 || [...exploreState.selectedTones].some(tone => matchesActivityTone(a, tone));
+    const searchMatched = upcoming.filter(a => matchesSearch(a, exploreState.search) && matchesActivityCategories(a, exploreState.categories) && toneMatched(a));
     const visible = searchMatched.filter(a => matchesDateFilter(a.activity_date, exploreState.selectedDate, today));
     const isSpecificDate = !DATE_PRESETS.some(p => p.key === exploreState.selectedDate);
     const activeLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
+
+    if (activeChipsBar) {
+      const toneChips = [...exploreState.selectedTones].map(tone => {
+        const vibe = QUICK_VIBE_FILTERS.find(v => v.key === tone);
+        if (!vibe) return '';
+        return `<button type="button" class="pill category-selected-pill tone-${vibe.tone}" data-remove-tone="${escapeHtml(tone)}" aria-label="Remove ${escapeHtml(vibe.label)}">${escapeHtml(vibe.label)}${CLOSE_ICON}</button>`;
+      }).join('');
+      const catChips = [...exploreState.categories].map(cat =>
+        `<button type="button" class="pill category-selected-pill tone-${getCategoryTone(cat)}" data-remove-cat="${escapeHtml(cat)}" aria-label="Remove ${escapeHtml(cat)}">${escapeHtml(cat)}${CLOSE_ICON}</button>`
+      ).join('');
+      const hasChips = Boolean(toneChips || catChips);
+      activeChipsBar.classList.toggle('hidden', !hasChips);
+      activeChipsBar.innerHTML = hasChips ? `${toneChips}${catChips}` : '';
+      activeChipsBar.querySelectorAll('[data-remove-tone]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          exploreState.selectedTones.delete(btn.dataset.removeTone);
+          syncVibeChips();
+          updateResults();
+        });
+      });
+      activeChipsBar.querySelectorAll('[data-remove-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          exploreState.categories.delete(btn.dataset.removeCat);
+          categoryPicker.refresh();
+          updateResults();
+        });
+      });
+    }
 
     if (distanceCount) {
       distanceCount.textContent = areaFilter.radiusKm ? `· ${visible.length} shown` : '';
     }
     const hasAnyFilter = Boolean(
       exploreState.search.trim() ||
-      exploreState.selectedTone ||
+      exploreState.selectedTones.size > 0 ||
       exploreState.categories.size > 0 ||
       exploreState.selectedDate !== 'ALL' ||
       areaFilter.radiusKm != null
@@ -576,20 +627,21 @@ export async function renderExplore(container, ctx) {
       btn.addEventListener('click', () => {
         const cat = btn.dataset.filterCategory;
         if (!cat) return;
-        if (exploreState.categories.has(cat) && exploreState.categories.size === 1) {
-          exploreState.categories.clear();
-          categoryPicker.refresh();
-          updateResults();
-          ctx.showToast(`Cleared ${cat} filter.`);
-        } else {
-          exploreState.categories.clear();
-          exploreState.categories.add(cat);
-          exploreState.selectedTone = '';
+        const mainTone = MAIN_CATEGORY_TONE[cat];
+        if (mainTone) {
+          const removed = exploreState.selectedTones.has(mainTone);
+          if (removed) exploreState.selectedTones.delete(mainTone);
+          else exploreState.selectedTones.add(mainTone);
           syncVibeChips();
+          updateResults();
+          ctx.showToast(removed ? `Removed ${cat} filter.` : `Added ${cat} filter.`);
+        } else {
+          const removed = exploreState.categories.has(cat);
+          if (removed) exploreState.categories.delete(cat);
+          else exploreState.categories.add(cat);
           categoryPicker.refresh();
           updateResults();
-          ctx.showToast(`Filtered by ${cat}`);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          ctx.showToast(removed ? `Removed ${cat} filter.` : `Added ${cat} filter.`);
         }
       });
     });
@@ -706,7 +758,7 @@ export async function renderExplore(container, ctx) {
     if (clearFilters) clearFilters.onclick = () => categoryPicker.clear();
     const clearVibe = resultsEl.querySelector('#btn-clear-vibe-filter');
     if (clearVibe) clearVibe.onclick = () => {
-      exploreState.selectedTone = '';
+      exploreState.selectedTones.clear();
       syncVibeChips();
       updateResults();
     };
@@ -844,8 +896,8 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
         ${renderOpenInMapsLink(a)}
       </div>
       ${cats.length ? `<div class="row-wrap card-tags">${cats.map(c => {
-        const selected = exploreState.categories.has(c);
-        return `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(c)}${selected ? ' is-selected-filter' : ''}" data-filter-category="${escapeHtml(c)}" aria-pressed="${selected}" title="Filter by ${escapeHtml(c)}">${escapeHtml(c)}</button>`;
+        const selected = exploreState.categories.has(c) || Boolean(MAIN_CATEGORY_TONE[c] && exploreState.selectedTones.has(MAIN_CATEGORY_TONE[c]));
+        return `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(c)}${selected ? ' is-selected-filter' : ''}" data-filter-category="${escapeHtml(c)}" aria-pressed="${selected}" title="${selected ? `Remove ${escapeHtml(c)} filter` : `Add ${escapeHtml(c)} filter`}">${escapeHtml(c)}</button>`;
       }).join('')}</div>` : ''}
       <div class="row-between">
         ${!joined && !full && a.creator_id !== userId
@@ -868,8 +920,8 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
 function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false) {
   const q = exploreState.search.trim();
   const hasCategoryFilters = exploreState.categories.size > 0;
-  const hasToneFilter = Boolean(exploreState.selectedTone);
-  const vibeLabel = QUICK_VIBE_FILTERS.find(v => v.key === exploreState.selectedTone)?.label || '';
+  const hasToneFilter = exploreState.selectedTones.size > 0;
+  const vibeLabel = [...exploreState.selectedTones].map(k => QUICK_VIBE_FILTERS.find(v => v.key === k)?.label).filter(Boolean).join(' / ');
   const hasDateFilter = exploreState.selectedDate !== 'ALL';
   const dateLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
   const hasOtherDays = hasDateFilter && totalSearchMatches > 0;
