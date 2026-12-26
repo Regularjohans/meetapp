@@ -2043,6 +2043,22 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   background: var(--primary-soft);
   color: var(--primary);
 }
+.pill-filter-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+.pill-filter-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(31, 41, 35, 0.12);
+  filter: brightness(0.97);
+}
+.pill-filter-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+.pill-filter-btn.is-selected-filter {
+  box-shadow: 0 0 0 2px var(--primary);
+}
 .comments-error{margin:0;color:var(--danger)}
 
 /* Activity likes stay separate from the card's open action. */
