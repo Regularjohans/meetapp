@@ -137,3 +137,9 @@ Everything below is committed and pushed on `origin/codex/launch-readiness` (unr
 - Handshake, notification acknowledgement, discovery, create-link generation and invalid-date rejection also passed live. No test activities or accounts were created.
 - Other Edge Functions retained both their versions and deployed hashes: `activity-push` 6, `delete-account` 7, `save-apple-signin` 4, `cleanup-safety-vault` 6. No PWA/native deployment, DB changes, or store-review actions were performed.
 - **Johan's next step:** refresh the personal ChatGPT custom MCP connection so it loads the new schema/descriptions; start a fresh chat and try “What can I do with someone in Oslo this weekend?” Actual ChatGPT conversation-level testing remains separate from the successful live SDK checks.
+
+## Follow-up for Codex — 26 December 2026 (21:26)
+
+- Added `week` / `this week` (today + 6 days, matching PWA `WEEK`), `next week` (upcoming Mon–Sun), `month` / `this month` (today through end of month), and `next month` (1st–last of next month) on top of `a5f7dc4` (`maxLength: 12` preserved).
+- Added unit tests covering all ranges including the Dec → Jan year rollover (`270/270` passing).
+- Ready for Codex's next `supabase functions deploy chatgpt-mcp --no-verify-jwt` + live SDK check.

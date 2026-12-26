@@ -58,7 +58,7 @@ export const MCP_TOOLS = [
       properties: {
         city: { type: 'string', minLength: 1, maxLength: 120, description: 'City name, e.g. Oslo' },
         query: { type: 'string', maxLength: 120, description: 'Optional short English or Norwegian activity keyword (translate from the user\'s language if needed), e.g. walk, coffee, sauna, padel, board games, rave. Omit to list all upcoming activities in the city.' },
-        date: { type: 'string', maxLength: 12, description: 'YYYY-MM-DD, today, tomorrow, or weekend (upcoming Saturday–Sunday) in the activity timezone' },
+        date: { type: 'string', maxLength: 12, description: 'YYYY-MM-DD, today, tomorrow, weekend, week (next 7 days), next week, month, or next month in the activity timezone' },
         timezone: { type: 'string', maxLength: 80, description: 'IANA timezone of the activity city; defaults to Europe/Oslo for the Norway private pilot' },
         limit: { type: 'integer', minimum: 1, maximum: 10, description: 'Max activities to return (default 5)' },
       },
@@ -153,6 +153,13 @@ function validDate(value) {
 
 function addDaysISO(isoDate, days) {
   return new Date(Date.parse(`${isoDate}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+}
+
+function monthBoundsISO(isoDate, monthOffset = 0) {
+  const [y, m] = isoDate.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1 + monthOffset, 1)).toISOString().slice(0, 10);
+  const last = new Date(Date.UTC(y, m + monthOffset, 0)).toISOString().slice(0, 10);
+  return { first, last };
 }
 
 export function matchesPublicActivity(row, { city, query = '', date = '', dateFrom = '', dateTo = '', todayISO, nowTime = '00:00:00', categoryMatches }) {
@@ -266,9 +273,24 @@ export async function handleMcpRequest(payload, { fetchPublicActivities, now = n
     if (dow === 0) { dateFrom = today; dateTo = today; }
     else if (dow === 6) { dateFrom = today; dateTo = addDaysISO(today, 1); }
     else { dateFrom = addDaysISO(today, 6 - dow); dateTo = addDaysISO(today, 7 - dow); }
+  } else if (rawDate === 'week' || rawDate === 'this week') {
+    dateFrom = today;
+    dateTo = addDaysISO(today, 6);
+  } else if (rawDate === 'next week') {
+    const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+    const daysToMon = dow === 0 ? 1 : 8 - dow;
+    dateFrom = addDaysISO(today, daysToMon);
+    dateTo = addDaysISO(today, daysToMon + 6);
+  } else if (rawDate === 'month' || rawDate === 'this month') {
+    dateFrom = today;
+    dateTo = monthBoundsISO(today, 0).last;
+  } else if (rawDate === 'next month') {
+    const next = monthBoundsISO(today, 1);
+    dateFrom = next.first;
+    dateTo = next.last;
   } else if (rawDate) {
     date = args.date.trim();
-    if (!validDate(date)) return toolError(id, 'Choose a real YYYY-MM-DD date, today, tomorrow, or weekend.');
+    if (!validDate(date)) return toolError(id, 'Choose a real YYYY-MM-DD date, today, tomorrow, weekend, week, next week, month, or next month.');
     if (date < today) return toolError(id, 'Choose today or a future date.');
   }
   const criteria = { city: args.city.trim(), query: args.query?.trim() || '', date, dateFrom, dateTo, limit: args.limit ?? 5, todayISO: today, nowTime: todayISO ? '00:00:00' : clock.time };

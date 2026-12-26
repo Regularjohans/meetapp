@@ -356,3 +356,46 @@ test('search_activities returns nearby_alternatives when a keyword query has no 
   const trunc = await search({ query: 'padel' }, { fetchPublicActivities: async () => ({ rows: [], truncated: true }) });
   assert.equal(trunc.body.result.structuredContent.nearby_alternatives, undefined);
 });
+
+test('week, next week, month, and next month date filters span exact local ranges (including year rollover)', async () => {
+  const now = new Date('2026-12-26T12:00:00Z'); // Saturday in Oslo (13:00 local)
+  const rows = [
+    makeRow({ id: 'sat', activity_date: '2026-12-26', start_time: '15:00:00' }),
+    makeRow({ id: 'mon', activity_date: '2026-12-28', start_time: '10:00:00' }),
+    makeRow({ id: 'dec31', activity_date: '2026-12-31', start_time: '18:00:00' }),
+    makeRow({ id: 'jan1', activity_date: '2027-01-01', start_time: '12:00:00' }),
+    makeRow({ id: 'jan3', activity_date: '2027-01-03', start_time: '12:00:00' }),
+    makeRow({ id: 'jan31', activity_date: '2027-01-31', start_time: '12:00:00' }),
+    makeRow({ id: 'feb1', activity_date: '2027-02-01', start_time: '12:00:00' }),
+  ];
+
+  const run = async date => {
+    let captured;
+    const res = await search({ date, limit: 10 }, { now, fetchPublicActivities: async c => { captured = c; return rows; } });
+    return { captured, ids: res.body.result.structuredContent.activities.map(r => r.id) };
+  };
+
+  for (const label of ['week', 'this week']) {
+    const r = await run(label);
+    assert.equal(r.captured.dateFrom, '2026-12-26');
+    assert.equal(r.captured.dateTo, '2027-01-01');
+    assert.deepEqual(r.ids, ['sat', 'mon', 'dec31', 'jan1']);
+  }
+
+  const nextWeek = await run('next week');
+  assert.equal(nextWeek.captured.dateFrom, '2026-12-28');
+  assert.equal(nextWeek.captured.dateTo, '2027-01-03');
+  assert.deepEqual(nextWeek.ids, ['mon', 'dec31', 'jan1', 'jan3']);
+
+  for (const label of ['month', 'this month']) {
+    const r = await run(label);
+    assert.equal(r.captured.dateFrom, '2026-12-26');
+    assert.equal(r.captured.dateTo, '2026-12-31');
+    assert.deepEqual(r.ids, ['sat', 'mon', 'dec31']);
+  }
+
+  const nextMonth = await run('next month');
+  assert.equal(nextMonth.captured.dateFrom, '2027-01-01');
+  assert.equal(nextMonth.captured.dateTo, '2027-01-31');
+  assert.deepEqual(nextMonth.ids, ['jan1', 'jan3', 'jan31']);
+});
