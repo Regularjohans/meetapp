@@ -723,6 +723,7 @@ function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter =
 
 function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallbackCity = '') {
   const joined = Boolean(a.my_participation);
+  const isHost = Boolean(userId && a.creator_id === userId);
   const full = a.participant_count >= a.max_people;
   const spotsLeft = Math.max(0, a.max_people - a.participant_count);
   const cats = getActivityCategories(a);
@@ -754,11 +755,15 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
               .join('')}
             ${cats.length > 2 ? `<span class="card-more-tags">+${cats.length - 2}</span>` : ''}
           </div>
-          ${!joined && !full && spotsLeft === 1
-            ? '<span class="spots-urgent-pill">1 spot left</span>'
-            : `<span class="hint" style="font-weight:600;color:${joined ? 'var(--primary)' : full ? 'var(--danger)' : 'var(--text-muted)'};">
-            ${joined ? 'Joined' : full ? 'Full' : `${spotsLeft} spot${spotsLeft === 1 ? '' : 's'} left`}
-          </span>`}
+          ${isHost
+            ? '<span class="card-status-pill card-status-hosting">Hosting</span>'
+            : joined
+              ? '<span class="card-status-pill card-status-joined"><span aria-hidden="true">✓</span> Joined</span>'
+              : full
+                ? '<span class="card-status-pill card-status-full">Full</span>'
+                : spotsLeft === 1
+                  ? '<span class="card-status-pill spots-urgent-pill"><span class="spots-urgent-dot" aria-hidden="true"></span>1 spot left</span>'
+                  : `<span class="hint card-spots-open">${spotsLeft} spots left</span>`}
         </div>
       </div>
     </summary>
