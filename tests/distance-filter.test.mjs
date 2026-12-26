@@ -6,8 +6,10 @@ import {
   formatDistanceKm,
   formatDistanceRadius,
   haversineKm,
+  inferDefaultCity,
   itemDistanceKm,
   matchesAreaFilter,
+  resolveAreaOrigin,
   describeAreaFilter,
   saveAreaFilter,
   getAreaFilter,
@@ -94,5 +96,26 @@ test('formatDistanceKm and itemDistanceKm format nearby and far distances cleanl
   assert.equal(itemDistanceKm({ meeting_lat: 59.92, meeting_lng: 10.76 }, { lat: null, lng: null }), null);
   const km = itemDistanceKm({ meeting_lat: 59.92, meeting_lng: 10.76 }, pin);
   assert.ok(km > 0.5 && km < 1.5);
+});
+
+test('city-center fallback enables instant slider filtering and distance readouts without a manual pin', () => {
+  const noPin = { radiusKm: 1, lat: null, lng: null };
+  const closeOslo = { city: 'Oslo', meeting_lat: 59.916, meeting_lng: 10.755 };
+  const farOslo = { city: 'Oslo', meeting_lat: 59.96, meeting_lng: 10.75 };
+
+  assert.equal(resolveAreaOrigin({ lat: 60.0, lng: 10.5 }, 'Oslo').source, 'pin');
+  assert.equal(resolveAreaOrigin(noPin, 'Oslo').source, 'city');
+  assert.equal(resolveAreaOrigin(noPin, 'Unknownville'), null);
+
+  assert.equal(matchesAreaFilter(closeOslo, noPin, 'Oslo'), true);
+  assert.equal(matchesAreaFilter(farOslo, noPin, 'Oslo'), false);
+  assert.equal(matchesAreaFilter(farOslo, { radiusKm: 10, lat: null, lng: null }, 'Oslo'), true);
+
+  const km = itemDistanceKm(closeOslo, noPin, 'Oslo');
+  assert.ok(km != null && km > 0.1 && km < 1);
+  assert.equal(itemDistanceKm(closeOslo, noPin), null);
+
+  assert.equal(inferDefaultCity([{ city: 'Bergen' }, { city: 'Oslo' }, { city: 'Oslo' }, { city: 'Nowhere' }]), 'Oslo');
+  assert.equal(inferDefaultCity([{ city: 'Nowhere' }]), '');
 });
 

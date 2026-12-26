@@ -11,6 +11,7 @@ import {
   formatDistanceKm,
   formatDistanceRadius,
   getAreaFilter,
+  inferDefaultCity,
   itemDistanceKm,
   matchesAreaFilter,
   saveAreaFilter,
@@ -80,6 +81,7 @@ export async function renderExplore(container, ctx) {
   const allUpcoming = activities
     .filter(a => isPublicListing(a))
     .sort((a, b) => activityStart(a) - activityStart(b));
+  let effectiveCity = (profile?.home_city || '').trim() || inferDefaultCity(allUpcoming);
   let lastFetchedAt = Date.now();
   let silentRefreshing = false;
 
@@ -157,10 +159,11 @@ export async function renderExplore(container, ctx) {
         <label class="distance-bar-label" for="explore-distance-slider">
           <span>Distance</span>
           <strong id="explore-distance-value">${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}</strong>
+          <span class="distance-live-count" id="explore-distance-count"></span>
         </label>
         <button type="button" class="distance-pin-btn" id="explore-area-pin">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-          <span id="explore-area-pin-label">${escapeHtml(areaFilter.lat != null && areaFilter.lng != null ? 'Chosen pin' : (profile?.home_city || 'Set pin'))}</span>
+          <span id="explore-area-pin-label">${escapeHtml(areaFilter.lat != null && areaFilter.lng != null ? 'Chosen pin' : (effectiveCity || 'Set pin'))}</span>
         </button>
       </div>
       <input
@@ -186,6 +189,7 @@ export async function renderExplore(container, ctx) {
   };
   const distanceSlider = container.querySelector('#explore-distance-slider');
   const distanceValue = container.querySelector('#explore-distance-value');
+  const distanceCount = container.querySelector('#explore-distance-count');
   const areaPinBtn = container.querySelector('#explore-area-pin');
   const areaPinLabel = container.querySelector('#explore-area-pin-label');
 
@@ -198,7 +202,7 @@ export async function renderExplore(container, ctx) {
     distanceValue.textContent = label;
     areaPinLabel.textContent = areaFilter.lat != null && areaFilter.lng != null
       ? 'Chosen pin'
-      : (profile?.home_city || 'Set pin');
+      : (effectiveCity || 'Set pin');
   }
   syncSliderVisual();
 
@@ -482,12 +486,15 @@ export async function renderExplore(container, ctx) {
     clearBtn.classList.toggle('hidden', !exploreState.search);
 
     const today = localDateISO(0);
-    const upcoming = allUpcoming.filter(a => matchesAreaFilter(a, areaFilter, profile?.home_city));
+    const upcoming = allUpcoming.filter(a => matchesAreaFilter(a, areaFilter, effectiveCity));
     const searchMatched = upcoming.filter(a => matchesSearch(a, exploreState.search) && matchesActivityCategories(a, exploreState.categories) && matchesActivityTone(a, exploreState.selectedTone));
     const visible = searchMatched.filter(a => matchesDateFilter(a.activity_date, exploreState.selectedDate, today));
     const isSpecificDate = !DATE_PRESETS.some(p => p.key === exploreState.selectedDate);
     const activeLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
 
+    if (distanceCount) {
+      distanceCount.textContent = areaFilter.radiusKm ? `· ${visible.length} shown` : '';
+    }
     dateLabel.textContent = activeLabel;
     dateCount.textContent = String(visible.length);
     dateToggle.classList.toggle('is-filtered', exploreState.selectedDate !== 'ALL');
@@ -518,8 +525,8 @@ export async function renderExplore(container, ctx) {
           visible.length === 0
             ? renderSmartEmptyState(searchMatched.length, Boolean(areaFilter.radiusKm && allUpcoming.length > upcoming.length))
             : groupByDate
-              ? renderGroupedByDate(visible, user?.id, expandedIds, areaFilter)
-              : visible.map(activity => renderBookingCard(activity, user?.id, expandedIds.has(activity.id), areaFilter)).join('')
+              ? renderGroupedByDate(visible, user?.id, expandedIds, areaFilter, effectiveCity)
+              : visible.map(activity => renderBookingCard(activity, user?.id, expandedIds.has(activity.id), areaFilter, effectiveCity)).join('')
         }
       </div>
     `;
@@ -658,6 +665,8 @@ export async function renderExplore(container, ctx) {
         .filter(a => isPublicListing(a))
         .sort((a, b) => activityStart(a) - activityStart(b));
       allUpcoming.splice(0, allUpcoming.length, ...sorted);
+      effectiveCity = (profile?.home_city || '').trim() || inferDefaultCity(allUpcoming);
+      syncSliderVisual();
       lastFetchedAt = Date.now();
       categoryPicker.refresh();
       updateResults();
@@ -671,7 +680,7 @@ export async function renderExplore(container, ctx) {
   updateResults();
 }
 
-function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter = null) {
+function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter = null, fallbackCity = '') {
   let lastDate = '';
   return list
     .map((a) => {
@@ -680,19 +689,19 @@ function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter =
           ? `<h2 class="date-group-heading">${escapeHtml(formatFriendlyDate(a.activity_date))}</h2>`
           : '';
       lastDate = a.activity_date;
-      return heading + renderBookingCard(a, userId, expandedIds.has(a.id), areaFilter);
+      return heading + renderBookingCard(a, userId, expandedIds.has(a.id), areaFilter, fallbackCity);
     })
     .join('');
 }
 
-function renderBookingCard(a, userId, expanded = false, areaFilter = null) {
+function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallbackCity = '') {
   const joined = Boolean(a.my_participation);
   const full = a.participant_count >= a.max_people;
   const spotsLeft = Math.max(0, a.max_people - a.participant_count);
   const cats = getActivityCategories(a);
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
-  const distKm = itemDistanceKm(a, areaFilter);
+  const distKm = itemDistanceKm(a, areaFilter, fallbackCity);
   const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
   const startsSoon = formatStartsSoon(a);
 
@@ -706,7 +715,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null) {
 
       <div class="booking-body">
         <h3 class="booking-title">${escapeHtml(a.title)}</h3>
-        <div class="booking-spot">${spotLine}${distLabel ? ` <span class="booking-dist">· ${escapeHtml(distLabel)}</span>` : ''}</div>
+        <div class="booking-spot">${spotLine}${distLabel ? ` · <span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>
         ${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
         <div class="booking-footer">
           <div class="row-wrap" style="gap:4px;">
@@ -729,7 +738,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null) {
     <div class="compact-card-body stack-sm">
       ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
       ${a.host_name ? `<div class="host-chip">${renderAvatar(a.host_name, 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(a.host_name)}</strong></span></div>` : ''}
-      <p class="card-meta compact-copy">${spotLine} · ${a.participant_count} / ${a.max_people} people</p>
+      <p class="card-meta compact-copy">${spotLine}${distLabel ? ` · <strong class="booking-dist">${escapeHtml(distLabel)} away</strong>` : ''} · ${a.participant_count} / ${a.max_people} people</p>
       ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs tone-${getCategoryTone(c)}">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
       <div class="row-between">
         ${!joined && !full && a.creator_id !== userId

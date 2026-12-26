@@ -32,15 +32,90 @@ export function formatDistanceKm(km) {
   return `${Math.round(value)} km`;
 }
 
-export function itemDistanceKm(item, filter) {
-  if (!item || !filter || filter.lat == null || filter.lng == null) return null;
+export const CITY_COORDS = {
+  oslo: [59.9139, 10.7522],
+  bergen: [60.3913, 5.3221],
+  trondheim: [63.4305, 10.3951],
+  stavanger: [58.9700, 5.7331],
+  'tromsø': [69.6492, 18.9553],
+  tromso: [69.6492, 18.9553],
+  drammen: [59.7440, 10.2045],
+  kristiansand: [58.1599, 8.0182],
+  fredrikstad: [59.2181, 10.9298],
+  sandnes: [58.8524, 5.7352],
+  'ålesund': [62.4722, 6.1495],
+  alesund: [62.4722, 6.1495],
+  'bodø': [67.2804, 14.4049],
+  bodo: [67.2804, 14.4049],
+  'lillestrøm': [59.9559, 11.0504],
+  lillestrom: [59.9559, 11.0504],
+  'bærum': [59.8946, 10.5270],
+  baerum: [59.8946, 10.5270],
+  asker: [59.8347, 10.4366],
+  stockholm: [59.3293, 18.0686],
+  gothenburg: [57.7089, 11.9746],
+  'göteborg': [57.7089, 11.9746],
+  goteborg: [57.7089, 11.9746],
+  'malmö': [55.6050, 13.0038],
+  malmo: [55.6050, 13.0038],
+  uppsala: [59.8586, 17.6389],
+  copenhagen: [55.6761, 12.5683],
+  'københavn': [55.6761, 12.5683],
+  kobenhavn: [55.6761, 12.5683],
+  aarhus: [56.1629, 10.2039],
+  helsinki: [60.1699, 24.9384],
+  reykjavik: [64.1466, -21.9426],
+  london: [51.5072, -0.1276],
+  berlin: [52.5200, 13.4050],
+  amsterdam: [52.3676, 4.9041],
+  paris: [48.8566, 2.3522],
+  'new york': [40.7128, -74.0060],
+  'san francisco': [37.7749, -122.4194],
+};
+
+export function cityCoordinates(city) {
+  const key = String(city || '').trim().toLowerCase();
+  if (!key || !Object.hasOwn(CITY_COORDS, key)) return null;
+  const [lat, lng] = CITY_COORDS[key];
+  return { lat, lng };
+}
+
+export function resolveAreaOrigin(filter, fallbackCity = '') {
+  if (filter?.lat != null && filter?.lng != null && Number.isFinite(Number(filter.lat)) && Number.isFinite(Number(filter.lng))) {
+    return { lat: Number(filter.lat), lng: Number(filter.lng), source: 'pin' };
+  }
+  const city = cityCoordinates(fallbackCity);
+  if (city) return { ...city, source: 'city' };
+  return null;
+}
+
+export function inferDefaultCity(items = []) {
+  const counts = new Map();
+  let bestCity = '';
+  let bestCount = 0;
+  for (const item of items) {
+    const raw = String(item?.city || '').trim();
+    if (!raw || !cityCoordinates(raw)) continue;
+    const key = raw.toLowerCase();
+    const next = (counts.get(key)?.count || 0) + 1;
+    const label = counts.get(key)?.label || raw;
+    counts.set(key, { count: next, label });
+    if (next > bestCount) {
+      bestCount = next;
+      bestCity = label;
+    }
+  }
+  return bestCity;
+}
+
+export function itemDistanceKm(item, filter, fallbackCity = '') {
+  const origin = resolveAreaOrigin(filter, fallbackCity);
+  if (!item || !origin) return null;
   if (item.meeting_lat == null || item.meeting_lng == null) return null;
-  const lat1 = Number(filter.lat);
-  const lng1 = Number(filter.lng);
   const lat2 = Number(item.meeting_lat);
   const lng2 = Number(item.meeting_lng);
-  if (![lat1, lng1, lat2, lng2].every(Number.isFinite)) return null;
-  return haversineKm(lat1, lng1, lat2, lng2);
+  if (!Number.isFinite(lat2) || !Number.isFinite(lng2)) return null;
+  return haversineKm(origin.lat, origin.lng, lat2, lng2);
 }
 
 const DEFAULT_FILTER = { radiusKm: null, lat: null, lng: null };
@@ -93,14 +168,14 @@ export function describeAreaFilter(filter, fallbackCity = '') {
 export function matchesAreaFilter(item, filter, fallbackCity = '') {
   if (!filter?.radiusKm) return true;
   if (!item) return true;
-  const hasFilterPin = filter.lat != null && filter.lng != null;
-  if (hasFilterPin && item.meeting_lat != null && item.meeting_lng != null) {
-    return haversineKm(filter.lat, filter.lng, Number(item.meeting_lat), Number(item.meeting_lng)) <= filter.radiusKm;
+  const origin = resolveAreaOrigin(filter, fallbackCity);
+  if (origin && item.meeting_lat != null && item.meeting_lng != null) {
+    return haversineKm(origin.lat, origin.lng, Number(item.meeting_lat), Number(item.meeting_lng)) <= filter.radiusKm;
   }
   const targetCity = String(fallbackCity || '').trim().toLowerCase();
   const itemCity = String(item.city || '').trim().toLowerCase();
   if (targetCity && itemCity) return itemCity === targetCity;
-  if (hasFilterPin || targetCity) return false;
+  if (origin || targetCity) return false;
   return true;
 }
 
