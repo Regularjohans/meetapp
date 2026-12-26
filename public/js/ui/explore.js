@@ -4,7 +4,7 @@ import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivityTone } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { SHARE_ICON, renderAvatar, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
@@ -738,7 +738,10 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
     <div class="compact-card-body stack-sm">
       ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
       ${a.host_name ? `<div class="host-chip">${renderAvatar(a.host_name, 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(a.host_name)}</strong></span></div>` : ''}
-      <p class="card-meta compact-copy">${spotLine}${distLabel ? ` · <strong class="booking-dist">${escapeHtml(distLabel)} away</strong>` : ''} · ${a.participant_count} / ${a.max_people} people</p>
+      <div class="card-spot-row">
+        <p class="card-meta compact-copy">${spotLine}${distLabel ? ` · <strong class="booking-dist">${escapeHtml(distLabel)} away</strong>` : ''} · ${a.participant_count} / ${a.max_people} people</p>
+        ${renderOpenInMapsLink(a)}
+      </div>
       ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs tone-${getCategoryTone(c)}">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
       <div class="row-between">
         ${!joined && !full && a.creator_id !== userId

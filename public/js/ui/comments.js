@@ -4,7 +4,7 @@ import { store } from '../store.js';
 import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
-import { SHARE_ICON, renderAvatar, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 const PAGE_SIZE = 50;
 const MAX_BODY = 2000;
@@ -100,9 +100,6 @@ export async function renderComments(container, ctx) {
     if (!current()) return;
     const place = [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
     const isHost = user && activity.creator_id === user.id;
-    const hasPin = activity.meeting_lat != null && activity.meeting_lng != null
-      && Number.isFinite(Number(activity.meeting_lat)) && Number.isFinite(Number(activity.meeting_lng))
-      && Math.abs(Number(activity.meeting_lat)) <= 90 && Math.abs(Number(activity.meeting_lng)) <= 180;
     const canJoin = isCurrentActivity(activity) && !joined();
     const full = activity.participant_count >= activity.max_people;
     const names = (activity.participants || []).filter(p => !['left', 'walked_away'].includes(p.status)).map(p => p.display_name).filter(Boolean);
@@ -123,7 +120,7 @@ export async function renderComments(container, ctx) {
       </div>
       <p class="meetup-place"><strong>${escapeHtml(formatFriendlyDate(activity.activity_date))} · ${escapeHtml(String(activity.start_time || '').slice(0, 5))}–${escapeHtml(String(activity.end_time || '').slice(0, 5))}</strong></p>
       <p class="meetup-place">${escapeHtml(place)}</p>
-      ${hasPin ? `<a class="btn-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${Number(activity.meeting_lat)},${Number(activity.meeting_lng)}`)}" target="_blank" rel="noopener noreferrer">Open in maps</a>` : ''}
+      ${renderOpenInMapsLink(activity)}
       ${activity.description ? `<p class="comment-body">${escapeHtml(activity.description)}</p>` : ''}
       <div class="row-wrap">${(activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean).map(category => `<span class="pill pill-xs tone-${getCategoryTone(category)}">${escapeHtml(category)}</span>`).join('')}</div>
       <div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${activity.participant_count}/${activity.max_people} joined</span></div>

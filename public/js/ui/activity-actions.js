@@ -2,6 +2,26 @@ import { escapeHtml, formatFriendlyDate } from '../constants.js';
 import { store } from '../store.js';
 
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
+export const MAP_PIN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
+
+export function buildMapsUrl(activity) {
+  if (!activity) return null;
+  const lat = activity.meeting_lat != null ? Number(activity.meeting_lat) : NaN;
+  const lng = activity.meeting_lng != null ? Number(activity.meeting_lng) : NaN;
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+  }
+  const spot = String(activity.meeting_spot || '').trim();
+  if (!spot) return null;
+  const city = String(activity.city || '').trim();
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([spot, city].filter(Boolean).join(', '))}`;
+}
+
+export function renderOpenInMapsLink(activity) {
+  const url = buildMapsUrl(activity);
+  if (!url) return '';
+  return `<a class="btn-link inline-map-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${MAP_PIN_ICON}<span>Open in maps</span></a>`;
+}
 
 const AVATAR_TONES = ['green', 'teal', 'amber', 'blue', 'plum', 'brown'];
 

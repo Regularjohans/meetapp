@@ -4,7 +4,7 @@ import { activityStart, formatStartsSoon, partitionMeetups } from '../activity-o
 import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
-import { SHARE_ICON, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 let refreshTimer = null;
 let activeGeneration = 0;
@@ -226,7 +226,6 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
   const status = confirmed ? 'Together' : mine.checked_in_at ? 'Waiting for confirmation' : others.length ? 'Ready to meet' : 'Waiting for someone to join';
   const statusTone = confirmed ? 'tone-green' : mine.checked_in_at ? 'tone-amber' : others.length ? 'tone-teal' : 'pill-neutral';
   const startsSoon = !past ? (activityStart(a) <= Date.now() ? 'Happening now' : formatStartsSoon(a)) : '';
-  const hasPin = a.meeting_lat != null && a.meeting_lng != null && Number.isFinite(Number(a.meeting_lat)) && Number.isFinite(Number(a.meeting_lng));
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   const next = past ? 'The scheduled time has passed. You can still finish or leave this meetup.' : confirmed ? 'Enjoy your time together. Tap complete when you’re done.' : !others.length ? 'Your activity is in Activities. Check back here for anyone who joins.' : mine.checked_in_at ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.' : 'When you’re together, both tap “We’ve met” to confirm.';
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
@@ -243,7 +242,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     </summary>
     <div class="compact-card-body stack-sm">
     <p class="meetup-place">${escapeHtml(place)}</p>
-    ${hasPin ? `<a class="btn-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${Number(a.meeting_lat)},${Number(a.meeting_lng)}`)}" target="_blank" rel="noopener noreferrer">Open in maps</a>` : ''}
+    ${renderOpenInMapsLink(a)}
     ${others.length ? `<p class="meetup-people">With ${others.map(p => escapeHtml(p.display_name || 'a participant')).join(', ')}</p>` : ''}
     <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button><button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share</span></button>${renderActivityOwnerActions(a, uid)}</div>
     <p class="meetup-next">${next}</p>
