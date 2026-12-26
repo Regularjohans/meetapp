@@ -1,5 +1,5 @@
-import { CATEGORIES, CATEGORY_GROUPS, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml } from '../constants.js';
-import { getCategoryTone, normalizeCategoryTag, searchCategories } from '../categories.js';
+import { CATEGORIES, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml } from '../constants.js';
+import { PICKER_TONE_TABS, buildCategoryPickerSections, getCategoryFilterTones, getCategoryTone, normalizeCategoryTag, searchCategories } from '../categories.js';
 
 const mountedPickers = new Set();
 const CHEVRON_ICON = '<svg class="icon-svg picker-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -18,6 +18,7 @@ export function mountCategoryPicker(container, {
   const controller = new AbortController();
   const { signal } = controller;
   let open = false;
+  let activeTone = '';
   const excluded = new Set([...HIDDEN_CATEGORIES, ...exclude]);
   const predefinedLower = new Set(CATEGORIES.map(category => category.toLowerCase()));
   container.classList.add('category-picker');
@@ -36,6 +37,13 @@ export function mountCategoryPicker(container, {
         <input id="${id}-search" class="input search-input" type="search" placeholder="Search categories" autocomplete="off" />
         <button type="button" class="search-clear-btn hidden" data-category-search-clear aria-label="Clear category search">${CLOSE_ICON}</button>
       </div>
+      <div class="category-tone-tabs" data-category-tone-tabs role="group" aria-label="Filter categories by color group">
+        ${PICKER_TONE_TABS.map(tab => `
+          <button type="button" class="category-tone-tab ${tab.tone ? `tone-${tab.tone}` : 'tone-all'} ${tab.key === '' ? 'is-active' : ''}" data-picker-tone="${tab.key}" aria-pressed="${tab.key === ''}">
+            ${tab.tone ? `<span class="category-option-dot tone-${tab.tone}" aria-hidden="true"></span>` : ''}
+            <span>${escapeHtml(tab.label)}</span>
+          </button>`).join('')}
+      </div>
       <div class="category-options" data-category-options></div>
       <p class="hint compact-copy hidden" data-category-limit role="status"></p>
     </div>`;
@@ -45,6 +53,7 @@ export function mountCategoryPicker(container, {
   const input = container.querySelector(`#${id}-search`);
   const searchClear = container.querySelector('[data-category-search-clear]');
   const selection = container.querySelector('[data-category-selection]');
+  const toneTabs = container.querySelector('[data-category-tone-tabs]');
   const options = container.querySelector('[data-category-options]');
   const clearButton = container.querySelector('[data-category-clear]');
   const limitNotice = container.querySelector('[data-category-limit]');
@@ -58,9 +67,19 @@ export function mountCategoryPicker(container, {
     clearButton?.classList.toggle('hidden', selected.size === 0);
   }
 
+  function syncToneTabs() {
+    toneTabs.classList.toggle('hidden', Boolean(input.value.trim()));
+    toneTabs.querySelectorAll('[data-picker-tone]').forEach(btn => {
+      const active = btn.dataset.pickerTone === activeTone;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+
   function renderOptions() {
     const focused = options.contains(document.activeElement) ? document.activeElement.value : null;
     const rawQuery = input.value.replace(/\s+/g, ' ').trim();
+    const effectiveTone = rawQuery ? '' : activeTone;
     const extraRaw = typeof extraCategories === 'function' ? extraCategories() : extraCategories;
     const extraPool = [];
     const extraSeen = new Set();
@@ -92,18 +111,26 @@ export function mountCategoryPicker(container, {
       : customInvalid
         ? `<p class="hint compact-copy category-no-options">${rawQuery.includes('#') ? 'Leave out # in custom categories.' : `Keep custom categories within ${MAX_CATEGORY_LENGTH} characters.`}</p>`
         : '';
-    const predefinedHtml = CATEGORY_GROUPS.map((group, groupIndex) => {
-      const categories = group.categories.filter(category => matches.has(category));
-      if (!categories.length) return '';
-      return `<fieldset class="category-option-group"><legend>${escapeHtml(group.label)}</legend>
-        ${categories.map((category, index) => `<label class="category-option" for="${id}-option-${groupIndex}-${index}">
+    const sections = buildCategoryPickerSections(matches, effectiveTone);
+    const predefinedHtml = sections.map((section, groupIndex) => `
+      <fieldset class="category-option-group">
+        <legend class="category-group-legend">
+          <span class="category-option-label">
+            <span class="category-option-dot tone-${section.tone}" aria-hidden="true"></span>
+            <span>${escapeHtml(section.label)}</span>
+          </span>
+          <span class="category-group-count">${section.categories.length}</span>
+        </legend>
+        ${section.categories.map((category, index) => `<label class="category-option" for="${id}-option-${groupIndex}-${index}">
           <span class="category-option-label"><span class="category-option-dot tone-${getCategoryTone(category)}" aria-hidden="true"></span><span>${escapeHtml(category)}</span></span>
           <input id="${id}-option-${groupIndex}-${index}" type="checkbox" value="${escapeHtml(category)}" data-category-option="${escapeHtml(category)}" ${selected.has(category) ? 'checked' : ''} ${atLimit && !selected.has(category) ? 'disabled' : ''} />
-        </label>`).join('')}</fieldset>`;
-    }).join('');
-    const customMatched = extraPool.filter(category => matches.has(category)).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+        </label>`).join('')}
+      </fieldset>`).join('');
+    const customMatched = extraPool
+      .filter(category => matches.has(category) && (!effectiveTone || getCategoryFilterTones(category).includes(effectiveTone)))
+      .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
     const customHtml = customMatched.length
-      ? `<fieldset class="category-option-group"><legend>Custom</legend>
+      ? `<fieldset class="category-option-group"><legend class="category-group-legend"><span class="category-option-label"><span class="category-option-dot tone-stone" aria-hidden="true"></span><span>Custom</span></span><span class="category-group-count">${customMatched.length}</span></legend>
         ${customMatched.map((category, index) => `<label class="category-option" for="${id}-custom-${index}">
           <span class="category-option-label"><span class="category-option-dot tone-${getCategoryTone(category)}" aria-hidden="true"></span><span>${escapeHtml(category)}</span></span>
           <input id="${id}-custom-${index}" type="checkbox" value="${escapeHtml(category)}" data-category-option="${escapeHtml(category)}" ${selected.has(category) ? 'checked' : ''} ${atLimit && !selected.has(category) ? 'disabled' : ''} />
@@ -111,6 +138,7 @@ export function mountCategoryPicker(container, {
       : '';
     options.innerHTML = `${addMarkup}${predefinedHtml}${customHtml}` || '<p class="hint category-no-options">No categories found.</p>';
     searchClear.classList.toggle('hidden', !input.value);
+    syncToneTabs();
     limitNotice.classList.toggle('hidden', !atLimit);
     limitNotice.textContent = atLimit ? `Choose up to ${maximum} categories.` : '';
     if (focused) options.querySelector(`input[value="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
@@ -118,6 +146,7 @@ export function mountCategoryPicker(container, {
 
   function setOpen(value, returnFocus = false) {
     open = value;
+    if (!open) activeTone = '';
     trigger.setAttribute('aria-expanded', String(open));
     panel.classList.toggle('hidden', !open);
     if (open) {
@@ -136,7 +165,17 @@ export function mountCategoryPicker(container, {
   }
 
   trigger.addEventListener('click', () => setOpen(!open), { signal });
-  input.addEventListener('input', renderOptions, { signal });
+  toneTabs.addEventListener('click', event => {
+    const btn = event.target.closest('[data-picker-tone]');
+    if (!btn) return;
+    activeTone = btn.dataset.pickerTone;
+    renderOptions();
+    options.scrollTop = 0;
+  }, { signal });
+  input.addEventListener('input', () => {
+    if (input.value.trim() && activeTone) activeTone = '';
+    renderOptions();
+  }, { signal });
   searchClear.addEventListener('click', () => {
     input.value = '';
     renderOptions();
@@ -163,6 +202,7 @@ export function mountCategoryPicker(container, {
   }, { signal });
   function clear() {
     selected.clear();
+    activeTone = '';
     input.value = '';
     renderSelection();
     renderOptions();

@@ -1,7 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORY_GROUPS, CATEGORIES, HIDDEN_CATEGORIES, MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH } from '../public/js/constants.js';
-import { QUICK_VIBE_FILTERS, canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivityTone, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
+import { PICKER_TONE_TABS, QUICK_VIBE_FILTERS, buildCategoryPickerSections, canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivityTone, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
 import { activityChanges, normalizeActivity, normalizeNewActivity } from '../public/js/activity-data.js';
 import { DemoStore } from '../public/js/demo-store.js';
 import { LiveStore } from '../public/js/live-store.js';
@@ -261,4 +261,26 @@ test('getCardToneMeta orders urgent red first, skips stone secondary tones, and 
   });
   assert.deepEqual(getCardToneMeta({ categories: ['Horse care', 'Help', 'Waffles', 'Pottery', 'Free'] }).stripeTones, ['brown', 'pink', 'amber']);
   assert.equal(getCardToneMeta({ categories: ['Free'] }).primaryTone, 'stone');
+});
+
+test('category picker groups 300 tags into color sections sorted A-Z and supports tone filtering with crossovers', () => {
+  assert.equal(PICKER_TONE_TABS.length, 9);
+  assert.deepEqual(PICKER_TONE_TABS.map(t => t.key), ['', 'green', 'teal', 'plum', 'amber', 'blue', 'brown', 'pink', 'red']);
+  const sections = buildCategoryPickerSections(searchCategories(''));
+  assert.deepEqual(
+    sections.map(s => s.label),
+    ['Outdoors', 'Physical activity', 'Indoors', 'Food & Drink', 'Social & Nightlife', 'Animals', 'Help', 'Urgent', 'Other', 'People', 'Level', 'Cost', 'Vibe']
+  );
+  const allItems = sections.flatMap(s => s.categories);
+  assert.equal(allItems.length, CATEGORIES.length - HIDDEN_CATEGORIES.size);
+  assert.equal(new Set(allItems).size, allItems.length);
+  const social = sections.find(s => s.label === 'Social & Nightlife').categories;
+  assert.ok(social.indexOf('Clubbing') < social.indexOf('Party'));
+  assert.ok(social.indexOf('Party') < social.indexOf('Rave'));
+  const blueFiltered = buildCategoryPickerSections(searchCategories(''), 'blue');
+  assert.equal(blueFiltered.length, 1);
+  assert.equal(blueFiltered[0].label, 'Social & Nightlife');
+  for (const tag of ['Rave', 'Party', 'Lottery', 'Bingo', 'Bonfire']) {
+    assert.ok(blueFiltered[0].categories.includes(tag), `Missing ${tag} in blue filter`);
+  }
 });
