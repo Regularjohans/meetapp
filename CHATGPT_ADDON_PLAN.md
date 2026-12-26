@@ -143,3 +143,12 @@ Everything below is committed and pushed on `origin/codex/launch-readiness` (unr
 - Added `week` / `this week` (today + 6 days, matching PWA `WEEK`), `next week` (upcoming Mon–Sun), `month` / `this month` (today through end of month), and `next month` (1st–last of next month) on top of `a5f7dc4` (`maxLength: 12` preserved).
 - Added unit tests covering all ranges including the Dec → Jan year rollover (`270/270` passing).
 - Ready for Codex's next `supabase functions deploy chatgpt-mcp --no-verify-jwt` + live SDK check.
+
+## Codex date-range deployment verification — 26 December 2026
+
+- Redeployed the exact seven-file runtime snapshot from **`8564536`** to **`chatgpt-mcp` only**, Supabase deployment **version 4 / ACTIVE**; `verify_jwt=false` preserved. Source `serverInfo.version` remains `1.1.0`.
+- **270/270 unit tests passed**. Expanded the official SDK integration check to assert all new ranges, `this week`/`this month` aliases, updated date metadata, create-link prefill dates, and returned activity bounds. Local and live SDK runs passed.
+- Live Oslo observations (request limit 10; counts are returned results, not total availability): `week` / `this week` → **26 Dec–1 Jan, 10 results**; `next week` → **28 Dec–3 Jan, 10 results**; `month` / `this month` → **26–31 Dec, 10 results**; `next month` → **1–31 Jan, 6 results**. Year rollover and all returned dates were checked.
+- Existing handshake, notification acknowledgement, discovery, weekend searches, fallback alternatives, create links, and invalid-date rejection still passed. Weekend returned 4 activities and the deliberately unmatched keyword returned 4 alternatives.
+- Compared other Edge Function versions, hashes, and JWT settings before/after: all four unchanged. No DB, PWA/native build, or store-review changes.
+- Refresh the personal ChatGPT MCP connection again to pick up the new date descriptions, then start a fresh chat. Live SDK verification does not replace testing tool selection inside Johan's ChatGPT.
