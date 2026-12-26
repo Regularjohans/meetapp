@@ -1,6 +1,7 @@
 import { escapeHtml, uuid } from '../constants.js';
 import { store } from '../store.js';
 import { openModerationModal } from './moderation-modal.js';
+import { renderAvatar } from './activity-actions.js';
 
 const PAGE_SIZE = 50;
 const MORE_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
@@ -17,9 +18,11 @@ export function bindPostComments(card, post, user, ctx) {
       <button type="button" class="btn-link" data-comments-retry>Try again</button></div>
     <form class="stack-sm" data-comment-form>
       <label class="sr-only" for="post-comment-${escapeHtml(post.id)}">Add a comment</label>
-      <textarea class="textarea" id="post-comment-${escapeHtml(post.id)}" name="body" rows="2" maxlength="2000" required placeholder="Add a comment…"></textarea>
+      <div class="comment-composer-row">
+        <textarea class="textarea" id="post-comment-${escapeHtml(post.id)}" name="body" rows="1" maxlength="2000" required placeholder="Add a comment…"></textarea>
+        <button type="submit" class="btn btn-primary btn-sm comment-send-btn">Send</button>
+      </div>
       <p class="comments-error compact-copy hidden" role="alert" data-comment-send-error></p>
-      <button type="submit" class="btn btn-primary btn-sm">Send</button>
     </form>`;
   const list = panel.querySelector('[data-comments-list]');
   const earlier = panel.querySelector('[data-comments-earlier]');
@@ -38,7 +41,7 @@ export function bindPostComments(card, post, user, ctx) {
       const label = Number.isFinite(time.getTime()) ? time.toLocaleString(undefined,
         { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
       return `<article class="post-comment-entry stack-sm" data-comment-id="${escapeHtml(row.id)}">
-        <div class="comments-header"><div class="comment-meta"><strong>${escapeHtml(row.display_name || 'Member')}</strong>
+        <div class="comments-header"><div class="comment-meta">${renderAvatar(row.display_name || 'Member', 'sm')}<strong>${escapeHtml(row.display_name || 'Member')}</strong>
           <time class="hint" datetime="${escapeHtml(row.created_at)}">${escapeHtml(label)}</time></div>
           <details class="comment-menu"><summary aria-label="Comment options for ${escapeHtml(row.display_name || 'Member')}">${MORE_ICON}</summary>
             <div class="comment-actions">${row.author_id === user.id

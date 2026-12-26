@@ -285,8 +285,8 @@ function shareCard(a) {
   return `<details class="disclosure experience-share" data-share-prompt="${escapeHtml(a.id)}"><summary class="btn btn-outline btn-full">Share an experience</summary>
     <div class="stack-md disclosure-body">
       <form data-share-form="${escapeHtml(a.id)}" class="stack-sm">
-        <label for="story-${escapeHtml(a.id)}">How was it?</label>
-        <textarea class="textarea" id="story-${escapeHtml(a.id)}" name="reflection" maxlength="1000" required placeholder="A good walk and a good conversation."></textarea>
+        <label for="story-${escapeHtml(a.id)}">Your experience</label>
+        <textarea class="textarea" id="story-${escapeHtml(a.id)}" name="reflection" maxlength="1000" required placeholder="Tell others what you did — what happened, and did you have fun?"></textarea>
         <button type="submit" class="btn btn-primary">Post experience</button>
         <button type="button" class="btn btn-outline" data-skip="${escapeHtml(a.id)}">Not now</button>
       </form>

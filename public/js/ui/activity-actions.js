@@ -3,6 +3,20 @@ import { store } from '../store.js';
 
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
 
+const AVATAR_TONES = ['green', 'teal', 'amber', 'blue', 'plum', 'brown'];
+
+export function renderAvatar(name, size = 'sm') {
+  const clean = String(name || 'M').trim();
+  const key = (clean || 'm').toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  const tone = AVATAR_TONES[hash % AVATAR_TONES.length];
+  const initial = (clean ? clean.charAt(0) : 'M').toUpperCase();
+  return `<span class="mini-avatar mini-avatar-${size} avatar-tone-${tone}" aria-hidden="true">${escapeHtml(initial)}</span>`;
+}
+
 export async function shareActivity(activity, ctx) {
   if (!activity?.id) return;
   const shareUrl = window.Capacitor?.isNativePlatform?.()

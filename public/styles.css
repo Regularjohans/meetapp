@@ -1676,7 +1676,23 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .comment-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .comment-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .comment-composer{scroll-margin-bottom:calc(var(--nav-height) + 24px)}
+.comment-composer-row{display:flex;align-items:flex-end;gap:8px}
+.comment-composer-row .textarea{flex:1;min-height:40px;max-height:120px;padding:9px 12px;resize:vertical}
+.comment-composer-row .comment-send-btn{flex-shrink:0;min-height:40px;padding:0 16px}
 .comment-entry{scroll-margin-top:calc(76px + env(safe-area-inset-top, 0px))}
+
+/* A3: Warm initial avatars & highlighted last spot */
+.mini-avatar{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#FFFFFF;flex-shrink:0;line-height:1;box-shadow:0 1px 4px rgba(31,41,35,0.14)}
+.mini-avatar-xs{width:20px;height:20px;font-size:0.66rem;font-weight:800}
+.mini-avatar-sm{width:26px;height:26px;font-size:0.76rem;font-weight:800}
+.avatar-tone-green{background:linear-gradient(155deg,#3A734E 0%,#244B32 100%)}
+.avatar-tone-teal{background:linear-gradient(155deg,#1E9494 0%,#106060 100%)}
+.avatar-tone-amber{background:linear-gradient(155deg,#D9853B 0%,#AD5E1F 100%)}
+.avatar-tone-blue{background:linear-gradient(155deg,#4A83B8 0%,#2C5A87 100%)}
+.avatar-tone-plum{background:linear-gradient(155deg,#8A65B0 0%,#5B3B7E 100%)}
+.avatar-tone-brown{background:linear-gradient(155deg,#9C6B46 0%,#6D4426 100%)}
+.host-chip,.post-meta-row{display:flex;align-items:center;gap:6px}
+.spots-urgent-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;background:rgba(251,229,200,0.95);color:#8A420E;border:1px solid rgba(194,118,54,0.35)}
 .comments-error{margin:0;color:var(--danger)}
 
 /* Activity likes stay separate from the card's open action. */

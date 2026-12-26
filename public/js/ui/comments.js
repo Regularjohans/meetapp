@@ -4,7 +4,7 @@ import { store } from '../store.js';
 import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
-import { SHARE_ICON, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 const PAGE_SIZE = 50;
 const MAX_BODY = 2000;
@@ -43,7 +43,7 @@ export async function renderComments(container, ctx) {
   if (!current()) return;
   let activity = activities.find(a => a.id === activityId);
   if (!activity) {
-    container.innerHTML = `<button type="button" class="btn-link back-link" id="comments-back">← ${backLabel}</button>
+    container.innerHTML = `<button type="button" class="back-btn" id="comments-back">${BACK_ICON}<span>${backLabel}</span></button>
       <div class="card"><p>This activity is no longer available.</p></div>`;
     container.querySelector('#comments-back').onclick = () => ctx.navigate(returnTab);
     return;
@@ -83,9 +83,11 @@ export async function renderComments(container, ctx) {
       <div class="stack-sm hidden" id="comments-load-error"><p class="hint comments-error" id="comments-load-message"></p><button type="button" id="comments-retry" class="btn btn-outline btn-sm">Try again</button></div>
       <form id="comment-form" class="card stack-sm comment-composer">
         <label class="sr-only" for="comment-body">Add a comment</label>
-        <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="2" placeholder="Add a comment…">${escapeHtml(draft.body)}</textarea>
+        <div class="comment-composer-row">
+          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="Add a comment…">${escapeHtml(draft.body)}</textarea>
+          <button type="submit" class="btn btn-primary btn-sm comment-send-btn" id="comment-send">Send</button>
+        </div>
         <p id="comment-send-error" class="hint comments-error hidden" role="alert"></p>
-        <button type="submit" class="btn btn-primary" id="comment-send">Send</button>
       </form>` : `
       <div class="card stack-md"><p class="compact-copy">Sign in to read and add comments.</p><button type="button" id="comments-signin" class="btn btn-primary">Continue with Google or Apple</button></div>`}
   `;
@@ -124,7 +126,7 @@ export async function renderComments(container, ctx) {
       ${hasPin ? `<a class="btn-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${Number(activity.meeting_lat)},${Number(activity.meeting_lng)}`)}" target="_blank" rel="noopener noreferrer">Open in maps</a>` : ''}
       ${activity.description ? `<p class="comment-body">${escapeHtml(activity.description)}</p>` : ''}
       <div class="row-wrap">${(activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean).map(category => `<span class="pill pill-xs tone-${getCategoryTone(category)}">${escapeHtml(category)}</span>`).join('')}</div>
-      <p class="hint compact-copy">Hosted by ${escapeHtml(activity.host_name || 'a member')} · ${activity.participant_count}/${activity.max_people} joined</p>
+      <div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${activity.participant_count}/${activity.max_people} joined</span></div>
       ${names.length ? `<p class="meetup-people">${escapeHtml(names.join(', '))}</p>` : ''}
       ${joined() ? `<div class="row-between"><span class="pill">Joined</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
         canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? 'Activity full' : 'Join activity'}</button>` : '<span class="pill pill-neutral">Activity ended</span>'}
@@ -300,7 +302,7 @@ export async function renderComments(container, ctx) {
     list.innerHTML = rows.length ? rows.map(row => {
       const own = row.author_id === user.id;
       return `<article class="card stack-sm comment-entry" data-comment-id="${escapeHtml(row.id)}">
-        <div class="comments-header"><div class="comment-meta"><strong>${escapeHtml(row.display_name || 'Member')}</strong>
+        <div class="comments-header"><div class="comment-meta">${renderAvatar(row.display_name || 'Member', 'sm')}<strong>${escapeHtml(row.display_name || 'Member')}</strong>
           <time class="hint" datetime="${escapeHtml(row.created_at)}">${escapeHtml(commentTime(row.created_at))}${row.updated_at && row.updated_at !== row.created_at ? ' · edited' : ''}</time></div>
           <details class="comment-menu"><summary aria-label="Comment options for ${escapeHtml(row.display_name || 'Member')}">${MORE_ICON}</summary><div class="comment-actions">
             ${own ? `<button type="button" class="btn-link" data-comment-edit="${escapeHtml(row.id)}">Edit</button><button type="button" class="btn-link" data-comment-delete="${escapeHtml(row.id)}">Delete</button>` : `<button type="button" class="btn-link" data-comment-report="${escapeHtml(row.id)}">Report / Block</button>`}
