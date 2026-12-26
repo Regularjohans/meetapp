@@ -270,6 +270,22 @@ export function getCardToneMeta(activity) {
   return { primaryTone, stripeTones, stripeStyle };
 }
 
+export const QUICK_VIBE_FILTERS = [
+  { tone: '', label: 'All' },
+  { tone: 'green', label: 'Outdoors' },
+  { tone: 'amber', label: 'Food & Coffee' },
+  { tone: 'blue', label: 'Active' },
+  { tone: 'plum', label: 'Social' },
+  { tone: 'brown', label: 'Animals' },
+  { tone: 'pink', label: 'Help' },
+  { tone: 'red', label: 'Urgent' },
+];
+
+export function matchesActivityTone(activity, tone) {
+  if (!tone) return true;
+  return getActivityCategories(activity).some(c => getCategoryTone(c) === tone);
+}
+
 export function matchesActivityCategories(activity, selected = []) {
   const categories = new Set(getActivityCategories(activity).map(category => category.toLowerCase()));
   return [...selected].every(category => {
