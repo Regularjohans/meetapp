@@ -1075,6 +1075,22 @@ details.compact-card[open] .post-headline {
   white-space: nowrap;
 }
 
+.card-spot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.inline-map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .distance-live-count {
   font-size: 0.76rem;
   font-weight: 600;
