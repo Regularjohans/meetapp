@@ -4,7 +4,7 @@ import { store } from '../store.js';
 import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
-import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 const PAGE_SIZE = 50;
 const MAX_BODY = 2000;
@@ -120,7 +120,10 @@ export async function renderComments(container, ctx) {
       </div>
       <p class="meetup-place"><strong>${escapeHtml(formatFriendlyDate(activity.activity_date))} · ${escapeHtml(String(activity.start_time || '').slice(0, 5))}–${escapeHtml(String(activity.end_time || '').slice(0, 5))}</strong></p>
       <p class="meetup-place">${escapeHtml(place)}</p>
-      ${renderOpenInMapsLink(activity)}
+      ${(() => {
+        const links = [renderOpenInMapsLink(activity), isCurrentActivity(activity) ? renderAddToCalendarButton(activity) : ''].filter(Boolean);
+        return links.length ? `<div class="inline-action-links">${links.join('')}</div>` : '';
+      })()}
       ${activity.description ? `<p class="comment-body">${escapeHtml(activity.description)}</p>` : ''}
       <div class="row-wrap">${(activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean).map(category => `<span class="pill pill-xs tone-${getCategoryTone(category)}">${escapeHtml(category)}</span>`).join('')}</div>
       <div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${activity.participant_count}/${activity.max_people} joined</span></div>
@@ -132,6 +135,7 @@ export async function renderComments(container, ctx) {
     bindActivityLike(container.querySelector('[data-like-activity]'), activity, user, ctx, { from: returnTab });
     const editButton = container.querySelector('[data-edit-activity]');
     if (editButton) editButton.id = 'comments-edit-activity';
+    bindAddToCalendarButtons(container.querySelector('#comments-activity'), [activity], ctx);
     bindActivityOwnerActions(container.querySelector('#comments-activity'), [activity], user, ctx, { from: returnTab });
     const commentButton = container.querySelector('#comments-focus');
     if (commentButton) commentButton.onclick = () => container.querySelector('#comment-body')?.focus();

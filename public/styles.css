@@ -1083,6 +1083,13 @@ details.compact-card[open] .post-headline {
   gap: 4px 12px;
 }
 
+.inline-action-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
 .inline-map-link {
   display: inline-flex;
   align-items: center;
