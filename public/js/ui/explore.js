@@ -588,7 +588,7 @@ export async function renderExplore(container, ctx) {
               <button type="button" class="btn btn-primary btn-full" id="joined-prompt-comment">Say hi in comments</button>
               <div class="row-wrap">
                 ${canCal ? `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="joined-prompt-calendar">${CALENDAR_PLUS_ICON}<span>Add to calendar</span></button>` : ''}
-                <button type="button" class="btn btn-outline btn-sm" id="joined-prompt-done">Done</button>
+                <button type="button" class="btn btn-outline btn-sm" id="joined-prompt-skip">Skip</button>
               </div>
             </div>
           </div>`);
@@ -600,7 +600,7 @@ export async function renderExplore(container, ctx) {
           dialog?.querySelector('#joined-prompt-calendar')?.addEventListener('click', () => {
             if (joinedActivity) downloadActivityIcs(joinedActivity, ctx);
           });
-          dialog?.querySelector('#joined-prompt-done')?.addEventListener('click', () => ctx.closeModal());
+          dialog?.querySelector('#joined-prompt-skip')?.addEventListener('click', () => ctx.closeModal());
         } catch (err) {
           ctx.showToast(err.message || 'Could not join activity.', true);
           btn.disabled = false;
