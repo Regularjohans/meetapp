@@ -267,6 +267,7 @@ export async function renderMe(container, ctx) {
           display_name: profileForm.display_name.value,
           home_city: profileForm.home_city.value,
         });
+        ctx.refreshProfileBadge?.();
         ctx.showToast('Profile saved.');
         renderMe(container, ctx);
       } catch (err) {

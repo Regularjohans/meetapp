@@ -16,8 +16,35 @@ const modeBadgeEl = document.getElementById('mode-badge');
 const modalRoot = document.getElementById('modal-root');
 const toastRoot = document.getElementById('toast-root');
 const profileButton = document.getElementById('profile-button');
+const defaultProfileIcon = profileButton.innerHTML;
 const navButtons = Array.from(document.querySelectorAll('.nav-tab'));
 const bottomNav = document.querySelector('.bottom-nav');
+
+async function refreshProfileBadge() {
+  try {
+    const user = await store.getSessionUser().catch(() => null);
+    if (!user && !store.isDemoMode()) {
+      profileButton.innerHTML = defaultProfileIcon;
+      profileButton.classList.remove('has-avatar');
+      profileButton.setAttribute('aria-label', 'Profile');
+      return;
+    }
+    const profile = await store.getProfile().catch(() => null);
+    const name = String(profile?.display_name || '').trim();
+    const initial = name ? name.charAt(0).toUpperCase() : '';
+    if (initial) {
+      profileButton.innerHTML = `<span class="profile-avatar-initial" aria-hidden="true">${escapeHtml(initial)}</span>`;
+      profileButton.classList.add('has-avatar');
+      profileButton.setAttribute('aria-label', `Profile (${name})`);
+    } else {
+      profileButton.innerHTML = defaultProfileIcon;
+      profileButton.classList.remove('has-avatar');
+      profileButton.setAttribute('aria-label', 'Profile');
+    }
+  } catch {
+    // Never block rendering or throw on optional avatar refresh.
+  }
+}
 
 let currentTab = 'explore';
 let pendingAuthRedirect = null;
@@ -121,6 +148,7 @@ async function renderRoute(tab, params = {}) {
     },
     onJoined: () => registerPushAfterJoin(store).catch(() => {}),
     refreshNotifications: () => commentNotifications.refresh(),
+    refreshProfileBadge: () => { refreshProfileBadge(); },
     showToast,
     showModal,
     closeModal,
@@ -241,6 +269,7 @@ async function bootstrap() {
       pendingAuthRedirect = null;
       try { sessionStorage.removeItem('pending-route'); } catch {}
       commentNotifications.start().catch(() => {});
+      refreshProfileBadge();
       if (!booting && newSignIn) showToast('Signed in! Welcome to Wanna Join?');
       if (booting) bootTarget = target;
       else navigate(target.tab, target.params);
@@ -255,6 +284,7 @@ async function bootstrap() {
         try { sessionStorage.removeItem('pending-route'); } catch {}
       }
       commentNotifications.stop();
+      refreshProfileBadge();
       if (!booting) navigate('me');
     }
   });
@@ -270,6 +300,7 @@ async function bootstrap() {
 
   const user = await store.init();
   signedInUserId = user?.id || (await store.getSessionUser())?.id || null;
+  refreshProfileBadge();
   navButtons.forEach(btn => { btn.disabled = false; });
   profileButton.disabled = false;
   registerServiceWorker();
