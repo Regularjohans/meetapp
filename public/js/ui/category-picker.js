@@ -297,7 +297,7 @@ export function mountCategoryPicker(container, {
       .filter(category => matches.has(category) && (!effectiveTone || getCategoryFilterTones(category).includes(effectiveTone)))
       .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
     const customHtml = customMatched.length
-      ? `<fieldset class="category-option-group"><legend class="category-group-legend"><span class="category-option-label"><span class="category-option-dot tone-stone" aria-hidden="true"></span><span>Custom</span></span><span class="category-group-count">${customMatched.length}</span></legend>
+      ? `<fieldset class="category-option-group"><legend class="category-group-legend"><span class="category-option-label"><span class="category-option-dot tone-rainbow" aria-hidden="true"></span><span>Custom</span></span><span class="category-group-count">${customMatched.length}</span></legend>
         ${customMatched.map((category, index) => `<label class="category-option" for="${id}-custom-${index}">
           <span class="category-option-label"><span class="category-option-dot tone-${getCategoryTone(category)}" aria-hidden="true"></span><span>${escapeHtml(category)}</span></span>
           <input id="${id}-custom-${index}" type="checkbox" value="${escapeHtml(category)}" data-category-option="${escapeHtml(category)}" ${selected.has(category) ? 'checked' : ''} ${atLimit && !selected.has(category) ? 'disabled' : ''} />

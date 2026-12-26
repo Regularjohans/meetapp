@@ -1119,6 +1119,7 @@ details.compact-card[open] .post-headline {
 .tone-red   { background: rgba(252, 214, 210, 0.94); color: #991E17; border: 1px solid rgba(201, 49, 39, 0.34); }
 .tone-pink  { background: rgba(248, 223, 234, 0.92); color: #7E2E51; border: 1px solid rgba(186, 89, 130, 0.28); }
 .tone-stone { background: rgba(234, 230, 223, 0.88); color: #4C463F; border: 1px solid rgba(117, 110, 101, 0.24); }
+.tone-rainbow { background: linear-gradient(115deg, rgba(252, 224, 224, 0.92) 0%, rgba(253, 238, 208, 0.92) 25%, rgba(220, 244, 228, 0.92) 52%, rgba(218, 234, 252, 0.92) 76%, rgba(238, 224, 252, 0.92) 100%); color: #4A2E5C; border: 1px solid rgba(158, 94, 199, 0.30); }
 .booking-time[class*="tone-"] {
   border-radius: 12px;
   border: 0;
@@ -1134,6 +1135,7 @@ details.compact-card[open] .post-headline {
 .booking-time.tone-red   { background: linear-gradient(155deg, #E2473D 0%, #B3261D 100%); box-shadow: 0 3px 10px -2px rgba(179, 38, 29, 0.44); }
 .booking-time.tone-pink  { background: linear-gradient(155deg, #D1729B 0%, #A3456E 100%); box-shadow: 0 3px 8px -2px rgba(163, 69, 110, 0.38); }
 .booking-time.tone-stone { background: linear-gradient(155deg, #8F877D 0%, #625B53 100%); box-shadow: 0 3px 8px -2px rgba(98, 91, 83, 0.32); }
+.booking-time.tone-rainbow { background: linear-gradient(145deg, #D95F76 0%, #D98B45 32%, #479B74 66%, #5B7CC9 100%); box-shadow: 0 3px 10px -2px rgba(126, 84, 168, 0.36); }
 .booking-time .booking-time-end { color: rgba(255, 255, 255, 0.86); opacity: 1; }
 .category-option-label { display: inline-flex; align-items: center; gap: 8px; }
 .category-option-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; border: 0; }
@@ -1146,6 +1148,7 @@ details.compact-card[open] .post-headline {
 .category-option-dot.tone-red   { background: #D1342A; }
 .category-option-dot.tone-pink  { background: #C86C92; }
 .category-option-dot.tone-stone { background: #9A9389; }
+.category-option-dot.tone-rainbow { background: conic-gradient(from 0deg, #E25B5B, #E59846, #D8BE42, #4EA373, #4D88C8, #9B64C8, #E25B5B); }
 
 /* A1: Pinned All + swipeable colored quick-filter vibe chips */
 .quick-vibe-bar {
@@ -1305,6 +1308,8 @@ details.compact-card[open] .post-headline {
 .vibe-tone-red { background: rgba(252, 214, 210, 0.88); color: #991E17; border-color: rgba(201, 49, 39, 0.34); }
 .vibe-tone-red .vibe-dot { background: var(--accent-red); }
 .vibe-tone-red.is-active { background: var(--accent-red); border-color: var(--accent-red); color: #FFFFFF; box-shadow: 0 3px 10px -2px rgba(209, 52, 42, 0.38); }
+.vibe-tone-rainbow .vibe-dot { background: conic-gradient(from 0deg, #E25B5B, #E59846, #D8BE42, #4EA373, #4D88C8, #9B64C8, #E25B5B); }
+.vibe-tone-rainbow.is-active { background: linear-gradient(115deg, #D85C6E 0%, #D98C43 28%, #479A73 58%, #4B7EC2 82%, #8F5EC0 100%); border-color: transparent; color: #FFFFFF; box-shadow: 0 3px 10px -2px rgba(132, 82, 176, 0.38); }
 
 .vibe-chip.is-active .vibe-dot { background: rgba(255, 255, 255, 0.9); }
 
@@ -1318,6 +1323,7 @@ details.compact-card[open] .post-headline {
   --accent-red:   #D1342A;
   --accent-pink:  #C86C92;
   --accent-stone: #9A9389;
+  --accent-rainbow: #9E5EC7;
 }
 .card-tone-green { --stripe-1: var(--accent-green); --card-grad-start: #E1EFE6; --card-grad-mid: #F4F9F5; --card-border: rgba(45, 90, 61, 0.22); --card-shadow: rgba(45, 90, 61, 0.16); }
 .card-tone-teal  { --stripe-1: var(--accent-teal);  --card-grad-start: #D9F0EF; --card-grad-mid: #F2FAFA; --card-border: rgba(21, 122, 122, 0.26); --card-shadow: rgba(21, 122, 122, 0.18); }
@@ -1328,6 +1334,7 @@ details.compact-card[open] .post-headline {
 .card-tone-red   { --stripe-1: var(--accent-red);   --card-grad-start: #FCD7D3; --card-grad-mid: #FEEFEE; --card-border: rgba(209, 52, 42, 0.34); --card-shadow: rgba(209, 52, 42, 0.26); }
 .card-tone-pink  { --stripe-1: var(--accent-pink);  --card-grad-start: #F8E1EB; --card-grad-mid: #FDF5F8; --card-border: rgba(200, 108, 146, 0.26); --card-shadow: rgba(200, 108, 146, 0.20); }
 .card-tone-stone { --stripe-1: var(--accent-stone); --card-grad-start: #EDEAE3; --card-grad-mid: #F8F6F3; --card-border: rgba(142, 135, 125, 0.24); --card-shadow: rgba(117, 110, 101, 0.15); }
+.card-tone-rainbow { --stripe-1: var(--accent-rainbow); --card-grad-start: #F6E6FA; --card-grad-mid: #FDF6F0; --card-border: rgba(158, 94, 199, 0.26); --card-shadow: rgba(132, 82, 176, 0.18); }
 .activity-booking-card[class*="card-tone-"],
 .card.compact-card[class*="card-tone-"],
 #comments-activity[class*="card-tone-"],
@@ -1396,6 +1403,12 @@ details.compact-card[open] .post-headline {
 #comments-activity[data-stripe-count="3"]::before,
 .post-live-card[data-stripe-count="3"]::before {
   background: linear-gradient(to right, var(--stripe-1) 0%, var(--stripe-1) 30%, var(--stripe-2) 36%, var(--stripe-2) 64%, var(--stripe-3) 70%, var(--stripe-3) 100%);
+}
+.activity-booking-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
+.card.compact-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
+#comments-activity.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
+.post-live-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before {
+  background: linear-gradient(90deg, #E25B5B 0%, #E59846 22%, #D4BA3B 42%, #4EA373 62%, #4D88C8 82%, #9B64C8 100%);
 }
 .quick-start-row {
   justify-content: center;
