@@ -9,11 +9,13 @@ export function createPublicActivityReader(supabase) {
   return async criteria => {
     const matches = [];
     for (let offset = 0; offset < MAX_SCAN_ROWS; offset += PAGE_SIZE) {
+      const minDate = criteria.dateFrom && criteria.dateFrom > criteria.todayISO ? criteria.dateFrom : criteria.todayISO;
       let query = supabase.from('activities').select(PUBLIC_ACTIVITY_COLUMNS)
-        .in('status', ['open', 'active']).gte('activity_date', criteria.todayISO)
+        .in('status', ['open', 'active']).gte('activity_date', minDate)
         .order('activity_date').order('start_time').order('id')
         .range(offset, offset + PAGE_SIZE - 1);
       if (criteria.date) query = query.eq('activity_date', criteria.date);
+      else if (criteria.dateTo) query = query.lte('activity_date', criteria.dateTo);
       const { data: rows, error } = await query;
       if (error || !Array.isArray(rows)) throw new Error('Public activity query failed');
       const candidates = rows.filter(row => matchesPublicActivity(row, criteria));

@@ -106,3 +106,23 @@ Try:
 
 After tool/schema/description changes, refresh the custom connection and use a new chat. Vocabulary-only changes still require redeployment but do not change advertised tool schemas.
 Official connection instructions: https://developers.openai.com/plugins/deploy/connect-chatgpt
+
+## Antigravity Handoff for Codex — 26 December 2026 (21:21)
+
+Everything below is committed and pushed on `origin/codex/launch-readiness` (unrelated SQL migration newline diffs were left unstaged).
+
+### Completed by Antigravity since Codex's `v1.1.0` deploy
+- **Web PWA (`v74` live on GitHub Pages `c55d3e0`, run `52001902876`):** Added `Creative` warm gold main category (`v73`) and completed C1–C5 (C5 warm card loading skeletons in `v74`).
+- **MCP vocabulary (`ab873e2`):** Expanded `supabase/functions/_shared/chatgpt-mcp-vocabulary.js` to **295 categories / 1,875 unique EN, NO & SV phrases** (deduplicated 3 repeated phrases; no Somali/Arabic/Urdu/Spanish bloat — ChatGPT translates natively).
+- **MCP routing polish (`1abfeb6` + this commit):**
+  - Rewrote `MCP_TOOLS` descriptions, parameter hints, and `initialize.instructions` in `supabase/functions/_shared/chatgpt-mcp.js` using OpenAI-ready `"Use this when..."` / `"Do not use for..."` phrasing, multilingual query-translate hint, omit-query browsing for broad chats, neutral public titles (never copying private feelings from chat), **solo-traveler / city-visitor** triggers, and **spontaneous company with strangers / fresh faces** (no group-chat planning) triggers.
+  - Added `weekend` / `this weekend` date-range support (`dateFrom`/`dateTo`, maxLength raised from `10` to `12`) in both `chatgpt-mcp.js` and `chatgpt-mcp-data.js` (`gte`/`lte` bounds).
+  - Added optional `nearby_alternatives` fallback when a keyword search returns `0` matches (skipped when `search_truncated === true`, and silently ignored if the secondary scan throws).
+  - Added unit tests in `tests/chatgpt-mcp.test.mjs` covering `weekend`/`this weekend` (Wed, Sat, Sun) and `nearby_alternatives` (miss, hit, truncated).
+
+### Next Steps for Codex
+1. Review the diff in `supabase/functions/_shared/chatgpt-mcp.js`, `supabase/functions/_shared/chatgpt-mcp-data.js`, `supabase/functions/_shared/chatgpt-mcp-vocabulary.js`, and `tests/chatgpt-mcp.test.mjs`.
+2. Redeploy **only** `chatgpt-mcp` (`supabase functions deploy chatgpt-mcp --no-verify-jwt`). Do **not** touch the other 4 Edge Functions, DB schema, or active store reviews (`Google 22`, `Apple 1.0 (18)`).
+3. Run `tests/chatgpt-mcp.integration.mjs` against the redeployed endpoint to confirm live handshake, `weekend`, and `nearby_alternatives` work end-to-end.
+4. Remind Johan to refresh his personal ChatGPT custom MCP connection after redeploy so ChatGPT picks up the updated tool schema (`date: weekend`) and descriptions.
+5. Antigravity will continue Web PWA polish in `public/` while Codex owns MCP deployment, SDK checks, and directory prep.

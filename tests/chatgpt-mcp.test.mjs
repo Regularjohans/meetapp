@@ -208,7 +208,7 @@ function fakeDatabase(pages, counts, failTable) {
     const call = { table }; calls.push(call);
     const chain = { select(columns) { call.columns = columns; return chain; },
       in(column, values) { call.in = [column, values]; return chain; },
-      gte() { return chain; }, order() { return chain; }, eq() { return chain; },
+      gte() { return chain; }, lte() { return chain; }, order() { return chain; }, eq() { return chain; },
       range(start, end) { call.range = [start, end]; return chain; },
       then(resolve) { return Promise.resolve({ data: table === 'activities' ? pages[(call.range?.[0] || 0) / PAGE_SIZE] || [] : counts, error: table === failTable ? new Error('failed') : null }).then(resolve); },
     }; return chain;
@@ -299,4 +299,60 @@ test('editable MCP vocabulary maps every phrase to an existing category without 
       assert.equal(response.body.result.structuredContent.activities.length, 1, `${phrase} → ${category}`);
     }
   }
+});
+
+test('weekend date filter spans upcoming Saturday and Sunday (and Sunday-only on Sunday)', async () => {
+  const rows = [
+    makeRow({ id: 'fri', activity_date: '2026-12-25', start_time: '18:00:00' }),
+    makeRow({ id: 'sat', activity_date: '2026-12-26', start_time: '14:00:00' }),
+    makeRow({ id: 'sun', activity_date: '2026-12-27', start_time: '15:00:00' }),
+    makeRow({ id: 'mon', activity_date: '2026-12-28', start_time: '10:00:00' }),
+  ];
+
+  let wedCaptured;
+  const wed = await search(
+    { date: 'weekend' },
+    { now: new Date('2026-12-23T12:00:00Z'), fetchPublicActivities: async c => { wedCaptured = c; return rows; } }
+  );
+  assert.equal(wedCaptured.dateFrom, '2026-12-26');
+  assert.equal(wedCaptured.dateTo, '2026-12-27');
+  assert.deepEqual(wed.body.result.structuredContent.activities.map(r => r.id), ['sat', 'sun']);
+
+  let satCaptured;
+  await search(
+    { date: 'this weekend' },
+    { now: new Date('2026-12-26T12:00:00Z'), fetchPublicActivities: async c => { satCaptured = c; return rows; } }
+  );
+  assert.equal(satCaptured.dateFrom, '2026-12-26');
+  assert.equal(satCaptured.dateTo, '2026-12-27');
+
+  let sunCaptured;
+  const sun = await search(
+    { date: 'weekend' },
+    { now: new Date('2026-12-27T12:00:00Z'), fetchPublicActivities: async c => { sunCaptured = c; return rows; } }
+  );
+  assert.equal(sunCaptured.dateFrom, '2026-12-27');
+  assert.equal(sunCaptured.dateTo, '2026-12-27');
+  assert.deepEqual(sun.body.result.structuredContent.activities.map(r => r.id), ['sun']);
+});
+
+test('search_activities returns nearby_alternatives when a keyword query has no exact matches', async () => {
+  const rows = [
+    makeRow({ id: 'walk-1', title: 'Fjord walk', categories: ['Walk'], activity_date: '2026-12-27', start_time: '12:00:00' }),
+    makeRow({ id: 'sauna-1', title: 'Harbor sauna', categories: ['Sauna'], activity_date: '2026-12-27', start_time: '15:00:00' }),
+  ];
+
+  const miss = await search({ query: 'padel' }, { fetchPublicActivities: async () => rows });
+  const missContent = miss.body.result.structuredContent;
+  assert.deepEqual(missContent.activities, []);
+  assert.deepEqual(missContent.nearby_alternatives.map(r => r.id), ['walk-1', 'sauna-1']);
+  assert.match(missContent.summary, /alternatives/i);
+  assert.match(missContent.create_url, /Padel/i);
+
+  const hit = await search({ query: 'sauna' }, { fetchPublicActivities: async () => rows });
+  assert.equal(hit.body.result.structuredContent.activities.length, 1);
+  assert.equal(hit.body.result.structuredContent.nearby_alternatives, undefined);
+
+  const trunc = await search({ query: 'padel' }, { fetchPublicActivities: async () => ({ rows: [], truncated: true }) });
+  assert.equal(trunc.body.result.structuredContent.nearby_alternatives, undefined);
 });
