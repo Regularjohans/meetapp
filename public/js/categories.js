@@ -151,6 +151,65 @@ const ALIASES = {
   Journaling: ['writing', 'diary', 'reflection'],
   'Coding / Tech': ['programming', 'developer', 'hackathon', 'code'],
   Brainstorming: ['ideas', 'creative', 'workshop'],
+  Rave: ['techno', 'electronic', 'edm', 'club', 'clubbing', 'nightlife', 'dj'],
+  Party: ['celebration', 'fest', 'nightlife', 'pregame', 'vorspiel', 'house party'],
+  Lottery: ['lotto', 'raffle', 'draw', 'lodd', 'scratch off'],
+  Bingo: ['bingo night', 'numbers game', 'game night'],
+  Clubbing: ['nightclub', 'club', 'nightlife', 'dance floor', 'dj'],
+  Festival: ['music festival', 'festivals', 'summer festival'],
+  'DJ set': ['dj', 'decks', 'mixing', 'electronic', 'house music', 'techno'],
+  'House party': ['home party', 'hjemmefest', 'party'],
+  Pregame: ['vorspiel', 'pre drinks', 'pre-drinks', 'warm up', 'party'],
+  Afterparty: ['nachspiel', 'after party', 'late night', 'party'],
+  'Rooftop hangout': ['rooftop', 'terrace', 'views', 'drinks'],
+  'Pub quiz': ['quiz', 'trivia', 'pub', 'bar'],
+  Improv: ['improvisation', 'comedy', 'acting', 'theater'],
+  Poetry: ['poems', 'spoken word', 'slam poetry', 'writing'],
+  'Music production': ['beats', 'synth', 'ableton', 'fl studio', 'studio'],
+  Choir: ['singing', 'vocals', 'kor', 'harmony'],
+  Filmmaking: ['video', 'short film', 'cinema', 'camera'],
+  Podcasting: ['podcast', 'mic', 'recording', 'audio'],
+  'Art gallery': ['gallery', 'exhibition', 'art show', 'vernissage'],
+  'New in town': ['newcomer', 'expat', 'moved here', 'make friends'],
+  'Car meet': ['cars', 'motorsport', 'drive', 'car enthusiasts'],
+  Poker: ['texas holdem', 'cards', 'card game'],
+  'Dungeons & Dragons': ['dnd', 'd&d', 'rpg', 'tabletop', 'roleplay'],
+  Puzzles: ['jigsaw', 'puzzle'],
+  Lego: ['bricks', 'building', 'model'],
+  Crochet: ['yarn', 'knitting', 'hekle', 'crafts'],
+  'Movie marathon': ['films', 'cinema', 'binge watch', 'movies'],
+  Anime: ['manga', 'japanese animation', 'cosplay'],
+  'Comics / Manga': ['comics', 'graphic novel', 'manga'],
+  'Mini golf': ['minigolf', 'putt putt', 'golf'],
+  'Catan / Strategy games': ['catan', 'strategy', 'board games', 'eurogame'],
+  'VR gaming': ['virtual reality', 'quest', 'vr', 'gaming'],
+  'LAN party': ['pc gaming', 'lan', 'gaming', 'esports'],
+  'Spa / Wellness': ['spa', 'wellness', 'massage', 'relax', 'sauna'],
+  Breathwork: ['breathing', 'wim hof', 'meditation'],
+  Bonfire: ['bål', 'campfire', 'fire pit', 'fire'],
+  'Wild swimming': ['open water', 'lake swim', 'sea swim', 'bading'],
+  Canoeing: ['canoe', 'kano', 'paddling'],
+  'Boat trip': ['boat', 'båttur', 'ferry', 'cruising'],
+  'Northern lights': ['aurora', 'nordlys', 'night sky'],
+  Geocaching: ['treasure hunt', 'gps', 'caching'],
+  'Motorcycle ride': ['motorbike', 'mc', 'biker', 'riding'],
+  'Cabin trip': ['hyttetur', 'hytte', 'cabin', 'weekend trip'],
+  Snowshoeing: ['truger', 'snow', 'winter hike'],
+  'Ice fishing': ['isfiske', 'fishing', 'winter'],
+  'Salsa / Bachata': ['salsa', 'bachata', 'latin dance', 'dancing'],
+  'Jiu-jitsu': ['bjj', 'grappling', 'martial arts'],
+  Floorball: ['innebandy', 'hockey'],
+  'Ice hockey': ['hockey', 'ishockey', 'skating'],
+  Kitesurfing: ['kite', 'kiting', 'surfing'],
+  'Bubble tea': ['boba', 'milk tea', 'tea'],
+  Cocktails: ['drinks', 'mixology', 'bar'],
+  Mocktails: ['non alcoholic', 'zero proof', 'drinks'],
+  'Cat cafe': ['cats', 'coffee', 'katt'],
+  'Shelter volunteering': ['animal shelter', 'dogs', 'cats', 'rescue', 'volunteer'],
+  'Bike repair': ['bicycle', 'sykkel', 'fix bike', 'mechanic'],
+  Tutoring: ['homework help', 'teaching', 'study help', 'mentor'],
+  'Jump start car': ['dead battery', 'car battery', 'startkabler', 'roadside'],
+  'Lost item search': ['lost keys', 'lost phone', 'missing', 'help find'],
 };
 
 const TEAL_CATEGORIES = new Set([
@@ -160,6 +219,9 @@ const TEAL_CATEGORIES = new Set([
   'Squash', 'Football', 'Basketball', 'Volleyball', 'Handball', 'Climbing', 'Bouldering',
   'Skating', 'Ice skating', 'Rollerblading', 'Skateboarding', 'Skiing', 'Snowboarding',
   'Cross-country skiing', 'Golf', 'Disc golf', 'Frisbee', 'Active',
+  'Parkour', 'Jump rope', 'Powerlifting', 'Weightlifting', 'Spinning', 'Zumba',
+  'Salsa / Bachata', 'Swing dancing', 'Ballet', 'Gymnastics', 'Archery', 'Fencing',
+  'Jiu-jitsu', 'Wrestling', 'Rugby', 'Floorball', 'Ice hockey', 'Kitesurfing',
 ]);
 
 const AMBER_CATEGORIES = new Set([
@@ -167,6 +229,8 @@ const AMBER_CATEGORIES = new Set([
   'Picnic', 'Barbecue', 'Tea', 'Ice cream', 'Bakery', 'Street food', 'Pub / Bar',
   'Coffee walk', 'Waffles', 'Pizza', 'Sushi', 'Tacos', 'Ramen', 'Tapas', 'Wine tasting',
   'Craft beer', 'Potluck', 'Farmers market', 'Hot chocolate',
+  'Matcha', 'Bubble tea', 'Smoothies', 'Mocktails', 'Cocktails', 'Burger', 'Pasta',
+  'Dumplings', 'Kebab', 'Dessert', 'Cheese tasting', 'Food truck',
 ]);
 
 const BLUE_CATEGORIES = new Set([
@@ -175,6 +239,9 @@ const BLUE_CATEGORIES = new Set([
   'Shopping', 'Thrifting', 'Flea market', 'Vinyl / Record shop',
   'Explore the city', 'Photography', 'Street photography',
   'Language exchange', 'Networking', 'Social', 'Creative',
+  'Rave', 'Party', 'Lottery', 'Clubbing', 'Festival', 'DJ set', 'House party', 'Pregame',
+  'Afterparty', 'Rooftop hangout', 'Pub quiz', 'Improv', 'Poetry', 'Music production',
+  'Choir', 'Filmmaking', 'Podcasting', 'Art gallery', 'New in town', 'Car meet',
 ]);
 
 const PLUM_CATEGORIES = new Set([
@@ -184,22 +251,29 @@ const PLUM_CATEGORIES = new Set([
   'Bowling', 'Billiards / Pool', 'Darts', 'Escape room', 'Arcade',
   'Art', 'Drawing', 'Painting', 'Sketching', 'Knitting / Crafts', 'Pottery',
   'Woodworking', 'Sewing', 'Museum', 'Theater',
+  'Bingo', 'Poker', 'Dungeons & Dragons', 'Puzzles', 'Lego', 'Origami', 'Embroidery',
+  'Crochet', 'Calligraphy', '3D printing', 'Movie marathon', 'Anime', 'Comics / Manga',
+  'Laser tag', 'Mini golf', 'Mahjong', 'Backgammon', 'Catan / Strategy games', 'VR gaming',
+  'LAN party', 'Spa / Wellness', 'Breathwork',
 ]);
 
 const BROWN_CATEGORIES = new Set([
   'Dog walk', 'Dog park', 'Horseback riding', 'Horse care', 'Pet sitting', 'Animals / Pets',
   'Cat care', 'Dog training', 'Barn chores', 'Birdwatching', 'Farm visit', 'Dog meetup',
+  'Cat cafe', 'Shelter volunteering', 'Aquarium visit', 'Zoo visit',
 ]);
 
 const RED_CATEGORIES = new Set([
   'Urgent', 'Urgent help', 'Hurry', 'Last minute',
   'Need help now', 'Emergency favor',
+  'Jump start car', 'Lost item search',
 ]);
 
 const PINK_CATEGORIES = new Set([
   'Help', 'Care', 'Caretaking', 'Quick favor', 'Lending a hand', 'Volunteering', 'Humane Help',
   'Moving help', 'House sitting', 'Plant care', 'Car ride / Lift', 'Grocery run',
   'Tech help', 'Repair / DIY', 'Assembly / IKEA', 'Babysitting', 'Senior support', 'Errands',
+  'Bike repair', 'Tutoring',
 ]);
 
 const EXTRA_TONES = {
@@ -215,6 +289,18 @@ const EXTRA_TONES = {
   'Cross-country skiing': ['green'], 'Golf': ['green'], 'Disc golf': ['green'], 'Frisbee': ['green'],
   'Rollerblading': ['green'], 'Skateboarding': ['green'], 'Ice skating': ['green'],
   'Urgent help': ['pink'], 'Emergency favor': ['pink'], 'Need help now': ['pink'],
+  'Pub quiz': ['amber'],
+  'Bingo': ['blue'], 'Poker': ['blue'], 'Dungeons & Dragons': ['blue'], 'Movie marathon': ['blue'],
+  'Laser tag': ['blue'], 'Mini golf': ['blue', 'green'], 'Mahjong': ['blue'], 'Backgammon': ['blue'],
+  'Catan / Strategy games': ['blue'], 'VR gaming': ['blue'], 'LAN party': ['blue'],
+  'Bonfire': ['blue'], 'Wild swimming': ['teal'], 'Snorkeling': ['teal'], 'Scuba diving': ['teal'],
+  'Canoeing': ['teal'], 'Rafting': ['teal'], 'Boat trip': ['blue'], 'Island hopping': ['blue'],
+  'Urban exploring': ['blue'], 'Motorcycle ride': ['blue'], 'Cabin trip': ['blue'], 'Snowshoeing': ['teal'],
+  'Parkour': ['green'], 'Zumba': ['blue'], 'Salsa / Bachata': ['blue'], 'Swing dancing': ['blue'],
+  'Rugby': ['green'], 'Kitesurfing': ['green'],
+  'Mocktails': ['blue'], 'Cocktails': ['blue'], 'Cheese tasting': ['blue'], 'Food truck': ['green'],
+  'Cat cafe': ['amber'], 'Shelter volunteering': ['pink'], 'Zoo visit': ['green'],
+  'Jump start car': ['pink'], 'Lost item search': ['pink'],
 };
 
 const STONE_CATEGORIES = new Set([
@@ -271,7 +357,8 @@ export function getCategoryTone(category) {
   if (/\b(help|care|caretaking|favor|favour|assist|volunteer|support|babysit|sitting|errand)\b/.test(lower)) return 'pink';
   if (/\b(workout|gym|run|running|jog|sport|sports|fitness|exercise|yoga|pilates|swim|swimming|climb|climbing|boulder|bouldering|tennis|padel|football|soccer|basketball|boxing|cycling|ski|skiing|crossfit)\b/.test(lower)) return 'teal';
   if (/\b(food|coffee|cafe|café|tea|eat|dinner|lunch|breakfast|brunch|bake|cook|pizza|sushi|drink|bar|pub)\b/.test(lower)) return 'amber';
-  if (/\b(indoor|indoors|study|reading|board game|chess|pottery|craft|crafts|knitting|coding|meditation)\b/.test(lower)) return 'plum';
+  if (/\b(indoor|indoors|study|reading|board game|chess|pottery|craft|crafts|knitting|coding|meditation|bingo|poker|mahjong)\b/.test(lower)) return 'plum';
+  if (/\b(rave|party|club|clubbing|festival|dj|nightlife|lottery|lotto|raffle)\b/.test(lower)) return 'blue';
   return 'stone';
 }
 
