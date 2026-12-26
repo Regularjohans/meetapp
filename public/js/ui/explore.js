@@ -21,6 +21,8 @@ const SEARCH_ICON = '<svg class="search-icon" viewBox="0 0 24 24" fill="none" st
 const CLOSE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 const CALENDAR_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
 const CHEVRON_ICON = '<svg class="icon-svg icon-sm date-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const CHEVRON_LEFT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+const CHEVRON_RIGHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 
 const DATE_PRESETS = [
   { key: 'ALL', label: 'All activities' },
@@ -111,12 +113,14 @@ export async function renderExplore(container, ctx) {
         const allActive = exploreState.selectedTone === allVibe.key;
         return `<button type="button" class="vibe-chip vibe-tone-all vibe-pinned-all ${allActive ? 'is-active' : ''}" data-vibe-tone="${allVibe.key}" aria-pressed="${allActive}"><span>${escapeHtml(allVibe.label)}</span></button>
           <div class="quick-vibe-scroll-wrap" id="explore-vibe-scroll-wrap">
+            <button type="button" class="vibe-nav-btn vibe-nav-left" id="explore-vibe-left" aria-label="Scroll categories left">${CHEVRON_LEFT_ICON}</button>
             <div class="quick-vibe-strip" id="explore-vibe-scroll">
               ${scrollVibes.map((v) => {
                 const active = exploreState.selectedTone === v.key;
                 return `<button type="button" class="vibe-chip vibe-tone-${v.tone} ${active ? 'is-active' : ''}" data-vibe-tone="${v.key}" aria-pressed="${active}"><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(v.label)}</span></button>`;
               }).join('')}
             </div>
+            <button type="button" class="vibe-nav-btn vibe-nav-right" id="explore-vibe-right" aria-label="Scroll categories right">${CHEVRON_RIGHT_ICON}</button>
           </div>`;
       })()}
     </div>
@@ -242,14 +246,41 @@ export async function renderExplore(container, ctx) {
     });
   };
   if (vibeScroll && vibeScrollWrap) {
-    const syncScrollFades = () => {
-      vibeScrollWrap.classList.toggle('can-scroll-left', vibeScroll.scrollLeft > 4);
-      vibeScrollWrap.classList.toggle('can-scroll-right', vibeScroll.scrollLeft + vibeScroll.clientWidth < vibeScroll.scrollWidth - 4);
+    const vibeLeftBtn = container.querySelector('#explore-vibe-left');
+    const vibeRightBtn = container.querySelector('#explore-vibe-right');
+    const litTimers = new WeakMap();
+    const pulseBtn = (btn) => {
+      if (!btn) return;
+      btn.classList.add('is-lit');
+      clearTimeout(litTimers.get(btn));
+      litTimers.set(btn, setTimeout(() => { btn.classList.remove('is-lit'); }, 260));
     };
-    syncScrollFades();
-    requestAnimationFrame(syncScrollFades);
-    vibeScroll.addEventListener('scroll', syncScrollFades, { passive: true });
-    window.addEventListener('resize', syncScrollFades, { signal, passive: true });
+    let lastScrollLeft = vibeScroll.scrollLeft;
+    const syncScrollFades = (fromScroll = false) => {
+      const canLeft = vibeScroll.scrollLeft > 4;
+      const canRight = vibeScroll.scrollLeft + vibeScroll.clientWidth < vibeScroll.scrollWidth - 4;
+      vibeScrollWrap.classList.toggle('can-scroll-left', canLeft);
+      vibeScrollWrap.classList.toggle('can-scroll-right', canRight);
+      if (vibeLeftBtn) vibeLeftBtn.disabled = !canLeft;
+      if (vibeRightBtn) vibeRightBtn.disabled = !canRight;
+      if (fromScroll) {
+        if (vibeScroll.scrollLeft < lastScrollLeft - 2 && canLeft) pulseBtn(vibeLeftBtn);
+        else if (vibeScroll.scrollLeft > lastScrollLeft + 2 && canRight) pulseBtn(vibeRightBtn);
+      }
+      lastScrollLeft = vibeScroll.scrollLeft;
+    };
+    syncScrollFades(false);
+    requestAnimationFrame(() => syncScrollFades(false));
+    vibeScroll.addEventListener('scroll', () => syncScrollFades(true), { passive: true });
+    window.addEventListener('resize', () => syncScrollFades(false), { signal, passive: true });
+    vibeLeftBtn?.addEventListener('click', () => {
+      pulseBtn(vibeLeftBtn);
+      vibeScroll.scrollBy({ left: -170, behavior: 'smooth' });
+    });
+    vibeRightBtn?.addEventListener('click', () => {
+      pulseBtn(vibeRightBtn);
+      vibeScroll.scrollBy({ left: 170, behavior: 'smooth' });
+    });
     let dragging = false;
     let startX = 0;
     let startScroll = 0;
