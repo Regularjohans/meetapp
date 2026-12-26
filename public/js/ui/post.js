@@ -56,7 +56,7 @@ export async function renderPost(container, ctx) {
   const user = await store.getSessionUser();
   const activityId = ctx.params?.activityId;
   const editing = Boolean(activityId);
-  const back = () => editing ? ctx.navigate('comments', { activityId, from: ctx.params?.from || 'active' }) : ctx.navigate('explore');
+  const back = () => editing ? ctx.navigate('comments', { activityId, from: ctx.params?.from || 'active' }) : ctx.navigate(ctx.params?.from === 'active' ? 'active' : 'explore');
   if (!store.isDemoMode() && !user) {
     container.innerHTML = `<h1 class="section-heading">${editing ? 'Edit' : 'Create'} activity</h1>
       <div class="card stack-md"><p class="compact-copy">Sign in with Google or Apple to ${editing ? 'edit your activity' : 'make a plan'}.</p>
@@ -80,17 +80,21 @@ export async function renderPost(container, ctx) {
   const prefillEnd = !existing && ctx.params?.prefillStart
     ? clock(Math.min(minutes(start) + 60, 23 * 60 + 59))
     : null;
-  const end = String(existing?.end_time || prefillEnd || slot.end).slice(0, 5);
+  const end = String(existing?.end_time || ctx.params?.prefillEnd || prefillEnd || slot.end).slice(0, 5);
   const duration = Math.max(15, minutes(end) - minutes(start));
   const maxPeople = existing?.max_people || ctx.params?.prefillMaxPeople || 2;
   const expectedUpdatedAt = existing?.updated_at;
   let meetingPin = existing?.meeting_lat != null && existing?.meeting_lng != null
-    ? { lat: Number(existing.meeting_lat), lng: Number(existing.meeting_lng) } : null;
+    ? { lat: Number(existing.meeting_lat), lng: Number(existing.meeting_lng) }
+    : (ctx.params?.prefillPin && Number.isFinite(ctx.params.prefillPin.lat) && Number.isFinite(ctx.params.prefillPin.lng)
+      ? { lat: Number(ctx.params.prefillPin.lat), lng: Number(ctx.params.prefillPin.lng) }
+      : null);
 
   container.innerHTML = `
-    <button type="button" id="post-back" class="back-btn">${BACK_ICON}<span>${editing ? 'Activity' : 'Activities'}</span></button>
+    <button type="button" id="post-back" class="back-btn">${BACK_ICON}<span>${editing ? 'Activity' : ctx.params?.from === 'active' ? 'Meetups' : 'Activities'}</span></button>
     <div><h1 class="section-heading">${editing ? 'Edit activity' : 'What’s the plan?'}</h1>
       ${editing ? '' : '<p class="section-sub">Say what, where, and when. Someone can join.</p>'}</div>
+    ${!editing && ctx.params?.isHostAgain ? '<p class="host-again-banner">Prefilled from your past meetup — just confirm the day &amp; time.</p>' : ''}
     <form id="post-activity-form" class="card stack-md post-live-card">
       <div class="field post-category-section">
         <span class="label">Category</span>

@@ -2166,6 +2166,16 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .explore-active-chips {
   margin-top: -4px;
 }
+.host-again-banner {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  border: 1px solid rgba(45, 90, 61, 0.20);
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
 .comments-error{margin:0;color:var(--danger)}
 
 /* Activity likes stay separate from the card's open action. */
