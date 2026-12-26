@@ -753,6 +753,18 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   const distKm = itemDistanceKm(a, areaFilter, fallbackCity);
   const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
   const startsSoon = formatStartsSoon(a);
+  const activeParticipants = (a.participants || []).filter(p => !['left', 'walked_away'].includes(p.status));
+  const joinedPeople = [];
+  const seenParticipantKeys = new Set();
+  for (const p of activeParticipants) {
+    const name = String(p.display_name || '').trim();
+    if (!name) continue;
+    const key = p.user_id || name.toLowerCase();
+    if (seenParticipantKeys.has(key)) continue;
+    seenParticipantKeys.add(key);
+    joinedPeople.push({ name, isHost: Boolean(a.creator_id && p.user_id === a.creator_id) });
+  }
+  joinedPeople.sort((x, y) => Number(y.isHost) - Number(x.isHost));
 
   return `
     <details class="activity-booking-card compact-card card-tone-${primaryTone} ${joined ? 'is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
@@ -790,9 +802,16 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
     </summary>
     <div class="compact-card-body stack-sm">
       ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
-      ${a.host_name ? `<div class="host-chip">${renderAvatar(a.host_name, 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(a.host_name)}</strong></span></div>` : ''}
+      ${joinedPeople.length
+        ? `<div class="card-joined-block">
+            <div class="card-joined-heading">${a.participant_count}/${a.max_people} joined</div>
+            <div class="card-joined-list">
+              ${joinedPeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.name, 'xs')}<span class="joined-person-name">${escapeHtml(p.name)}</span>${p.isHost ? '<span class="joined-host-tag">Host</span>' : ''}</span>`).join('')}
+            </div>
+          </div>`
+        : (a.host_name ? `<div class="host-chip">${renderAvatar(a.host_name, 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(a.host_name)}</strong> · ${a.participant_count}/${a.max_people} joined</span></div>` : '')}
       <div class="card-spot-row">
-        <p class="card-meta compact-copy">${spotLine}${distLabel ? ` · <strong class="booking-dist">${escapeHtml(distLabel)} away</strong>` : ''} · ${a.participant_count} / ${a.max_people} people</p>
+        <p class="card-meta compact-copy">${spotLine}${distLabel ? ` · <strong class="booking-dist">${escapeHtml(distLabel)} away</strong>` : ''}${!joinedPeople.length && !a.host_name ? ` · ${a.participant_count}/${a.max_people} joined` : ''}</p>
         ${renderOpenInMapsLink(a)}
       </div>
       ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs tone-${getCategoryTone(c)}">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
