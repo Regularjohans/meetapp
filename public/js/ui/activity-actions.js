@@ -4,6 +4,7 @@ import { store } from '../store.js';
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
 export const MAP_PIN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
 export const CALENDAR_PLUS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>';
+export const REPEAT_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
 
 export function buildMapsUrl(activity) {
   if (!activity) return null;
@@ -114,6 +115,53 @@ export function bindAddToCalendarButtons(container, activities, ctx) {
       if (activity) downloadActivityIcs(activity, ctx);
     };
   });
+}
+
+function localDateString(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+export function buildHostAgainParams(activity, now = new Date()) {
+  const params = { from: 'active', isHostAgain: true };
+  if (!activity) return params;
+  const title = String(activity.title || '').trim();
+  if (title) params.prefillTitle = title;
+  const description = String(activity.description || '').trim();
+  if (description) params.prefillDescription = description;
+  const categories = Array.isArray(activity.categories) && activity.categories.length
+    ? activity.categories.filter(Boolean)
+    : (activity.category ? [activity.category] : []);
+  if (categories.length) params.prefillCategories = [...categories];
+  const city = String(activity.city || '').trim();
+  if (city) params.prefillCity = city;
+  const spot = String(activity.meeting_spot || '').trim();
+  if (spot) params.prefillSpot = spot;
+  if (Number.isInteger(Number(activity.max_people)) && Number(activity.max_people) >= 2 && Number(activity.max_people) <= 12) {
+    params.prefillMaxPeople = Number(activity.max_people);
+  }
+  const lat = activity.meeting_lat != null ? Number(activity.meeting_lat) : NaN;
+  const lng = activity.meeting_lng != null ? Number(activity.meeting_lng) : NaN;
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+    params.prefillPin = { lat, lng };
+  }
+  const rawStart = String(activity.start_time || '').trim().slice(0, 5);
+  const rawEnd = String(activity.end_time || '').trim().slice(0, 5);
+  const today = localDateString(now);
+  const tomorrowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrow = localDateString(tomorrowDate);
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(rawStart)) {
+    const [sh, sm] = rawStart.split(':').map(Number);
+    const startMins = sh * 60 + sm;
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    params.prefillDate = startMins >= nowMins + 15 ? today : tomorrow;
+    params.prefillStart = rawStart;
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(rawEnd) && rawEnd > rawStart) {
+      params.prefillEnd = rawEnd;
+    }
+  } else {
+    params.prefillDate = tomorrow;
+  }
+  return params;
 }
 
 const AVATAR_TONES = ['green', 'teal', 'amber', 'blue', 'plum', 'brown'];
