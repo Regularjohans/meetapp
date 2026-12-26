@@ -107,8 +107,8 @@ export async function renderExplore(container, ctx) {
     </div>
     <div class="quick-vibe-strip" id="explore-vibe-strip" role="group" aria-label="Quick category filters">
       ${QUICK_VIBE_FILTERS.map((v) => {
-        const active = exploreState.selectedTone === v.tone;
-        return `<button type="button" class="vibe-chip ${v.tone ? `vibe-tone-${v.tone}` : 'vibe-tone-all'} ${active ? 'is-active' : ''}" data-vibe-tone="${v.tone}" aria-pressed="${active}">${v.tone ? '<span class="vibe-dot" aria-hidden="true"></span>' : ''}<span>${escapeHtml(v.label)}</span></button>`;
+        const active = exploreState.selectedTone === v.key;
+        return `<button type="button" class="vibe-chip ${v.tone ? `vibe-tone-${v.tone}` : 'vibe-tone-all'} ${active ? 'is-active' : ''}" data-vibe-tone="${v.key}" aria-pressed="${active}">${v.tone ? '<span class="vibe-dot" aria-hidden="true"></span>' : ''}<span>${escapeHtml(v.label)}</span></button>`;
       }).join('')}
     </div>
     <div class="explore-filter-row">
@@ -574,7 +574,7 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false) {
   const q = exploreState.search.trim();
   const hasCategoryFilters = exploreState.categories.size > 0;
   const hasToneFilter = Boolean(exploreState.selectedTone);
-  const vibeLabel = QUICK_VIBE_FILTERS.find(v => v.tone === exploreState.selectedTone)?.label || '';
+  const vibeLabel = QUICK_VIBE_FILTERS.find(v => v.key === exploreState.selectedTone)?.label || '';
   const hasDateFilter = exploreState.selectedDate !== 'ALL';
   const dateLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
   const hasOtherDays = hasDateFilter && totalSearchMatches > 0;

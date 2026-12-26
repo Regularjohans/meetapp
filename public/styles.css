@@ -1046,6 +1046,7 @@ details.compact-card[open] .post-headline {
 
 /* Option G: "Tactile Invite Card" — sleek top multi-tone ribbon, luminous corner gradient & rich gradient time badge. */
 .tone-green { background: rgba(220, 238, 226, 0.88); color: #1D452C; border: 1px solid rgba(45, 90, 61, 0.24); }
+.tone-teal  { background: rgba(210, 239, 238, 0.90); color: #0F4D4D; border: 1px solid rgba(21, 122, 122, 0.28); }
 .tone-amber { background: rgba(251, 229, 200, 0.90); color: #703910; border: 1px solid rgba(191, 111, 42, 0.28); }
 .tone-blue  { background: rgba(218, 233, 248, 0.90); color: #1C4065; border: 1px solid rgba(54, 105, 155, 0.26); }
 .tone-plum  { background: rgba(233, 221, 245, 0.90); color: #452B60; border: 1px solid rgba(110, 76, 146, 0.26); }
@@ -1059,6 +1060,7 @@ details.compact-card[open] .post-headline {
   color: #FFFFFF;
 }
 .booking-time.tone-green { background: linear-gradient(155deg, #3A734E 0%, #244B32 100%); box-shadow: 0 3px 8px -2px rgba(36, 75, 50, 0.38); }
+.booking-time.tone-teal  { background: linear-gradient(155deg, #1E9494 0%, #106060 100%); box-shadow: 0 3px 8px -2px rgba(16, 96, 96, 0.38); }
 .booking-time.tone-amber { background: linear-gradient(155deg, #D9853B 0%, #AD5E1F 100%); box-shadow: 0 3px 8px -2px rgba(173, 94, 31, 0.38); }
 .booking-time.tone-blue  { background: linear-gradient(155deg, #4A83B8 0%, #2C5A87 100%); box-shadow: 0 3px 8px -2px rgba(44, 90, 135, 0.38); }
 .booking-time.tone-plum  { background: linear-gradient(155deg, #8A65B0 0%, #5B3B7E 100%); box-shadow: 0 3px 8px -2px rgba(91, 59, 126, 0.38); }
@@ -1070,6 +1072,7 @@ details.compact-card[open] .post-headline {
 .category-option-label { display: inline-flex; align-items: center; gap: 8px; }
 .category-option-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; border: 0; }
 .category-option-dot.tone-green { background: #2D5A3D; }
+.category-option-dot.tone-teal  { background: #157A7A; }
 .category-option-dot.tone-amber { background: #C27636; }
 .category-option-dot.tone-blue  { background: #3D70A4; }
 .category-option-dot.tone-plum  { background: #7A579E; }
@@ -1116,6 +1119,10 @@ details.compact-card[open] .post-headline {
 .vibe-tone-green .vibe-dot { background: var(--accent-green); }
 .vibe-tone-green.is-active { background: var(--accent-green); border-color: var(--accent-green); color: #FFFFFF; box-shadow: 0 3px 10px -2px rgba(45, 90, 61, 0.35); }
 
+.vibe-tone-teal { background: rgba(210, 239, 238, 0.84); color: #0F4D4D; border-color: rgba(21, 122, 122, 0.28); }
+.vibe-tone-teal .vibe-dot { background: var(--accent-teal); }
+.vibe-tone-teal.is-active { background: var(--accent-teal); border-color: var(--accent-teal); color: #FFFFFF; box-shadow: 0 3px 10px -2px rgba(21, 122, 122, 0.36); }
+
 .vibe-tone-amber { background: rgba(251, 229, 200, 0.80); color: #703910; border-color: rgba(191, 111, 42, 0.28); }
 .vibe-tone-amber .vibe-dot { background: var(--accent-amber); }
 .vibe-tone-amber.is-active { background: var(--accent-amber); border-color: var(--accent-amber); color: #FFFFFF; box-shadow: 0 3px 10px -2px rgba(194, 118, 54, 0.35); }
@@ -1144,6 +1151,7 @@ details.compact-card[open] .post-headline {
 
 :root {
   --accent-green: #2D5A3D;
+  --accent-teal:  #157A7A;
   --accent-amber: #C27636;
   --accent-blue:  #3D70A4;
   --accent-plum:  #7A579E;
@@ -1153,6 +1161,7 @@ details.compact-card[open] .post-headline {
   --accent-stone: #9A9389;
 }
 .card-tone-green { --stripe-1: var(--accent-green); --card-grad-start: #E1EFE6; --card-grad-mid: #F4F9F5; --card-border: rgba(45, 90, 61, 0.22); --card-shadow: rgba(45, 90, 61, 0.16); }
+.card-tone-teal  { --stripe-1: var(--accent-teal);  --card-grad-start: #D9F0EF; --card-grad-mid: #F2FAFA; --card-border: rgba(21, 122, 122, 0.26); --card-shadow: rgba(21, 122, 122, 0.18); }
 .card-tone-amber { --stripe-1: var(--accent-amber); --card-grad-start: #FCEAD2; --card-grad-mid: #FEF6EB; --card-border: rgba(194, 118, 54, 0.26); --card-shadow: rgba(194, 118, 54, 0.18); }
 .card-tone-blue  { --stripe-1: var(--accent-blue);  --card-grad-start: #DFECF8; --card-grad-mid: #F4F8FD; --card-border: rgba(61, 112, 164, 0.24); --card-shadow: rgba(61, 112, 164, 0.18); }
 .card-tone-plum  { --stripe-1: var(--accent-plum);  --card-grad-start: #ECE2F7; --card-grad-mid: #F8F4FC; --card-border: rgba(122, 87, 158, 0.24); --card-shadow: rgba(122, 87, 158, 0.18); }

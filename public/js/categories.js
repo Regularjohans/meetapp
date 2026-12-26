@@ -153,29 +153,43 @@ const ALIASES = {
   Brainstorming: ['ideas', 'creative', 'workshop'],
 };
 
-const AMBER_CATEGORIES = new Set([
-  'Drink / Coffee', 'Food', 'Breakfast', 'Lunch', 'Dinner', 'Brunch', 'Cooking', 'Baking',
-  'Picnic', 'Barbecue', 'Tea', 'Ice cream', 'Bakery', 'Street food', 'Pub / Bar',
-  'Sunset watching', 'Spontaneous', 'Fun',
-  'Coffee walk', 'Waffles', 'Pizza', 'Sushi', 'Tacos', 'Ramen', 'Tapas', 'Wine tasting',
-  'Craft beer', 'Potluck', 'Farmers market', 'Hot chocolate',
+const TEAL_CATEGORIES = new Set([
+  'Physical activity', 'Sport', 'Workout', 'Running', 'Trail running', 'Movement', 'Cycling',
+  'Swimming', 'Gym', 'Yoga', 'Stretching', 'Pilates', 'Boxing', 'Kickboxing', 'Martial arts',
+  'CrossFit', 'Calisthenics', 'Tennis', 'Padel', 'Badminton', 'Table tennis', 'Pickleball',
+  'Squash', 'Football', 'Basketball', 'Volleyball', 'Handball', 'Climbing', 'Bouldering',
+  'Skating', 'Ice skating', 'Rollerblading', 'Skateboarding', 'Skiing', 'Snowboarding',
+  'Cross-country skiing', 'Golf', 'Disc golf', 'Frisbee', 'Active',
 ]);
 
+const COFFEE_CATEGORIES = new Set([
+  'Drink / Coffee', 'Coffee walk', 'Tea', 'Hot chocolate', 'Bakery', 'Pub / Bar',
+  'Wine tasting', 'Craft beer',
+]);
+
+const FOOD_CATEGORIES = new Set([
+  'Food', 'Breakfast', 'Lunch', 'Dinner', 'Brunch', 'Cooking', 'Baking',
+  'Picnic', 'Barbecue', 'Ice cream', 'Bakery', 'Street food',
+  'Waffles', 'Pizza', 'Sushi', 'Tacos', 'Ramen', 'Tapas', 'Potluck', 'Farmers market',
+]);
+
+const AMBER_CATEGORIES = new Set([...COFFEE_CATEGORIES, ...FOOD_CATEGORIES]);
+
 const BLUE_CATEGORIES = new Set([
-  'Talking', 'Hanging out', 'Deep talks', 'Phone Call', 'Music', 'Dancing',
-  'Board games', 'Card games', 'Video games', 'Quiz', 'Movies', 'Art', 'Photography',
-  'Museum', 'Concert', 'Karaoke', 'Shopping', 'Explore the city', 'Bowling',
-  'Billiards / Pool', 'Darts', 'Chess', 'Drawing', 'Painting', 'Knitting / Crafts',
-  'Singing', 'Jam session', 'Theater', 'Stand-up comedy', 'Thrifting', 'Flea market',
-  'Day trip', 'Road trip', 'Stargazing', 'Social', 'Creative',
-  'Live music', 'Escape room', 'Arcade', 'Pottery', 'Woodworking', 'Sewing',
-  'Sketching', 'Street photography', 'Open mic', 'Vinyl / Record shop',
+  'Talking', 'Hanging out', 'Deep talks', 'Phone Call', 'Music', 'Singing', 'Jam session',
+  'Concert', 'Live music', 'Karaoke', 'Open mic', 'Stand-up comedy', 'Dancing',
+  'Shopping', 'Thrifting', 'Flea market', 'Vinyl / Record shop',
+  'Explore the city', 'Day trip', 'Road trip', 'Photography', 'Street photography',
+  'Language exchange', 'Networking', 'Social', 'Creative',
 ]);
 
 const PLUM_CATEGORIES = new Set([
-  'Reading', 'Study', 'Work together', 'Language exchange',
-  'Errands', 'Writing', 'Meditation', 'Book club', 'Networking', 'Quiet', 'Relaxed', 'Indoors',
-  'Silent reading', 'Journaling', 'Coding / Tech', 'Brainstorming',
+  'Indoors', 'Reading', 'Silent reading', 'Book club', 'Study', 'Work together',
+  'Writing', 'Journaling', 'Coding / Tech', 'Brainstorming', 'Meditation', 'Quiet', 'Relaxed',
+  'Board games', 'Card games', 'Video games', 'Quiz', 'Movies', 'Chess',
+  'Bowling', 'Billiards / Pool', 'Darts', 'Escape room', 'Arcade',
+  'Art', 'Drawing', 'Painting', 'Sketching', 'Knitting / Crafts', 'Pottery',
+  'Woodworking', 'Sewing', 'Museum', 'Theater', 'Errands',
 ]);
 
 const BROWN_CATEGORIES = new Set([
@@ -196,7 +210,7 @@ const PINK_CATEGORIES = new Set([
 
 const STONE_CATEGORIES = new Set([
   'Other', 'Companion', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Small group',
-  'Beginner', 'Intermediate', 'Advanced', 'All levels', 'Free', 'Fee',
+  'Beginner', 'Intermediate', 'Advanced', 'All levels', 'Free', 'Fee', 'Spontaneous', 'Fun',
 ]);
 
 const PREDEFINED_MAP = new Map(CATEGORIES.map(category => [category.toLowerCase(), category]));
@@ -236,6 +250,7 @@ export function getCategoryTone(category) {
   if (RED_CATEGORIES.has(normalized)) return 'red';
   if (PINK_CATEGORIES.has(normalized)) return 'pink';
   if (BROWN_CATEGORIES.has(normalized)) return 'brown';
+  if (TEAL_CATEGORIES.has(normalized)) return 'teal';
   if (AMBER_CATEGORIES.has(normalized)) return 'amber';
   if (BLUE_CATEGORIES.has(normalized)) return 'blue';
   if (PLUM_CATEGORIES.has(normalized)) return 'plum';
@@ -245,7 +260,9 @@ export function getCategoryTone(category) {
   if (/\b(urgent|hurry|emergency|asap|sos|now|rush)\b/.test(lower)) return 'red';
   if (/\b(dog|dogs|puppy|cat|cats|kitten|horse|horses|pony|stable|pet|pets|animal|animals)\b/.test(lower)) return 'brown';
   if (/\b(help|care|caretaking|favor|favour|assist|volunteer|support|babysit|sitting|errand)\b/.test(lower)) return 'pink';
+  if (/\b(workout|gym|run|running|jog|sport|sports|fitness|exercise|yoga|pilates|swim|swimming|climb|climbing|boulder|bouldering|tennis|padel|football|soccer|basketball|boxing|cycling|ski|skiing|crossfit)\b/.test(lower)) return 'teal';
   if (/\b(food|coffee|cafe|café|tea|eat|dinner|lunch|breakfast|brunch|bake|cook|pizza|sushi|drink|bar|pub)\b/.test(lower)) return 'amber';
+  if (/\b(indoor|indoors|study|reading|board game|chess|pottery|craft|crafts|knitting|coding|meditation)\b/.test(lower)) return 'plum';
   return 'stone';
 }
 
@@ -271,19 +288,31 @@ export function getCardToneMeta(activity) {
 }
 
 export const QUICK_VIBE_FILTERS = [
-  { tone: '', label: 'All' },
-  { tone: 'green', label: 'Outdoors' },
-  { tone: 'amber', label: 'Food & Coffee' },
-  { tone: 'blue', label: 'Active' },
-  { tone: 'plum', label: 'Social' },
-  { tone: 'brown', label: 'Animals' },
-  { tone: 'pink', label: 'Help' },
-  { tone: 'red', label: 'Urgent' },
+  { key: '', tone: '', label: 'All' },
+  { key: 'green', tone: 'green', label: 'Outdoors' },
+  { key: 'teal', tone: 'teal', label: 'Physical activity' },
+  { key: 'plum', tone: 'plum', label: 'Indoors' },
+  { key: 'coffee', tone: 'amber', label: 'Coffee' },
+  { key: 'food', tone: 'amber', label: 'Food' },
+  { key: 'blue', tone: 'blue', label: 'Social' },
+  { key: 'brown', tone: 'brown', label: 'Animals' },
+  { key: 'pink', tone: 'pink', label: 'Help' },
+  { key: 'red', tone: 'red', label: 'Urgent' },
 ];
 
-export function matchesActivityTone(activity, tone) {
-  if (!tone) return true;
-  return getActivityCategories(activity).some(c => getCategoryTone(c) === tone);
+export function matchesActivityTone(activity, key) {
+  if (!key) return true;
+  if (key === 'coffee') {
+    return getActivityCategories(activity).some(c =>
+      COFFEE_CATEGORIES.has(c) || /\b(coffee|cafe|café|espresso|latte|matcha|tea|drink|drinks|bar|pub|wine|beer|cocktail|hot chocolate)\b/i.test(c)
+    );
+  }
+  if (key === 'food') {
+    return getActivityCategories(activity).some(c =>
+      FOOD_CATEGORIES.has(c) || /\b(food|eat|eating|meal|dinner|lunch|breakfast|brunch|bake|baking|cook|cooking|pizza|sushi|tacos|ramen|tapas|waffle|waffles|burger|bakery|picnic|bbq|barbecue|ice cream|cake|pastry)\b/i.test(c)
+    );
+  }
+  return getActivityCategories(activity).some(c => getCategoryTone(c) === key);
 }
 
 export function matchesActivityCategories(activity, selected = []) {

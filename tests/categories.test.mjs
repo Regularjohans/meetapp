@@ -36,11 +36,14 @@ test('taxonomy has five groups, preserves legacy canonical order, and contains t
   assert.ok(searchCategories('sup').includes('Paddleboarding'));
   assert.ok(searchCategories('ceramics').includes('Pottery'));
   assert.equal(getCategoryTone('Walk'), 'green');
-  assert.equal(getCategoryTone('Bouldering'), 'green');
+  assert.equal(getCategoryTone('Bouldering'), 'teal');
+  assert.equal(getCategoryTone('Physical activity'), 'teal');
   assert.equal(getCategoryTone('Drink / Coffee'), 'amber');
   assert.equal(getCategoryTone('Waffles'), 'amber');
   assert.equal(getCategoryTone('Talking'), 'blue');
-  assert.equal(getCategoryTone('Pottery'), 'blue');
+  assert.equal(getCategoryTone('Pottery'), 'plum');
+  assert.equal(getCategoryTone('Indoors'), 'plum');
+  assert.equal(getCategoryTone('Board games'), 'plum');
   assert.equal(getCategoryTone('Study'), 'plum');
   assert.equal(getCategoryTone('Coding / Tech'), 'plum');
   assert.equal(getCategoryTone('Dog walk'), 'brown');
@@ -90,13 +93,24 @@ test('activity category filtering requires every selected tag and supports Set s
   assert.equal(matchesActivityCategories({ category: 'Walk' }, ['Walk']), true);
 });
 
-test('quick vibe tone filtering matches predefined tones and custom keyword tags', () => {
-  assert.deepEqual(QUICK_VIBE_FILTERS.map(v => v.tone), ['', 'green', 'amber', 'blue', 'plum', 'brown', 'pink', 'red']);
+test('quick vibe tone filtering separates Physical activity, Indoors, Coffee and Food', () => {
+  assert.deepEqual(QUICK_VIBE_FILTERS.map(v => v.key), ['', 'green', 'teal', 'plum', 'coffee', 'food', 'blue', 'brown', 'pink', 'red']);
+  assert.equal(QUICK_VIBE_FILTERS.find(v => v.key === 'coffee').tone, 'amber');
+  assert.equal(QUICK_VIBE_FILTERS.find(v => v.key === 'food').tone, 'amber');
   assert.equal(matchesActivityTone({ categories: ['Walk'] }, ''), true);
   assert.equal(matchesActivityTone({ categories: ['Walk', 'Free'] }, 'green'), true);
-  assert.equal(matchesActivityTone({ categories: ['Drink / Coffee'] }, 'amber'), true);
+  assert.equal(matchesActivityTone({ categories: ['Physical activity'] }, 'teal'), true);
+  assert.equal(matchesActivityTone({ categories: ['Morning jog'] }, 'teal'), true);
+  assert.equal(matchesActivityTone({ categories: ['Outdoor workout'] }, 'teal'), true);
+  assert.equal(matchesActivityTone({ categories: ['Indoors'] }, 'plum'), true);
+  assert.equal(matchesActivityTone({ categories: ['Board games'] }, 'plum'), true);
+  assert.equal(matchesActivityTone({ categories: ['Drink / Coffee'] }, 'coffee'), true);
+  assert.equal(matchesActivityTone({ categories: ['Drink / Coffee'] }, 'food'), false);
+  assert.equal(matchesActivityTone({ categories: ['Pizza'] }, 'food'), true);
+  assert.equal(matchesActivityTone({ categories: ['Pizza'] }, 'coffee'), false);
+  assert.equal(matchesActivityTone({ categories: ['Bakery'] }, 'coffee'), true);
+  assert.equal(matchesActivityTone({ categories: ['Bakery'] }, 'food'), true);
   assert.equal(matchesActivityTone({ categories: ['Talking'] }, 'blue'), true);
-  assert.equal(matchesActivityTone({ categories: ['Coding / Tech'] }, 'plum'), true);
   assert.equal(matchesActivityTone({ categories: ['Dog agility'] }, 'brown'), true);
   assert.equal(matchesActivityTone({ categories: ['Herb garden care'] }, 'pink'), true);
   assert.equal(matchesActivityTone({ categories: ['Emergency ride'] }, 'red'), true);
