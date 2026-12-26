@@ -1,10 +1,10 @@
 import { SAFETY_FLAG_REASONS, escapeHtml, formatFriendlyDate } from '../constants.js';
 import { requestLiveGPS, getDemoGPS } from '../safety.js';
-import { partitionMeetups } from '../activity-order.js';
+import { activityStart, formatStartsSoon, partitionMeetups } from '../activity-order.js';
 import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
-import { renderActivityOwnerActions, bindActivityOwnerActions } from './activity-actions.js';
+import { SHARE_ICON, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 let refreshTimer = null;
 let activeGeneration = 0;
@@ -48,7 +48,7 @@ export async function renderActive(container, ctx) {
     <div id="meetup-notices" class="stack-sm"></div>
     <section class="stack-md" id="upcoming-meetups" aria-labelledby="upcoming-heading">
       <h2 class="sub-heading" id="upcoming-heading">Upcoming · ${upcoming.length}</h2>
-      ${upcoming.length ? upcoming.map(a => meetupCard(a, user.id, false, expanded.has(a.id) || errors.has(a.id), canShare(a), myPost(a))).join('') : `<div class="card empty-state stack-md"><p class="compact-copy">No upcoming plans yet.</p><button class="btn btn-primary" id="meetups-explore">Find an activity</button></div>`}
+      ${upcoming.length ? upcoming.map((a, index) => meetupCard(a, user.id, false, expanded.has(a.id) || errors.has(a.id), canShare(a), myPost(a), index === 0)).join('') : `<div class="card empty-state stack-md"><p class="compact-copy">No upcoming plans yet.</p><button class="btn btn-primary" id="meetups-explore">Find an activity</button></div>`}
     </section>
     <section class="stack-md" id="meetup-history" aria-labelledby="history-heading">
       <h2 class="sub-heading" id="history-heading">History · ${history.length}</h2>
@@ -59,6 +59,12 @@ export async function renderActive(container, ctx) {
 
   container.querySelectorAll('[data-comments]').forEach(button => {
     button.onclick = () => ctx.navigate('comments', { activityId: button.dataset.comments, from: 'active' });
+  });
+  container.querySelectorAll('[data-share-meetup]').forEach(button => {
+    button.onclick = () => {
+      const act = activities.find(item => item.id === button.dataset.shareMeetup);
+      if (act) shareActivity(act, ctx);
+    };
   });
   bindActivityOwnerActions(container, activities, user, ctx, { from: 'active' });
   container.querySelectorAll('[data-view-post]').forEach(button => {
@@ -213,25 +219,33 @@ export async function renderActive(container, ctx) {
   }, 10000);
 }
 
-function meetupCard(a, uid, past = false, expanded = false, canShare = false, post = null) {
+function meetupCard(a, uid, past = false, expanded = false, canShare = false, post = null, isNextUp = false) {
   const mine = a.my_participation;
   const confirmed = Boolean(mine.met_confirmed_at);
   const others = (a.participants || []).filter(p => p.user_id !== uid && !['left', 'walked_away'].includes(p.status));
   const status = confirmed ? 'Together' : mine.checked_in_at ? 'Waiting for confirmation' : others.length ? 'Ready to meet' : 'Waiting for someone to join';
+  const statusTone = confirmed ? 'tone-green' : mine.checked_in_at ? 'tone-amber' : others.length ? 'tone-teal' : 'pill-neutral';
+  const startsSoon = !past ? (activityStart(a) <= Date.now() ? 'Happening now' : formatStartsSoon(a)) : '';
+  const hasPin = a.meeting_lat != null && a.meeting_lng != null && Number.isFinite(Number(a.meeting_lat)) && Number.isFinite(Number(a.meeting_lng));
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   const next = past ? 'The scheduled time has passed. You can still finish or leave this meetup.' : confirmed ? 'Enjoy your time together. Tap complete when you’re done.' : !others.length ? 'Your activity is in Activities. Check back here for anyone who joins.' : mine.checked_in_at ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.' : 'When you’re together, both tap “We’ve met” to confirm.';
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
-  return `<details class="card compact-card card-tone-${primaryTone}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
+  return `<details class="card compact-card card-tone-${primaryTone}${isNextUp && !past ? ' meetup-next-up' : ''}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
     <summary class="compact-card-summary">
+      ${isNextUp && !past ? `<div class="meetup-badges-row"><span class="pill pill-xs meetup-next-badge">Next up</span>${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}</div>` : ''}
       <h3 class="card-title">${escapeHtml(a.title)}</h3>
       <p class="card-time">${escapeHtml(formatFriendlyDate(a.activity_date))} · ${escapeHtml(String(a.start_time || '').slice(0,5))}–${escapeHtml(String(a.end_time || '').slice(0,5))}</p>
       <p class="card-meta card-place">${escapeHtml(place)}</p>
-      <span class="pill pill-xs">${past ? 'Past · ' : ''}${status}</span>
+      <div class="meetup-badges-row">
+        <span class="pill pill-xs ${statusTone}">${past ? 'Past · ' : ''}${status}</span>
+        ${!isNextUp && startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
+      </div>
     </summary>
     <div class="compact-card-body stack-sm">
     <p class="meetup-place">${escapeHtml(place)}</p>
+    ${hasPin ? `<a class="btn-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${Number(a.meeting_lat)},${Number(a.meeting_lng)}`)}" target="_blank" rel="noopener noreferrer">Open in maps</a>` : ''}
     ${others.length ? `<p class="meetup-people">With ${others.map(p => escapeHtml(p.display_name || 'a participant')).join(', ')}</p>` : ''}
-    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
+    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button><button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share</span></button>${renderActivityOwnerActions(a, uid)}</div>
     <p class="meetup-next">${next}</p>
     ${!confirmed && others.length ? `
       <p class="hint compact-copy">Confirming uses your current location once to check that you’re nearby. It stays private.</p>

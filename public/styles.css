@@ -53,7 +53,10 @@ body {
   width: 100%;
   max-width: 480px;
   min-height: 100dvh;
-  background: var(--bg);
+  background:
+    radial-gradient(ellipse 90% 420px at 88% -60px, rgba(45, 90, 61, 0.065), transparent 65%),
+    radial-gradient(ellipse 75% 340px at 8% 12%, rgba(217, 133, 59, 0.055), transparent 60%),
+    var(--bg);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -194,7 +197,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 16px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(31, 41, 35, 0.05), 0 6px 16px -8px rgba(31, 41, 35, 0.12);
 }
 
 .card-soft {
@@ -485,12 +488,20 @@ button:focus-visible {
 }
 
 .btn-primary {
-  background: var(--primary);
+  background: linear-gradient(180deg, #356B49 0%, #275036 100%);
   color: #FFFFFF;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 12px -3px rgba(36, 75, 50, 0.44), 0 1px 2px rgba(31, 41, 35, 0.16);
+  transition: transform 0.12s ease, box-shadow 0.14s ease, filter 0.14s ease;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: linear-gradient(180deg, #3B7550 0%, #2B593C 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 16px -3px rgba(36, 75, 50, 0.48), 0 1px 3px rgba(31, 41, 35, 0.18);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 4px rgba(36, 75, 50, 0.26);
 }
 
 .btn-secondary {
@@ -509,6 +520,12 @@ button:focus-visible {
   background: var(--surface);
   color: var(--text);
   border-color: var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 3px rgba(31, 41, 35, 0.06);
+  transition: transform 0.12s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.btn-outline:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .btn-danger {
@@ -1106,6 +1123,7 @@ details.compact-card[open] .post-headline {
   border-radius: 12px;
   border: 0;
   color: #FFFFFF;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 10px -2px rgba(31, 41, 35, 0.24);
 }
 .booking-time.tone-green { background: linear-gradient(155deg, #3A734E 0%, #244B32 100%); box-shadow: 0 3px 8px -2px rgba(36, 75, 50, 0.38); }
 .booking-time.tone-teal  { background: linear-gradient(155deg, #1E9494 0%, #106060 100%); box-shadow: 0 3px 8px -2px rgba(16, 96, 96, 0.38); }
@@ -1247,8 +1265,10 @@ details.compact-card[open] .post-headline {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 1px 3px rgba(31, 41, 35, 0.06);
 }
 .vibe-chip:active { transform: scale(0.96); }
+.vibe-chip.is-active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 3px 10px -2px rgba(31, 41, 35, 0.24); }
 .vibe-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .vibe-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 
@@ -1319,8 +1339,22 @@ details.compact-card[open] .post-headline {
   border-radius: 18px;
   background: linear-gradient(135deg, var(--card-grad-start) 0%, var(--card-grad-mid) 38%, #FFFFFF 100%);
   border: 1px solid var(--card-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -4px var(--card-shadow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(31, 41, 35, 0.05), 0 6px 18px -6px var(--card-shadow);
   transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.meetup-next-up {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1.5px rgba(45, 90, 61, 0.22), 0 10px 24px -8px var(--card-shadow) !important;
+}
+.meetup-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.meetup-next-badge {
+  background: linear-gradient(155deg, #3A734E 0%, #244B32 100%);
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 6px -2px rgba(36, 75, 50, 0.4);
 }
 #comments-activity[class*="card-tone-"],
 .post-live-card[class*="card-tone-"] {
