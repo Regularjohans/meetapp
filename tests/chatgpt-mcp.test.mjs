@@ -108,3 +108,195 @@ test('unknown MCP method and unknown tool return standard JSON-RPC errors', asyn
   });
   assert.equal(badTool.body.error.code, -32602);
 });
+
+
+const makeRow = (overrides = {}) => ({
+  id: 'test-id', title: 'A relaxed plan', categories: ['Walk'], city: 'Oslo',
+  activity_date: '2026-12-27', start_time: '12:00:00', end_time: '13:00:00',
+  max_people: 4, participant_count: 1, status: 'open', ...overrides,
+});
+const search = (args = {}, dependencies = {}) => handleMcpRequest({
+  jsonrpc: '2.0', id: 'search-1', method: 'tools/call',
+  params: { name: 'search_activities', arguments: { city: 'Oslo', ...args } },
+}, { now: new Date('2026-12-26T12:00:00Z'), fetchPublicActivities: async () => [], ...dependencies });
+
+test('aliases reuse the PWA catalog and city matching handles accents without substring leakage', async () => {
+  for (const [query, category] of [['stroll', 'Walk'], ['jogging', 'Running'], ['café', 'Drink / Coffee'], ['work out', 'Workout']]) {
+    const response = await search({ query, city: 'Tromso' }, { fetchPublicActivities: async () => [makeRow({ categories: [category], city: 'Tromsø' }), makeRow({ city: 'Tromsopolis' })] });
+    assert.equal(response.body.result.structuredContent.activities.length, 1, query);
+  }
+});
+
+test('same-day started, past, invalid-date, closed and full activities are excluded', async () => {
+  const rows = [
+    makeRow({ id: 'started', activity_date: '2026-12-26', start_time: '12:59:00' }),
+    makeRow({ id: 'past', activity_date: '2026-12-25' }),
+    makeRow({ id: 'bad-date', activity_date: '2026-02-30' }),
+    makeRow({ id: 'closed', status: 'completed' }),
+    makeRow({ id: 'full', participant_count: 4 }),
+    makeRow({ id: 'active', status: 'active', activity_date: '2026-12-26', start_time: '14:00:00' }),
+    makeRow({ id: 'unknown', participant_count: null }),
+  ];
+  const response = await search({}, { fetchPublicActivities: async () => rows });
+  const activities = response.body.result.structuredContent.activities;
+  assert.deepEqual(activities.map(row => row.id), ['active', 'unknown']);
+  assert.equal(activities[1].spots_left, null);
+});
+
+test('Oslo tomorrow/today use the local calendar at midnight and daylight saving boundaries', async () => {
+  for (const [instant, expectedDay, time] of [
+    ['2026-12-26T23:30:00Z', '2026-12-27', '01:00:00'],
+    ['2027-03-28T01:30:00Z', '2027-03-28', '04:00:00'],
+  ]) {
+    let captured;
+    const response = await search({ date: 'today' }, { now: new Date(instant), fetchPublicActivities: async criteria => { captured = criteria; return [makeRow({ activity_date: expectedDay, start_time: time })]; } });
+    assert.equal(captured.date, expectedDay);
+    assert.equal(response.body.result.structuredContent.activities.length, 1);
+  }
+  let captured;
+  await search({ date: 'tomorrow' }, { now: new Date('2026-12-31T23:30:00Z'), fetchPublicActivities: async criteria => { captured = criteria; return []; } });
+  assert.equal(captured.date, '2027-01-02');
+});
+
+test('invalid arguments fail without querying the database', async () => {
+  let calls = 0;
+  for (const args of [{ city: '' }, { city: 12 }, { query: 'x'.repeat(121) }, { date: '2026-02-30' }, { date: '2020-01-01' }, { limit: 1.5 }, { limit: 11 }, { timezone: 'Not/AZone' }, { unknown: true }, { query: 'walk\u0000' }]) {
+    const response = await search(args, { fetchPublicActivities: async () => { calls++; return []; } });
+    assert.equal(response.body.result.isError, true, JSON.stringify(args));
+  }
+  assert.equal(calls, 0);
+});
+
+test('database errors preserve request ID and cannot masquerade as empty results', async () => {
+  const response = await search({}, { fetchPublicActivities: async () => { throw new Error('secret backend detail'); } });
+  assert.equal(response.body.id, 'search-1');
+  assert.equal(response.body.result.isError, true);
+  assert.equal(JSON.stringify(response).includes('secret backend'), false);
+  assert.equal(response.body.result.structuredContent, undefined);
+});
+
+test('public result allowlist excludes identity, coordinates and descriptions; text includes the actual results', async () => {
+  const response = await search({}, { fetchPublicActivities: async () => [makeRow({ creator_id: 'secret', creator_email: 'secret@example.com', participants: [{ user_id: 'secret' }], meeting_lat: 1, description: 'private-marker' })] });
+  const result = response.body.result;
+  assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+  assert.deepEqual(Object.keys(result.structuredContent.activities[0]).sort(), ['id', 'title', 'categories', 'city', 'meeting_spot', 'activity_date', 'start_time', 'end_time', 'spots_left', 'join_url'].sort());
+  assert.equal(JSON.stringify(result).includes('private-marker'), false);
+  assert.equal(JSON.stringify(result).includes('secret'), false);
+});
+
+test('scan truncation is explicit, with no false definitive empty claim', async () => {
+  const result = (await search({}, { fetchPublicActivities: async () => ({ rows: [], truncated: true }) })).body.result.structuredContent;
+  assert.equal(result.search_truncated, true);
+  assert.match(result.summary, /narrow the date/);
+});
+
+test('tool notifications never execute a query and unsupported protocol versions negotiate a supported version', async () => {
+  let calls = 0;
+  const response = await handleMcpRequest({ jsonrpc: '2.0', method: 'tools/call', params: { name: 'search_activities', arguments: { city: 'Oslo' } } }, { fetchPublicActivities: async () => { calls++; return []; } });
+  assert.equal(response.status, 202);
+  assert.equal(calls, 0);
+  for (const version of ['2025-06-18', '2025-11-25', '1900-01-01']) {
+    const result = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: version } });
+    assert.equal(result.body.result.protocolVersion, version === '1900-01-01' ? '2025-11-25' : version);
+  }
+});
+
+import { createPublicActivityReader, PAGE_SIZE, MAX_SCAN_ROWS } from '../supabase/functions/_shared/chatgpt-mcp-data.js';
+function fakeDatabase(pages, counts, failTable) {
+  const calls = [];
+  return { calls, from(table) {
+    const call = { table }; calls.push(call);
+    const chain = { select(columns) { call.columns = columns; return chain; },
+      in(column, values) { call.in = [column, values]; return chain; },
+      gte() { return chain; }, order() { return chain; }, eq() { return chain; },
+      range(start, end) { call.range = [start, end]; return chain; },
+      then(resolve) { return Promise.resolve({ data: table === 'activities' ? pages[(call.range?.[0] || 0) / PAGE_SIZE] || [] : counts, error: table === failTable ? new Error('failed') : null }).then(resolve); },
+    }; return chain;
+  } };
+}
+const criteria = { city: 'Oslo', query: 'stroll', todayISO: '2026-12-26', nowTime: '13:00:00', limit: 5 };
+
+test('database reader finds matches beyond the first 50/100 and only reads public aggregate counts', async () => {
+  const db = fakeDatabase([Array.from({ length: PAGE_SIZE }, (_, i) => makeRow({ id: `other-${i}`, categories: ['Sauna'] })), [makeRow({ id: 'wanted' }), makeRow({ id: 'full' })]], [{ activity_id: 'wanted', participant_count: 2 }, { activity_id: 'full', participant_count: 4 }]);
+  const result = await createPublicActivityReader(db)(criteria);
+  assert.deepEqual(result.rows.map(row => row.id), ['wanted']);
+  assert.equal(result.rows[0].participant_count, 2);
+  assert.equal(result.truncated, false);
+  assert.deepEqual(db.calls.map(call => call.table), ['activities', 'activities', 'activity_participant_counts']);
+  assert.deepEqual(db.calls[1].range, [100, 199]);
+  assert.equal(db.calls.some(call => /creator_id|user_id|participants/.test(call.columns)), false);
+});
+
+test('bounded database scan reports truncation and aggregate failures propagate', async () => {
+  const page = Array.from({ length: PAGE_SIZE }, () => makeRow({ categories: ['Sauna'] }));
+  const db = fakeDatabase(Array(MAX_SCAN_ROWS / PAGE_SIZE).fill(page), []);
+  const result = await createPublicActivityReader(db)(criteria);
+  assert.equal(result.truncated, true);
+  assert.equal(db.calls.length, MAX_SCAN_ROWS / PAGE_SIZE);
+  await assert.rejects(createPublicActivityReader(fakeDatabase([[makeRow()]], [], 'activity_participant_counts'))(criteria));
+});
+
+import { createMcpHttpHandler, MAX_REQUEST_BYTES } from '../supabase/functions/_shared/chatgpt-mcp-http.js';
+const rpcHeaders = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+const httpRequest = (body, headers = {}, method = 'POST') => new Request('https://test.example/mcp', { method, headers: { ...rpcHeaders, ...headers }, ...(method === 'POST' ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {}) });
+
+test('HTTP handshake, discovery and search return usable JSON-RPC with no SSE requirement', async () => {
+  const handler = createMcpHttpHandler({ now: new Date('2026-12-26T12:00:00Z'), fetchPublicActivities: async () => [makeRow()] });
+  for (const [id, method, params] of [[1, 'initialize', { protocolVersion: '2025-06-18' }], [2, 'tools/list', {}], [3, 'tools/call', { name: 'search_activities', arguments: { city: 'Oslo' } }]]) {
+    const response = await handler(httpRequest({ jsonrpc: '2.0', id, method, params }));
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).id, id);
+  }
+  const notification = await handler(httpRequest({ jsonrpc: '2.0', method: 'notifications/initialized' }));
+  assert.equal(notification.status, 202);
+  assert.equal(await notification.text(), '');
+  assert.equal((await handler(httpRequest(null, {}, 'GET'))).status, 405);
+});
+
+test('HTTP rejects malformed JSON, untrusted origins, large bodies, unsupported versions and invalid envelopes', async () => {
+  const handler = createMcpHttpHandler();
+  const ping = { jsonrpc: '2.0', id: 7, method: 'ping' };
+  for (const [body, headers, status, code] of [
+    ['{', {}, 400, -32700],
+    [ping, { origin: 'https://evil.example' }, 403, -32000],
+    [' '.repeat(MAX_REQUEST_BYTES + 1), {}, 413, -32600],
+    [ping, { 'mcp-protocol-version': '1900-01-01' }, 400, -32600],
+    [[ping], {}, 400, -32600],
+    [{ ...ping, id: null }, {}, 400, -32600],
+    [ping, { 'content-type': 'text/plain' }, 415, -32600],
+    [ping, { accept: 'text/html' }, 406, -32600],
+  ]) {
+    const response = await handler(httpRequest(body, headers));
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).error.code, code);
+  }
+  const accepted = await handler(httpRequest(ping, { origin: 'https://chatgpt.com' }));
+  assert.equal(accepted.headers.get('access-control-allow-origin'), 'https://chatgpt.com');
+});
+
+test('create links reject past dates/times and late slots the PWA cannot prefill validly', async () => {
+  const call = args => handleMcpRequest({ jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'build_create_activity_link', arguments: { title: 'Walk', ...args } } }, { now: new Date('2026-12-26T12:00:00Z') });
+  for (const args of [{ date: '2026-12-25' }, { time: '12:00' }, { date: '2027-01-01', time: '23:59' }, { people: '4' }, { category: 'Walk,#tag' }, { category: 'Walk\u0000' }]) {
+    assert.equal((await call(args)).body.result.isError, true);
+  }
+  const response = await call({ time: '18:00' });
+  const url = new URL(response.body.result.structuredContent.create_url);
+  assert.equal(url.searchParams.get('date'), '2026-12-26');
+  assert.equal(url.searchParams.get('time'), '18:00');
+});
+
+import { MCP_SEARCH_ALIASES } from '../supabase/functions/_shared/chatgpt-mcp-vocabulary.js';
+import { CATEGORIES } from '../public/js/constants.js';
+
+test('editable MCP vocabulary maps every phrase to an existing category without changing the PWA catalog', async () => {
+  for (const [category, aliases] of Object.entries(MCP_SEARCH_ALIASES)) {
+    assert.ok(CATEGORIES.includes(category), `Unknown app category: ${category}`);
+    assert.ok(Array.isArray(aliases) && aliases.length, `Add phrases for ${category}`);
+    for (const phrase of aliases) {
+      assert.equal(typeof phrase, 'string');
+      assert.ok(phrase.trim() && phrase.length <= 120, `Invalid phrase for ${category}`);
+      const response = await search({ query: phrase.toUpperCase() }, { fetchPublicActivities: async () => [makeRow({ categories: [category] })] });
+      assert.equal(response.body.result.structuredContent.activities.length, 1, `${phrase} → ${category}`);
+    }
+  }
+});

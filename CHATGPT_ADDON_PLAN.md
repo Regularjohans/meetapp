@@ -44,7 +44,7 @@ Help people's personal ChatGPT connect lonely or bored users to the real world i
    - Boot handler: `public/js/app.js` (survives Google/Apple sign-in via `pendingAuthRedirect`)
    - Form prefill: `public/js/ui/post.js`
    - Example: `https://regularjohans.github.io/wannajoin/?create=1&category=Walk,Social&title=Evening+walk&city=Oslo&people=4`
-2. **Read-only MCP JSON-RPC 2.0 Server (local, NOT yet deployed to live Supabase):**
+2. **Read-only MCP JSON-RPC 2.0 Server (deployed for private testing; see latest status below):**
    - Core handler: `supabase/functions/_shared/chatgpt-mcp.js` (pure ES module, zero Deno-only imports)
    - Edge Function entry: `supabase/functions/chatgpt-mcp/index.ts`
    - Unit tests: `tests/chatgpt-mcp.test.mjs`
@@ -52,7 +52,7 @@ Help people's personal ChatGPT connect lonely or bored users to the real world i
      - `search_activities` (`city`, `query`, `date`, `limit`)
      - `build_create_activity_link` (`title`, `category`, `city`, `spot`, `description`, `people`, `date`, `time`)
      - Both annotated `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`.
-   - **Security boundary:** Strictly uses `SUPABASE_ANON_KEY` (never `service_role`), relies on RLS, returns ONLY public open upcoming activities, and strips `creator_id` and all PII.
+   - **Security boundary:** Uses `SUPABASE_ANON_KEY` (never `service_role`). Existing RLS allows anonymous activity and aggregate-count reads; the MCP code separately filters future open/active activities and allowlists returned fields. It omits identity columns and participant records. Public user-authored titles/meeting spots are not automatically scrubbed for personal information.
 
 ### Suggested Next Steps (Codex + Antigravity)
 
@@ -60,3 +60,49 @@ Help people's personal ChatGPT connect lonely or bored users to the real world i
 2. **Optional lightweight Apps SDK card UI:** Render clean color-coded activity cards with 1-tap **Join** and **Create your own** buttons inside ChatGPT.
 3. **Private end-to-end test:** Deploy `supabase functions deploy chatgpt-mcp --no-verify-jwt` and test inside Johan's personal ChatGPT custom MCP connection (keeping the existing app untouched).
 4. **Public ChatGPT App Directory submission** (after App Store & Play Store go live and Oslo has real weekly supply): add `/.well-known/openai-apps-challenge` domain verification, privacy/terms/support links, and reviewer walkthrough.
+
+
+## MCP private pilot — 26 December 2026
+
+This section supersedes the earlier MCP scaffold/next-step status above. Concurrent PWA work has advanced beyond the v70 baseline; this MCP task does not deploy the PWA or mobile builds.
+
+- Endpoint: `https://looquulhfwjwferfefbp.supabase.co/functions/v1/chatgpt-mcp`
+- Server version: `1.1.0`. Stateless Streamable HTTP; protocol negotiation supports `2025-11-25` and `2025-06-18`.
+- Deployment is an isolated, publicly reachable **read-only** endpoint with no authentication (`verify_jwt=false` as planned). “Private pilot” means a personal ChatGPT connection and no directory submission; the endpoint itself is not access-restricted.
+- Only the new `chatgpt-mcp` function is deployed. Existing functions, database schema/data, native builds, store submissions and tester settings are unchanged by this work.
+- Search requires a city; normalizes case/accents; shares the PWA category aliases and adds an MCP-only vocabulary; excludes started/full activities; includes future open/active activities; uses public aggregate counts. Missing counts remain unknown.
+- Dates accept `today`, `tomorrow`, or valid `YYYY-MM-DD`; timezone defaults to `Europe/Oslo` for this pilot, with an explicit IANA timezone argument for other cities. The app stores local calendar times, not timezone-aware instants.
+- Scans ordered pages of 100 up to 2,000 rows. Reaching that safety cap returns `search_truncated=true` with a request to narrow the date; never a definitive “no results.” Database requests have a 12-second deadline.
+- Tool errors retain the request ID and do not masquerade as empty results. Text and structured results both include links/activity details. Requests are bounded to 16 KiB. Supplied Origin headers are checked; unsupported SSE GET returns 405.
+- Search results may include the existing simulated Oslo test activities. No new test activities or accounts were created.
+
+### Where to edit
+
+- `supabase/functions/_shared/chatgpt-mcp-vocabulary.js`: friendly search phrases. Best starting point for Johan. Each key must be an existing app category; phrases are exact, case/accent-insensitive alternatives. This file affects MCP search only.
+- `supabase/functions/_shared/chatgpt-mcp.js`: tool names/descriptions, schemas, validation, search matching and output formatting.
+- `supabase/functions/_shared/chatgpt-mcp-data.js`: paginated reads of activities and aggregate counts only.
+- `supabase/functions/_shared/chatgpt-mcp-http.js`: HTTP/JSON-RPC connection handling.
+- `supabase/functions/chatgpt-mcp/index.ts`: Supabase entry point, anonymous client and timeout.
+- `tests/chatgpt-mcp.test.mjs`: automated behavior and boundary checks, including every editable vocabulary phrase.
+- `tests/chatgpt-mcp.integration.mjs`: official MCP SDK client smoke test, locally by default; pass the deployed endpoint as its first argument for a read-only hosted check. Install `@modelcontextprotocol/sdk@1.32.3` outside app dependencies and set `MCP_SDK_ROOT` to that package directory.
+
+Keep app category/color edits in `public/js/categories.js` separate from MCP vocabulary experiments. Local changes require a function redeployment before ChatGPT sees them. Redeploy only `chatgpt-mcp`, including its `_shared` dependencies plus the imported `public/js/categories.js` and `public/js/constants.js`. Never redeploy other functions or change app bundles for a vocabulary update.
+
+### Validation and personal ChatGPT setup
+
+- Full Node suite: **267/267 passed** (includes 18 MCP tests).
+- Official MCP SDK client: initialization, notification acknowledgement, discovery, search, create-link generation and invalid-date rejection passed locally and on the hosted endpoint.
+- Live `stroll` search in Oslo returned two activities with 5 and 4 available spaces at verification time; results can change.
+- Browser checks: generated fields and category pills appear correctly; signed-out pending draft survives reload and a simulated sign-in callback; no activity is published by opening a link. Real Google/Apple consent and actual ChatGPT tool selection still need the personal end-to-end test.
+- Existing four Supabase functions retained their prior versions: activity-push 6, delete-account 7, save-apple-signin 4, cleanup-safety-vault 6.
+
+In ChatGPT: open Plugins → plus → Add custom MCP server; name it **Wanna Join? — private test**, paste the endpoint, choose no authentication, and create/install the personal plugin. Account/workspace availability applies. Start a fresh chat and select it with `@`. Do not submit it to the public directory yet.
+
+Try:
+1. “Find someone to go for a walk with in Oslo tomorrow.”
+2. “Any workouts or coffee plans in Oslo this week?” (This server supports one exact date per call, not a date-range argument.)
+3. “Prepare an invitation for a walk in Oslo tomorrow at 18:00, four people, meeting at Aker Brygge.”
+4. “Find a walk in a city with no listings.” Verify it offers a draft invitation without inventing availability.
+
+After tool/schema/description changes, refresh the custom connection and use a new chat. Vocabulary-only changes still require redeployment but do not change advertised tool schemas.
+Official connection instructions: https://developers.openai.com/plugins/deploy/connect-chatgpt
