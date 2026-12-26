@@ -5,6 +5,8 @@ const mountedPickers = new Set();
 const CHEVRON_ICON = '<svg class="icon-svg picker-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const CLOSE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 const SEARCH_ICON = '<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+const CHEVRON_LEFT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+const CHEVRON_RIGHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 
 export function cleanupCategoryPickers() {
   for (const destroy of [...mountedPickers]) destroy();
@@ -37,12 +39,21 @@ export function mountCategoryPicker(container, {
         <input id="${id}-search" class="input search-input" type="search" placeholder="Search categories" autocomplete="off" />
         <button type="button" class="search-clear-btn hidden" data-category-search-clear aria-label="Clear category search">${CLOSE_ICON}</button>
       </div>
-      <div class="category-tone-tabs" data-category-tone-tabs role="group" aria-label="Filter categories by color group">
-        ${PICKER_TONE_TABS.map(tab => `
-          <button type="button" class="category-tone-tab ${tab.tone ? `tone-${tab.tone}` : 'tone-all'} ${tab.key === '' ? 'is-active' : ''}" data-picker-tone="${tab.key}" aria-pressed="${tab.key === ''}">
-            ${tab.tone ? `<span class="category-option-dot tone-${tab.tone}" aria-hidden="true"></span>` : ''}
-            <span>${escapeHtml(tab.label)}</span>
-          </button>`).join('')}
+      <div class="quick-vibe-bar picker-vibe-bar" data-category-tone-tabs role="group" aria-label="Filter categories by color group">
+        ${(() => {
+          const [allTab, ...scrollTabs] = PICKER_TONE_TABS;
+          return `<button type="button" class="vibe-chip vibe-tone-all vibe-pinned-all is-active" data-picker-tone="${allTab.key}" aria-pressed="true"><span>${escapeHtml(allTab.label)}</span></button>
+            <div class="quick-vibe-scroll-wrap" data-picker-vibe-wrap>
+              <button type="button" class="vibe-nav-btn vibe-nav-left" data-picker-vibe-left aria-label="Scroll categories left">${CHEVRON_LEFT_ICON}</button>
+              <div class="quick-vibe-strip" data-picker-vibe-scroll>
+                ${[0, 1, 2].map((copyIdx) => scrollTabs.map((tab) => {
+                  const tabAttr = copyIdx === 1 ? '' : ' tabindex="-1"';
+                  return `<button type="button" class="vibe-chip vibe-tone-${tab.tone}" data-picker-tone="${tab.key}" aria-pressed="false"${tabAttr}><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(tab.label)}</span></button>`;
+                }).join('')).join('')}
+              </div>
+              <button type="button" class="vibe-nav-btn vibe-nav-right" data-picker-vibe-right aria-label="Scroll categories right">${CHEVRON_RIGHT_ICON}</button>
+            </div>`;
+        })()}
       </div>
       <div class="category-options" data-category-options></div>
       <p class="hint compact-copy hidden" data-category-limit role="status"></p>
@@ -54,9 +65,162 @@ export function mountCategoryPicker(container, {
   const searchClear = container.querySelector('[data-category-search-clear]');
   const selection = container.querySelector('[data-category-selection]');
   const toneTabs = container.querySelector('[data-category-tone-tabs]');
+  const vibeWrap = container.querySelector('[data-picker-vibe-wrap]');
+  const vibeScroll = container.querySelector('[data-picker-vibe-scroll]');
+  const vibeLeftBtn = container.querySelector('[data-picker-vibe-left]');
+  const vibeRightBtn = container.querySelector('[data-picker-vibe-right]');
   const options = container.querySelector('[data-category-options]');
   const clearButton = container.querySelector('[data-category-clear]');
   const limitNotice = container.querySelector('[data-category-limit]');
+
+  let suppressToneClick = false;
+  let lastScrollLeft = 0;
+  let momentumRaf = null;
+  let velocity = 0;
+  let startScroll = 0;
+  let dragging = false;
+  let startX = 0;
+  let lastX = 0;
+  let lastTime = 0;
+  let dragVelocity = 0;
+  let moved = false;
+  const litTimers = new WeakMap();
+  const pulseBtn = (btn) => {
+    if (!btn) return;
+    btn.classList.add('is-lit');
+    clearTimeout(litTimers.get(btn));
+    litTimers.set(btn, setTimeout(() => { btn.classList.remove('is-lit'); }, 260));
+  };
+  const getSetWidth = () => vibeScroll.scrollWidth / 3;
+  const stopMomentum = () => {
+    if (momentumRaf !== null) {
+      cancelAnimationFrame(momentumRaf);
+      momentumRaf = null;
+    }
+    velocity = 0;
+  };
+  const wrapLoop = () => {
+    const w = getSetWidth();
+    if (!w) return;
+    if (vibeScroll.scrollLeft < w * 0.5) {
+      vibeScroll.scrollLeft += w;
+      lastScrollLeft += w;
+      if (dragging) startScroll += w;
+    } else if (vibeScroll.scrollLeft >= w * 1.5) {
+      vibeScroll.scrollLeft -= w;
+      lastScrollLeft -= w;
+      if (dragging) startScroll -= w;
+    }
+  };
+  const syncScrollFades = (fromScroll = false) => {
+    const overflows = vibeScroll.scrollWidth > vibeScroll.clientWidth + 4;
+    vibeWrap.classList.toggle('can-scroll-left', overflows);
+    vibeWrap.classList.toggle('can-scroll-right', overflows);
+    if (vibeLeftBtn) vibeLeftBtn.disabled = !overflows;
+    if (vibeRightBtn) vibeRightBtn.disabled = !overflows;
+    if (fromScroll) {
+      wrapLoop();
+      if (vibeScroll.scrollLeft < lastScrollLeft - 2) pulseBtn(vibeLeftBtn);
+      else if (vibeScroll.scrollLeft > lastScrollLeft + 2) pulseBtn(vibeRightBtn);
+    }
+    lastScrollLeft = vibeScroll.scrollLeft;
+  };
+  const centerWheel = () => {
+    const w = getSetWidth();
+    if (w && (vibeScroll.scrollLeft < w * 0.5 || vibeScroll.scrollLeft >= w * 1.5 || vibeScroll.scrollLeft === 0)) {
+      vibeScroll.scrollLeft = w;
+      lastScrollLeft = w;
+    }
+    syncScrollFades(false);
+  };
+  const startMomentum = (initialVelocity) => {
+    stopMomentum();
+    velocity = Math.max(-3.2, Math.min(3.2, initialVelocity));
+    let prevTime = performance.now();
+    const step = (now) => {
+      if (signal.aborted || !vibeScroll.isConnected) {
+        momentumRaf = null;
+        return;
+      }
+      const dt = Math.min(32, Math.max(1, now - prevTime));
+      prevTime = now;
+      vibeScroll.scrollLeft += velocity * dt;
+      wrapLoop();
+      velocity *= Math.pow(0.94, dt / 16.67);
+      if (Math.abs(velocity) < 0.025) {
+        momentumRaf = null;
+        velocity = 0;
+        return;
+      }
+      momentumRaf = requestAnimationFrame(step);
+    };
+    momentumRaf = requestAnimationFrame(step);
+  };
+
+  vibeScroll.addEventListener('scroll', () => syncScrollFades(true), { signal, passive: true });
+  vibeScroll.addEventListener('touchstart', stopMomentum, { signal, passive: true });
+  window.addEventListener('resize', () => { if (open) syncScrollFades(false); }, { signal, passive: true });
+  signal.addEventListener('abort', stopMomentum);
+  vibeLeftBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    pulseBtn(vibeLeftBtn);
+    startMomentum(Math.min(-1.05, velocity - 0.65));
+  }, { signal });
+  vibeRightBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    pulseBtn(vibeRightBtn);
+    startMomentum(Math.max(1.05, velocity + 0.65));
+  }, { signal });
+  vibeScroll.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    stopMomentum();
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    lastX = e.clientX;
+    lastTime = performance.now();
+    dragVelocity = 0;
+    startScroll = vibeScroll.scrollLeft;
+  }, { signal });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - lastTime);
+    const stepVel = (lastX - e.clientX) / dt;
+    dragVelocity = dragVelocity * 0.4 + stepVel * 0.6;
+    lastX = e.clientX;
+    lastTime = now;
+    const dx = e.clientX - startX;
+    if (!moved && Math.abs(dx) > 6) {
+      moved = true;
+      vibeScroll.classList.add('is-dragging');
+    }
+    if (moved) {
+      vibeScroll.scrollLeft = startScroll - dx;
+      wrapLoop();
+    }
+  }, { signal });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    vibeScroll.classList.remove('is-dragging');
+    if (moved) {
+      suppressToneClick = true;
+      setTimeout(() => { suppressToneClick = false; }, 0);
+      if (Math.abs(dragVelocity) > 0.08) startMomentum(dragVelocity);
+    }
+  };
+  window.addEventListener('pointerup', endDrag, { signal });
+  window.addEventListener('pointercancel', endDrag, { signal });
+  vibeScroll.addEventListener('wheel', (e) => {
+    if (vibeScroll.scrollWidth > vibeScroll.clientWidth) {
+      stopMomentum();
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      e.preventDefault();
+      vibeScroll.scrollLeft += delta;
+      wrapLoop();
+    }
+  }, { signal, passive: false });
 
   function renderSelection() {
     selection.classList.toggle('hidden', selected.size === 0);
@@ -68,12 +232,15 @@ export function mountCategoryPicker(container, {
   }
 
   function syncToneTabs() {
-    toneTabs.classList.toggle('hidden', Boolean(input.value.trim()));
+    const wasHidden = toneTabs.classList.contains('hidden');
+    const shouldHide = Boolean(input.value.trim());
+    toneTabs.classList.toggle('hidden', shouldHide);
     toneTabs.querySelectorAll('[data-picker-tone]').forEach(btn => {
       const active = btn.dataset.pickerTone === activeTone;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
+    if (open && wasHidden && !shouldHide) requestAnimationFrame(centerWheel);
   }
 
   function renderOptions() {
@@ -146,11 +313,15 @@ export function mountCategoryPicker(container, {
 
   function setOpen(value, returnFocus = false) {
     open = value;
-    if (!open) activeTone = '';
+    if (!open) {
+      activeTone = '';
+      stopMomentum();
+    }
     trigger.setAttribute('aria-expanded', String(open));
     panel.classList.toggle('hidden', !open);
     if (open) {
       renderOptions();
+      requestAnimationFrame(centerWheel);
       input.focus({ preventScroll: true });
     } else if (returnFocus) trigger.focus({ preventScroll: true });
   }
@@ -166,11 +337,20 @@ export function mountCategoryPicker(container, {
 
   trigger.addEventListener('click', () => setOpen(!open), { signal });
   toneTabs.addEventListener('click', event => {
+    if (suppressToneClick) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const btn = event.target.closest('[data-picker-tone]');
     if (!btn) return;
-    activeTone = btn.dataset.pickerTone;
+    const tone = btn.dataset.pickerTone;
+    activeTone = tone && activeTone === tone ? '' : tone;
     renderOptions();
     options.scrollTop = 0;
+    if (vibeScroll.contains(btn)) {
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
   }, { signal });
   input.addEventListener('input', () => {
     if (input.value.trim() && activeTone) activeTone = '';

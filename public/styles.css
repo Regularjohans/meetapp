@@ -1429,18 +1429,10 @@ details.compact-card[open] .post-headline {
 .picker-chevron { transition: transform 0.16s ease; }
 .category-picker-toggle[aria-expanded="true"] .picker-chevron { transform: rotate(180deg); }
 .category-picker-panel { position: absolute; inset: auto 0 auto; z-index: 15; margin-top: 6px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-md); }
-.category-tone-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 8px 0 4px; -webkit-overflow-scrolling: touch; }
-.category-tone-tabs::-webkit-scrollbar { display: none; }
-.category-tone-tab { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; padding: 5px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
-.category-tone-tab.is-active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
-.category-tone-tab.tone-green.is-active { background: color-mix(in srgb, var(--accent-green) 12%, var(--surface)); border-color: var(--accent-green); color: var(--text); }
-.category-tone-tab.tone-teal.is-active  { background: color-mix(in srgb, var(--accent-teal) 12%, var(--surface)); border-color: var(--accent-teal); color: var(--text); }
-.category-tone-tab.tone-plum.is-active  { background: color-mix(in srgb, var(--accent-plum) 12%, var(--surface)); border-color: var(--accent-plum); color: var(--text); }
-.category-tone-tab.tone-amber.is-active { background: color-mix(in srgb, var(--accent-amber) 12%, var(--surface)); border-color: var(--accent-amber); color: var(--text); }
-.category-tone-tab.tone-blue.is-active  { background: color-mix(in srgb, var(--accent-blue) 12%, var(--surface)); border-color: var(--accent-blue); color: var(--text); }
-.category-tone-tab.tone-brown.is-active { background: color-mix(in srgb, var(--accent-brown) 12%, var(--surface)); border-color: var(--accent-brown); color: var(--text); }
-.category-tone-tab.tone-pink.is-active  { background: color-mix(in srgb, var(--accent-pink) 12%, var(--surface)); border-color: var(--accent-pink); color: var(--text); }
-.category-tone-tab.tone-red.is-active   { background: color-mix(in srgb, var(--accent-red) 12%, var(--surface)); border-color: var(--accent-red); color: var(--text); }
+.picker-vibe-bar { padding: 8px 0 2px; gap: 6px; }
+.picker-vibe-bar .vibe-chip { padding: 5px 10px; font-size: .76rem; }
+.picker-vibe-bar .quick-vibe-scroll-wrap::before { background: linear-gradient(to right, var(--surface), rgba(255, 255, 255, 0)); }
+.picker-vibe-bar .quick-vibe-scroll-wrap::after { background: linear-gradient(to left, var(--surface), rgba(255, 255, 255, 0)); }
 .category-options { max-height: 280px; max-height: min(280px, 42dvh); overflow-y: auto; overscroll-behavior: contain; margin-top: 6px; }
 .category-option-group { border: 0; margin: 0; padding: 0; min-width: 0; }
 .category-group-legend { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 8px 5px; margin-top: 4px; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); color: var(--text); font-size: .76rem; font-weight: 700; letter-spacing: .01em; }
