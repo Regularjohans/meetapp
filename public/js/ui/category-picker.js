@@ -279,25 +279,41 @@ export function mountCategoryPicker(container, {
         ? `<p class="hint compact-copy category-no-options">${rawQuery.includes('#') ? 'Leave out # in custom categories.' : `Keep custom categories within ${MAX_CATEGORY_LENGTH} characters.`}</p>`
         : '';
     const sections = buildCategoryPickerSections(matches, effectiveTone);
-    const predefinedHtml = sections.map((section, groupIndex) => `
-      <fieldset class="category-option-group">
-        <legend class="category-group-legend">
+    const predefinedHtml = sections.map((section, groupIndex) => {
+      const hasMain = Boolean(section.mainCategory && section.categories.includes(section.mainCategory));
+      const rest = hasMain ? section.categories.filter(c => c !== section.mainCategory) : section.categories;
+      const headerHtml = hasMain
+        ? `<legend class="sr-only">${escapeHtml(section.label)}</legend>
+        <label class="category-group-banner category-group-pickable tone-${section.tone}" for="${id}-option-${groupIndex}-main">
+          <span class="category-option-label">
+            <span class="category-option-dot tone-${section.tone}" aria-hidden="true"></span>
+            <span>${escapeHtml(section.mainCategory)}</span>
+          </span>
+          <span class="category-group-right">
+            <span class="category-group-count" aria-hidden="true">${section.categories.length}</span>
+            <input id="${id}-option-${groupIndex}-main" type="checkbox" value="${escapeHtml(section.mainCategory)}" aria-label="${escapeHtml(section.mainCategory)}" data-category-option="${escapeHtml(section.mainCategory)}" ${selected.has(section.mainCategory) ? 'checked' : ''} ${atLimit && !selected.has(section.mainCategory) ? 'disabled' : ''} />
+          </span>
+        </label>`
+        : `<legend class="category-group-banner tone-${section.tone}">
           <span class="category-option-label">
             <span class="category-option-dot tone-${section.tone}" aria-hidden="true"></span>
             <span>${escapeHtml(section.label)}</span>
           </span>
           <span class="category-group-count">${section.categories.length}</span>
-        </legend>
-        ${section.categories.map((category, index) => `<label class="category-option" for="${id}-option-${groupIndex}-${index}">
+        </legend>`;
+      return `<fieldset class="category-option-group">
+        ${headerHtml}
+        ${rest.map((category, index) => `<label class="category-option" for="${id}-option-${groupIndex}-${index}">
           <span class="category-option-label"><span class="category-option-dot tone-${getCategoryTone(category)}" aria-hidden="true"></span><span>${escapeHtml(category)}</span></span>
           <input id="${id}-option-${groupIndex}-${index}" type="checkbox" value="${escapeHtml(category)}" data-category-option="${escapeHtml(category)}" ${selected.has(category) ? 'checked' : ''} ${atLimit && !selected.has(category) ? 'disabled' : ''} />
         </label>`).join('')}
-      </fieldset>`).join('');
+      </fieldset>`;
+    }).join('');
     const customMatched = extraPool
       .filter(category => matches.has(category) && (!effectiveTone || getCategoryFilterTones(category).includes(effectiveTone)))
       .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
     const customHtml = customMatched.length
-      ? `<fieldset class="category-option-group"><legend class="category-group-legend"><span class="category-option-label"><span class="category-option-dot tone-rainbow" aria-hidden="true"></span><span>Custom</span></span><span class="category-group-count">${customMatched.length}</span></legend>
+      ? `<fieldset class="category-option-group"><legend class="category-group-banner tone-rainbow"><span class="category-option-label"><span class="category-option-dot tone-rainbow" aria-hidden="true"></span><span>Custom</span></span><span class="category-group-count">${customMatched.length}</span></legend>
         ${customMatched.map((category, index) => `<label class="category-option" for="${id}-custom-${index}">
           <span class="category-option-label"><span class="category-option-dot tone-${getCategoryTone(category)}" aria-hidden="true"></span><span>${escapeHtml(category)}</span></span>
           <input id="${id}-custom-${index}" type="checkbox" value="${escapeHtml(category)}" data-category-option="${escapeHtml(category)}" ${selected.has(category) ? 'checked' : ''} ${atLimit && !selected.has(category) ? 'disabled' : ''} />

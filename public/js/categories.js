@@ -416,16 +416,32 @@ export const PICKER_TONE_TABS = [
 ];
 
 const ACTIVITY_TONE_SECTIONS = [
-  { tone: 'green', label: 'Outdoors' },
-  { tone: 'teal', label: 'Physical activity' },
-  { tone: 'plum', label: 'Indoors' },
-  { tone: 'amber', label: 'Food & Drink' },
-  { tone: 'blue', label: 'Social & Nightlife' },
-  { tone: 'brown', label: 'Animals' },
-  { tone: 'pink', label: 'Help' },
-  { tone: 'red', label: 'Urgent' },
-  { tone: 'stone', label: 'Other' },
+  { tone: 'green', label: 'Outdoors', mainCategory: 'Outdoors' },
+  { tone: 'teal', label: 'Physical activity', mainCategory: 'Physical activity' },
+  { tone: 'plum', label: 'Indoors', mainCategory: 'Indoors' },
+  { tone: 'amber', label: 'Food & Drink', mainCategory: null, pinned: ['Drink / Coffee', 'Food'] },
+  { tone: 'blue', label: 'Social', mainCategory: 'Social' },
+  { tone: 'brown', label: 'Animals / Pets', mainCategory: 'Animals / Pets' },
+  { tone: 'pink', label: 'Help', mainCategory: 'Help' },
+  { tone: 'red', label: 'Urgent', mainCategory: 'Urgent' },
+  { tone: 'stone', label: 'Other', mainCategory: null },
 ];
+
+const PROMOTED_VIBE_MAIN = new Set(['Outdoors', 'Indoors', 'Social']);
+
+function orderSectionCategories(list, section) {
+  const sorted = [...list].sort((a, b) => a.localeCompare(b));
+  const front = [];
+  if (section?.mainCategory && sorted.includes(section.mainCategory)) front.push(section.mainCategory);
+  if (Array.isArray(section?.pinned)) {
+    for (const tag of section.pinned) {
+      if (sorted.includes(tag) && !front.includes(tag)) front.push(tag);
+    }
+  }
+  if (!front.length) return sorted;
+  const frontSet = new Set(front);
+  return [...front, ...sorted.filter(c => !frontSet.has(c))];
+}
 
 export function buildCategoryPickerSections(matchedCategories, activeTone = '') {
   const matchedSet = matchedCategories instanceof Set ? matchedCategories : new Set(matchedCategories);
@@ -445,27 +461,31 @@ export function buildCategoryPickerSections(matchedCategories, activeTone = '') 
         }
       }
     }
-    categories.sort((a, b) => a.localeCompare(b));
-    return categories.length ? [{ key: activeTone, tone: activeTone, label: meta.label, categories }] : [];
+    const ordered = orderSectionCategories(categories, meta);
+    const mainCategory = meta.mainCategory && ordered.includes(meta.mainCategory) ? meta.mainCategory : null;
+    return ordered.length ? [{ key: activeTone, tone: activeTone, label: meta.label, mainCategory, categories: ordered }] : [];
   }
   const buckets = new Map(ACTIVITY_TONE_SECTIONS.map(s => [s.tone, []]));
-  for (const category of activityGroup.categories) {
-    if (!matchedSet.has(category)) continue;
+  const seen = new Set();
+  for (const category of [...activityGroup.categories, ...PROMOTED_VIBE_MAIN]) {
+    if (!matchedSet.has(category) || seen.has(category)) continue;
+    seen.add(category);
     const tone = getCategoryTone(category);
     const key = buckets.has(tone) ? tone : 'stone';
     buckets.get(key).push(category);
   }
   const sections = [];
   for (const section of ACTIVITY_TONE_SECTIONS) {
-    const categories = buckets.get(section.tone);
-    if (!categories.length) continue;
-    categories.sort((a, b) => a.localeCompare(b));
-    sections.push({ key: section.tone, tone: section.tone, label: section.label, categories });
+    const bucket = buckets.get(section.tone);
+    if (!bucket.length) continue;
+    const ordered = orderSectionCategories(bucket, section);
+    const mainCategory = section.mainCategory && ordered.includes(section.mainCategory) ? section.mainCategory : null;
+    sections.push({ key: section.tone, tone: section.tone, label: section.label, mainCategory, categories: ordered });
   }
   for (const group of metaGroups) {
-    const categories = group.categories.filter(category => matchedSet.has(category));
+    const categories = group.categories.filter(category => matchedSet.has(category) && !PROMOTED_VIBE_MAIN.has(category));
     if (!categories.length) continue;
-    sections.push({ key: group.label.toLowerCase(), tone: 'stone', label: group.label, categories });
+    sections.push({ key: group.label.toLowerCase(), tone: 'stone', label: group.label, mainCategory: null, categories });
   }
   return sections;
 }
