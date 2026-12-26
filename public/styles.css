@@ -762,7 +762,7 @@ details.compact-card[open] .post-headline {
 }
 
 .nav-tab .nav-icon,
-.nav-tab > span {
+.nav-tab > span:not(.nav-count) {
   position: relative;
   z-index: 1;
   transition: transform 0.15s ease;
@@ -2057,7 +2057,10 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   transform: translateY(0) scale(0.97);
 }
 .pill-filter-btn.is-selected-filter {
-  box-shadow: 0 0 0 2px var(--primary);
+  box-shadow: 0 0 0 2px currentColor;
+}
+.explore-active-chips {
+  margin-top: -4px;
 }
 .comments-error{margin:0;color:var(--danger)}
 

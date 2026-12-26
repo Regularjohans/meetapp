@@ -15,7 +15,7 @@ export function cleanupCategoryPickers() {
 /** A shared, searchable checkbox picker. The caller owns the selected Set. */
 export function mountCategoryPicker(container, {
   id, selected, label = 'Add category', exclude = [], limit = () => Infinity,
-  onChange = () => {}, clearable = false, allowCustom = false, extraCategories = () => [],
+  onChange = () => {}, clearable = false, allowCustom = false, showSelection = true, extraCategories = () => [],
 }) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -223,6 +223,12 @@ export function mountCategoryPicker(container, {
   }, { signal, passive: false });
 
   function renderSelection() {
+    if (!showSelection) {
+      selection.classList.add('hidden');
+      selection.innerHTML = '';
+      clearButton?.classList.toggle('hidden', selected.size === 0);
+      return;
+    }
     selection.classList.toggle('hidden', selected.size === 0);
     selection.innerHTML = [...selected].map(category => `
       <button type="button" class="pill category-selected-pill tone-${getCategoryTone(category)}" data-category-remove="${escapeHtml(category)}" aria-label="Remove ${escapeHtml(category)}">
