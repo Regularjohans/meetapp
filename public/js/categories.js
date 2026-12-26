@@ -222,6 +222,9 @@ const TEAL_CATEGORIES = new Set([
   'Parkour', 'Jump rope', 'Powerlifting', 'Weightlifting', 'Spinning', 'Zumba',
   'Salsa / Bachata', 'Swing dancing', 'Ballet', 'Gymnastics', 'Archery', 'Fencing',
   'Jiu-jitsu', 'Wrestling', 'Rugby', 'Floorball', 'Ice hockey', 'Kitesurfing',
+  'Kayaking', 'Surfing', 'Paddleboarding', 'Rowing', 'Orienteering',
+  'Wild swimming', 'Snorkeling', 'Scuba diving', 'Canoeing', 'Rafting',
+  'Snowshoeing', 'Dancing',
 ]);
 
 const AMBER_CATEGORIES = new Set([
@@ -235,7 +238,7 @@ const AMBER_CATEGORIES = new Set([
 
 const BLUE_CATEGORIES = new Set([
   'Talking', 'Hanging out', 'Deep talks', 'Phone Call', 'Music', 'Singing', 'Jam session',
-  'Concert', 'Live music', 'Karaoke', 'Open mic', 'Stand-up comedy', 'Dancing',
+  'Concert', 'Live music', 'Karaoke', 'Open mic', 'Stand-up comedy',
   'Shopping', 'Thrifting', 'Flea market', 'Vinyl / Record shop',
   'Explore the city', 'Photography', 'Street photography',
   'Language exchange', 'Networking', 'Social', 'Creative',
@@ -281,10 +284,11 @@ const EXTRA_TONES = {
   'Explore the city': ['green'], 'Street photography': ['green'],
   'Coffee walk': ['green'], 'Picnic': ['green'], 'Barbecue': ['green'], 'Farmers market': ['green'],
   'Pub / Bar': ['blue'], 'Wine tasting': ['blue'], 'Craft beer': ['blue'],
-  'Dog walk': ['green'], 'Dog park': ['green'], 'Horseback riding': ['green'], 'Birdwatching': ['green'], 'Dog meetup': ['blue'],
+  'Dog walk': ['green'], 'Dog park': ['green'], 'Horseback riding': ['green', 'teal'], 'Birdwatching': ['green'], 'Dog meetup': ['blue'],
   'Board games': ['blue'], 'Card games': ['blue'], 'Quiz': ['blue'], 'Bowling': ['blue'],
   'Billiards / Pool': ['blue'], 'Darts': ['blue'], 'Escape room': ['blue'], 'Arcade': ['blue'], 'Book club': ['blue'],
-  'Hiking': ['teal'], 'Kayaking': ['teal'], 'Paddleboarding': ['teal'], 'Rowing': ['teal'], 'Surfing': ['teal'], 'Orienteering': ['teal'],
+  'Hiking': ['teal'], 'Kayaking': ['green'], 'Paddleboarding': ['green'], 'Rowing': ['green'], 'Surfing': ['green'], 'Orienteering': ['green'],
+  'Sailing': ['teal'], 'Sauna': ['plum'], 'Dancing': ['blue'],
   'Running': ['green'], 'Trail running': ['green'], 'Cycling': ['green'], 'Skiing': ['green'], 'Snowboarding': ['green'],
   'Cross-country skiing': ['green'], 'Golf': ['green'], 'Disc golf': ['green'], 'Frisbee': ['green'],
   'Rollerblading': ['green'], 'Skateboarding': ['green'], 'Ice skating': ['green'],
@@ -293,9 +297,9 @@ const EXTRA_TONES = {
   'Bingo': ['blue'], 'Poker': ['blue'], 'Dungeons & Dragons': ['blue'], 'Movie marathon': ['blue'],
   'Laser tag': ['blue'], 'Mini golf': ['blue', 'green'], 'Mahjong': ['blue'], 'Backgammon': ['blue'],
   'Catan / Strategy games': ['blue'], 'VR gaming': ['blue'], 'LAN party': ['blue'],
-  'Bonfire': ['blue'], 'Wild swimming': ['teal'], 'Snorkeling': ['teal'], 'Scuba diving': ['teal'],
-  'Canoeing': ['teal'], 'Rafting': ['teal'], 'Boat trip': ['blue'], 'Island hopping': ['blue'],
-  'Urban exploring': ['blue'], 'Motorcycle ride': ['blue'], 'Cabin trip': ['blue'], 'Snowshoeing': ['teal'],
+  'Bonfire': ['blue'], 'Wild swimming': ['green'], 'Snorkeling': ['green'], 'Scuba diving': ['green'],
+  'Canoeing': ['green'], 'Rafting': ['green'], 'Boat trip': ['blue'], 'Island hopping': ['blue'],
+  'Urban exploring': ['blue'], 'Motorcycle ride': ['blue'], 'Cabin trip': ['blue'], 'Snowshoeing': ['green'],
   'Parkour': ['green'], 'Zumba': ['blue'], 'Salsa / Bachata': ['blue'], 'Swing dancing': ['blue'],
   'Rugby': ['green'], 'Kitesurfing': ['green'],
   'Mocktails': ['blue'], 'Cocktails': ['blue'], 'Cheese tasting': ['blue'], 'Food truck': ['green'],

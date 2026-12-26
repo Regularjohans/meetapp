@@ -84,6 +84,12 @@ test('taxonomy has five groups, preserves legacy canonical order, and contains t
   assert.equal(getCategoryTone('Cat cafe'), 'brown');
   assert.equal(getCategoryTone('Bike repair'), 'pink');
   assert.equal(getCategoryTone('Jump start car'), 'red');
+  for (const sport of ['Badminton', 'Kayaking', 'Surfing', 'Paddleboarding', 'Rowing', 'Orienteering', 'Wild swimming', 'Snorkeling', 'Scuba diving', 'Canoeing', 'Rafting', 'Snowshoeing', 'Dancing']) {
+    assert.equal(getCategoryTone(sport), 'teal', `Expected teal for ${sport}`);
+  }
+  assert.equal(matchesActivityTone({ categories: ['Kayaking'] }, 'green'), true);
+  assert.equal(matchesActivityTone({ categories: ['Dancing'] }, 'blue'), true);
+  assert.equal(matchesActivityTone({ categories: ['Snowshoeing'] }, 'green'), true);
 });
 
 test('legacy category rows and multi-category rows read in stable canonical order with valid custom tags', () => {
