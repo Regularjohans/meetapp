@@ -105,11 +105,20 @@ export async function renderExplore(container, ctx) {
         aria-label="Clear search"
       >${CLOSE_ICON}</button>
     </div>
-    <div class="quick-vibe-strip" id="explore-vibe-strip" role="group" aria-label="Quick category filters">
-      ${QUICK_VIBE_FILTERS.map((v) => {
-        const active = exploreState.selectedTone === v.key;
-        return `<button type="button" class="vibe-chip ${v.tone ? `vibe-tone-${v.tone}` : 'vibe-tone-all'} ${active ? 'is-active' : ''}" data-vibe-tone="${v.key}" aria-pressed="${active}">${v.tone ? '<span class="vibe-dot" aria-hidden="true"></span>' : ''}<span>${escapeHtml(v.label)}</span></button>`;
-      }).join('')}
+    <div class="quick-vibe-bar" id="explore-vibe-strip" role="group" aria-label="Quick category filters">
+      ${(() => {
+        const [allVibe, ...scrollVibes] = QUICK_VIBE_FILTERS;
+        const allActive = exploreState.selectedTone === allVibe.key;
+        return `<button type="button" class="vibe-chip vibe-tone-all vibe-pinned-all ${allActive ? 'is-active' : ''}" data-vibe-tone="${allVibe.key}" aria-pressed="${allActive}"><span>${escapeHtml(allVibe.label)}</span></button>
+          <div class="quick-vibe-scroll-wrap" id="explore-vibe-scroll-wrap">
+            <div class="quick-vibe-strip" id="explore-vibe-scroll">
+              ${scrollVibes.map((v) => {
+                const active = exploreState.selectedTone === v.key;
+                return `<button type="button" class="vibe-chip vibe-tone-${v.tone} ${active ? 'is-active' : ''}" data-vibe-tone="${v.key}" aria-pressed="${active}"><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(v.label)}</span></button>`;
+              }).join('')}
+            </div>
+          </div>`;
+      })()}
     </div>
     <div class="explore-filter-row">
       <div class="date-filter" id="explore-date-filter">
@@ -222,6 +231,9 @@ export async function renderExplore(container, ctx) {
   const searchInput = container.querySelector('#explore-search-input');
   const clearBtn = container.querySelector('#explore-search-clear');
   const vibeStrip = container.querySelector('#explore-vibe-strip');
+  const vibeScrollWrap = container.querySelector('#explore-vibe-scroll-wrap');
+  const vibeScroll = container.querySelector('#explore-vibe-scroll');
+  let suppressVibeClick = false;
   const syncVibeChips = () => {
     vibeStrip?.querySelectorAll('[data-vibe-tone]').forEach((chip) => {
       const active = exploreState.selectedTone === chip.dataset.vibeTone;
@@ -229,12 +241,67 @@ export async function renderExplore(container, ctx) {
       chip.setAttribute('aria-pressed', String(active));
     });
   };
+  if (vibeScroll && vibeScrollWrap) {
+    const syncScrollFades = () => {
+      vibeScrollWrap.classList.toggle('can-scroll-left', vibeScroll.scrollLeft > 4);
+      vibeScrollWrap.classList.toggle('can-scroll-right', vibeScroll.scrollLeft + vibeScroll.clientWidth < vibeScroll.scrollWidth - 4);
+    };
+    syncScrollFades();
+    requestAnimationFrame(syncScrollFades);
+    vibeScroll.addEventListener('scroll', syncScrollFades, { passive: true });
+    window.addEventListener('resize', syncScrollFades, { signal, passive: true });
+    let dragging = false;
+    let startX = 0;
+    let startScroll = 0;
+    let moved = false;
+    vibeScroll.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      startScroll = vibeScroll.scrollLeft;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      if (!moved && Math.abs(dx) > 6) {
+        moved = true;
+        vibeScroll.classList.add('is-dragging');
+      }
+      if (moved) vibeScroll.scrollLeft = startScroll - dx;
+    }, { signal });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      vibeScroll.classList.remove('is-dragging');
+      if (moved) {
+        suppressVibeClick = true;
+        setTimeout(() => { suppressVibeClick = false; }, 0);
+      }
+    };
+    window.addEventListener('pointerup', endDrag, { signal });
+    window.addEventListener('pointercancel', endDrag, { signal });
+    vibeScroll.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && vibeScroll.scrollWidth > vibeScroll.clientWidth) {
+        e.preventDefault();
+        vibeScroll.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+  }
   vibeStrip?.querySelectorAll('[data-vibe-tone]').forEach((chip) => {
-    chip.addEventListener('click', () => {
+    chip.addEventListener('click', (e) => {
+      if (suppressVibeClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const tone = chip.dataset.vibeTone;
       exploreState.selectedTone = tone && exploreState.selectedTone === tone ? '' : tone;
       syncVibeChips();
       updateResults();
+      if (vibeScroll?.contains(chip)) {
+        chip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
     });
   });
   const dateFilterEl = container.querySelector('#explore-date-filter');

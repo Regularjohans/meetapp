@@ -1121,15 +1121,61 @@ details.compact-card[open] .post-headline {
 .category-option-dot.tone-pink  { background: #C86C92; }
 .category-option-dot.tone-stone { background: #9A9389; }
 
-/* A1: 1-tap colored quick-filter vibe chips */
+/* A1: Pinned All + swipeable colored quick-filter vibe chips */
+.quick-vibe-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.vibe-pinned-all {
+  flex: 0 0 auto;
+  position: relative;
+}
+.quick-vibe-scroll-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-left: 1px solid rgba(45, 90, 61, 0.14);
+  padding-left: 8px;
+}
+.quick-vibe-scroll-wrap::before,
+.quick-vibe-scroll-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.quick-vibe-scroll-wrap::before {
+  left: 8px;
+  background: linear-gradient(to right, var(--bg), rgba(250, 248, 245, 0));
+}
+.quick-vibe-scroll-wrap::after {
+  right: 0;
+  background: linear-gradient(to left, var(--bg), rgba(250, 248, 245, 0));
+}
+.quick-vibe-scroll-wrap.can-scroll-left::before { opacity: 1; }
+.quick-vibe-scroll-wrap.can-scroll-right::after { opacity: 1; }
 .quick-vibe-strip {
   display: flex;
   gap: 7px;
   overflow-x: auto;
-  padding: 2px 2px 4px;
+  overflow-y: hidden;
+  padding: 2px 4px 4px 2px;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
 }
+.quick-vibe-strip.is-dragging { cursor: grabbing; scroll-snap-type: none; }
+.quick-vibe-strip .vibe-chip { scroll-snap-align: start; }
 .quick-vibe-strip::-webkit-scrollbar { display: none; }
 
 .vibe-chip {
