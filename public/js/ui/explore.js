@@ -115,10 +115,11 @@ export async function renderExplore(container, ctx) {
           <div class="quick-vibe-scroll-wrap" id="explore-vibe-scroll-wrap">
             <button type="button" class="vibe-nav-btn vibe-nav-left" id="explore-vibe-left" aria-label="Scroll categories left">${CHEVRON_LEFT_ICON}</button>
             <div class="quick-vibe-strip" id="explore-vibe-scroll">
-              ${scrollVibes.map((v) => {
+              ${[0, 1, 2].map((copyIdx) => scrollVibes.map((v) => {
                 const active = exploreState.selectedTone === v.key;
-                return `<button type="button" class="vibe-chip vibe-tone-${v.tone} ${active ? 'is-active' : ''}" data-vibe-tone="${v.key}" aria-pressed="${active}"><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(v.label)}</span></button>`;
-              }).join('')}
+                const tabAttr = copyIdx === 1 ? '' : ' tabindex="-1"';
+                return `<button type="button" class="vibe-chip vibe-tone-${v.tone} ${active ? 'is-active' : ''}" data-vibe-tone="${v.key}" aria-pressed="${active}"${tabAttr}><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(v.label)}</span></button>`;
+              }).join('')).join('')}
             </div>
             <button type="button" class="vibe-nav-btn vibe-nav-right" id="explore-vibe-right" aria-label="Scroll categories right">${CHEVRON_RIGHT_ICON}</button>
           </div>`;
@@ -255,51 +256,123 @@ export async function renderExplore(container, ctx) {
       clearTimeout(litTimers.get(btn));
       litTimers.set(btn, setTimeout(() => { btn.classList.remove('is-lit'); }, 260));
     };
-    let lastScrollLeft = vibeScroll.scrollLeft;
+    const getSetWidth = () => vibeScroll.scrollWidth / 3;
+    let lastScrollLeft = 0;
+    let momentumRaf = null;
+    let velocity = 0;
+    let startScroll = 0;
+    let dragging = false;
+    let startX = 0;
+    let lastX = 0;
+    let lastTime = 0;
+    let dragVelocity = 0;
+    let moved = false;
+
+    const stopMomentum = () => {
+      if (momentumRaf !== null) {
+        cancelAnimationFrame(momentumRaf);
+        momentumRaf = null;
+      }
+      velocity = 0;
+    };
+    const wrapLoop = () => {
+      const w = getSetWidth();
+      if (!w) return;
+      if (vibeScroll.scrollLeft < w * 0.5) {
+        vibeScroll.scrollLeft += w;
+        lastScrollLeft += w;
+        if (dragging) startScroll += w;
+      } else if (vibeScroll.scrollLeft >= w * 1.5) {
+        vibeScroll.scrollLeft -= w;
+        lastScrollLeft -= w;
+        if (dragging) startScroll -= w;
+      }
+    };
     const syncScrollFades = (fromScroll = false) => {
-      const canLeft = vibeScroll.scrollLeft > 4;
-      const canRight = vibeScroll.scrollLeft + vibeScroll.clientWidth < vibeScroll.scrollWidth - 4;
-      vibeScrollWrap.classList.toggle('can-scroll-left', canLeft);
-      vibeScrollWrap.classList.toggle('can-scroll-right', canRight);
-      if (vibeLeftBtn) vibeLeftBtn.disabled = !canLeft;
-      if (vibeRightBtn) vibeRightBtn.disabled = !canRight;
+      const overflows = vibeScroll.scrollWidth > vibeScroll.clientWidth + 4;
+      vibeScrollWrap.classList.toggle('can-scroll-left', overflows);
+      vibeScrollWrap.classList.toggle('can-scroll-right', overflows);
+      if (vibeLeftBtn) vibeLeftBtn.disabled = !overflows;
+      if (vibeRightBtn) vibeRightBtn.disabled = !overflows;
       if (fromScroll) {
-        if (vibeScroll.scrollLeft < lastScrollLeft - 2 && canLeft) pulseBtn(vibeLeftBtn);
-        else if (vibeScroll.scrollLeft > lastScrollLeft + 2 && canRight) pulseBtn(vibeRightBtn);
+        wrapLoop();
+        if (vibeScroll.scrollLeft < lastScrollLeft - 2) pulseBtn(vibeLeftBtn);
+        else if (vibeScroll.scrollLeft > lastScrollLeft + 2) pulseBtn(vibeRightBtn);
       }
       lastScrollLeft = vibeScroll.scrollLeft;
     };
+    const startMomentum = (initialVelocity) => {
+      stopMomentum();
+      velocity = Math.max(-3.2, Math.min(3.2, initialVelocity));
+      let prevTime = performance.now();
+      const step = (now) => {
+        if (signal.aborted || !vibeScroll.isConnected) {
+          momentumRaf = null;
+          return;
+        }
+        const dt = Math.min(32, Math.max(1, now - prevTime));
+        prevTime = now;
+        vibeScroll.scrollLeft += velocity * dt;
+        wrapLoop();
+        velocity *= Math.pow(0.94, dt / 16.67);
+        if (Math.abs(velocity) < 0.025) {
+          momentumRaf = null;
+          velocity = 0;
+          return;
+        }
+        momentumRaf = requestAnimationFrame(step);
+      };
+      momentumRaf = requestAnimationFrame(step);
+    };
+    requestAnimationFrame(() => {
+      const w = getSetWidth();
+      if (w) {
+        vibeScroll.scrollLeft = w;
+        lastScrollLeft = w;
+      }
+      syncScrollFades(false);
+    });
     syncScrollFades(false);
-    requestAnimationFrame(() => syncScrollFades(false));
     vibeScroll.addEventListener('scroll', () => syncScrollFades(true), { passive: true });
+    vibeScroll.addEventListener('touchstart', stopMomentum, { passive: true });
     window.addEventListener('resize', () => syncScrollFades(false), { signal, passive: true });
+    signal.addEventListener('abort', stopMomentum);
     vibeLeftBtn?.addEventListener('click', () => {
       pulseBtn(vibeLeftBtn);
-      vibeScroll.scrollBy({ left: -170, behavior: 'smooth' });
+      startMomentum(Math.min(-1.05, velocity - 0.65));
     });
     vibeRightBtn?.addEventListener('click', () => {
       pulseBtn(vibeRightBtn);
-      vibeScroll.scrollBy({ left: 170, behavior: 'smooth' });
+      startMomentum(Math.max(1.05, velocity + 0.65));
     });
-    let dragging = false;
-    let startX = 0;
-    let startScroll = 0;
-    let moved = false;
     vibeScroll.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' || e.button !== 0) return;
+      stopMomentum();
       dragging = true;
       moved = false;
       startX = e.clientX;
+      lastX = e.clientX;
+      lastTime = performance.now();
+      dragVelocity = 0;
       startScroll = vibeScroll.scrollLeft;
     });
     window.addEventListener('pointermove', (e) => {
       if (!dragging) return;
+      const now = performance.now();
+      const dt = Math.max(1, now - lastTime);
+      const stepVel = (lastX - e.clientX) / dt;
+      dragVelocity = dragVelocity * 0.4 + stepVel * 0.6;
+      lastX = e.clientX;
+      lastTime = now;
       const dx = e.clientX - startX;
       if (!moved && Math.abs(dx) > 6) {
         moved = true;
         vibeScroll.classList.add('is-dragging');
       }
-      if (moved) vibeScroll.scrollLeft = startScroll - dx;
+      if (moved) {
+        vibeScroll.scrollLeft = startScroll - dx;
+        wrapLoop();
+      }
     }, { signal });
     const endDrag = () => {
       if (!dragging) return;
@@ -308,14 +381,18 @@ export async function renderExplore(container, ctx) {
       if (moved) {
         suppressVibeClick = true;
         setTimeout(() => { suppressVibeClick = false; }, 0);
+        if (Math.abs(dragVelocity) > 0.08) startMomentum(dragVelocity);
       }
     };
     window.addEventListener('pointerup', endDrag, { signal });
     window.addEventListener('pointercancel', endDrag, { signal });
     vibeScroll.addEventListener('wheel', (e) => {
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && vibeScroll.scrollWidth > vibeScroll.clientWidth) {
+      if (vibeScroll.scrollWidth > vibeScroll.clientWidth) {
+        stopMomentum();
+        const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
         e.preventDefault();
-        vibeScroll.scrollLeft += e.deltaY;
+        vibeScroll.scrollLeft += delta;
+        wrapLoop();
       }
     }, { passive: false });
   }
