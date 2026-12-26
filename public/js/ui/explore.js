@@ -4,7 +4,7 @@ import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivityTone } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { SHARE_ICON, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
@@ -513,6 +513,7 @@ function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter =
 function renderBookingCard(a, userId, expanded = false, areaFilter = null) {
   const joined = Boolean(a.my_participation);
   const full = a.participant_count >= a.max_people;
+  const spotsLeft = Math.max(0, a.max_people - a.participant_count);
   const cats = getActivityCategories(a);
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
@@ -542,14 +543,17 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null) {
               .join('')}
             ${cats.length > 2 ? `<span class="card-more-tags">+${cats.length - 2}</span>` : ''}
           </div>
-          <span class="hint" style="font-weight:600;color:${joined ? 'var(--primary)' : full ? 'var(--danger)' : 'var(--text-muted)'};">
-            ${joined ? 'Joined' : full ? 'Full' : `${a.max_people - a.participant_count} spot${a.max_people - a.participant_count === 1 ? '' : 's'} left`}
-          </span>
+          ${!joined && !full && spotsLeft === 1
+            ? '<span class="spots-urgent-pill">1 spot left</span>'
+            : `<span class="hint" style="font-weight:600;color:${joined ? 'var(--primary)' : full ? 'var(--danger)' : 'var(--text-muted)'};">
+            ${joined ? 'Joined' : full ? 'Full' : `${spotsLeft} spot${spotsLeft === 1 ? '' : 's'} left`}
+          </span>`}
         </div>
       </div>
     </summary>
     <div class="compact-card-body stack-sm">
       ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
+      ${a.host_name ? `<div class="host-chip">${renderAvatar(a.host_name, 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(a.host_name)}</strong></span></div>` : ''}
       <p class="card-meta compact-copy">${spotLine} · ${a.participant_count} / ${a.max_people} people</p>
       ${cats.length > 2 ? `<div class="row-wrap card-tags">${cats.map(c => `<span class="pill pill-xs tone-${getCategoryTone(c)}">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
       <div class="row-between">

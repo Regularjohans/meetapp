@@ -3,6 +3,7 @@ import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
 import { bindPostComments } from './post-comments.js';
+import { renderAvatar } from './activity-actions.js';
 import { getAreaFilter, matchesAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 export async function renderFeed(container, ctx) {
@@ -68,8 +69,8 @@ export async function renderFeed(container, ctx) {
           </select>
         </div>
         <div class="field">
-          <label class="label" for="share-post-text">How was it?</label>
-          <textarea class="textarea" id="share-post-text" name="reflection" maxlength="1000" required placeholder="How was it?"></textarea>
+          <label class="label" for="share-post-text">Your experience</label>
+          <textarea class="textarea" id="share-post-text" name="reflection" maxlength="1000" required placeholder="Tell others what you did — what happened, and did you have fun?"></textarea>
         </div>
         <p class="card-danger compact-copy hidden" role="alert" id="share-post-error"></p>
         <div class="row-wrap">
@@ -264,7 +265,7 @@ function renderPublishedMoment(m, currentUserId, expanded) {
     <details class="card compact-card card-tone-${primaryTone}" data-post-id="${escapeHtml(m.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
       <summary class="compact-card-summary">
         <h3 class="card-title post-headline">${escapeHtml(m.reflection || m.activity_title)}</h3>
-        <p class="card-meta">${escapeHtml([m.author_name, m.activity_title, m.city, formatFriendlyDate(m.activity_date)].filter(Boolean).join(' · '))}</p>
+        <p class="card-meta post-meta-row">${renderAvatar(m.author_name || 'Member', 'xs')}<span>${escapeHtml([m.author_name, m.activity_title, m.city, formatFriendlyDate(m.activity_date)].filter(Boolean).join(' · '))}</span></p>
         <span class="pill pill-xs tone-${primaryTone}">${escapeHtml(m.category || 'Other')}</span>
       </summary>
       <div class="compact-card-body stack-sm">
