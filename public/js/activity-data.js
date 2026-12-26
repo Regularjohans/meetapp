@@ -84,3 +84,41 @@ export function activityChangeSummary(fields = []) {
   const last = changed.pop();
   return `Changed ${changed.length ? `${changed.join(', ')} and ` : ''}${last}`;
 }
+
+export function parseCreateLinkParams(search, todayISO = null) {
+  const params = search instanceof URLSearchParams ? search : new URLSearchParams(search || '');
+  const flag = String(params.get('create') || '').trim().toLowerCase();
+  if (flag !== '1' && flag !== 'true') return null;
+
+  const out = {};
+  const rawCats = params.get('categories') || params.get('category') || '';
+  if (rawCats) {
+    const validTags = rawCats.split(',').map(part => normalizeCategoryTag(part)).filter(Boolean);
+    const canonical = canonicalizeCategories(validTags).slice(0, MAX_ACTIVITY_CATEGORIES);
+    if (canonical.length) out.prefillCategories = canonical;
+  }
+  const title = String(params.get('title') || '').trim().slice(0, 90);
+  if (title) out.prefillTitle = title;
+  const description = String(params.get('description') || '').trim().slice(0, 2000);
+  if (description) out.prefillDescription = description;
+  const city = String(params.get('city') || '').trim().slice(0, 120);
+  if (city) out.prefillCity = city;
+  const spot = String(params.get('spot') || params.get('meeting_spot') || '').trim().slice(0, 300);
+  if (spot) out.prefillSpot = spot;
+
+  const rawPeople = params.get('people') || params.get('max_people');
+  if (rawPeople != null && rawPeople.trim() !== '') {
+    const n = Number(rawPeople);
+    if (Number.isInteger(n) && n >= 2 && n <= 12) out.prefillMaxPeople = n;
+  }
+  const rawDate = String(params.get('date') || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    const parsedDate = new Date(`${rawDate}T00:00:00Z`);
+    if (Number.isFinite(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === rawDate && (!todayISO || rawDate >= todayISO)) {
+      out.prefillDate = rawDate;
+    }
+  }
+  const rawTime = String(params.get('time') || params.get('start_time') || '').trim();
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime)) out.prefillStart = rawTime;
+  return out;
+}
