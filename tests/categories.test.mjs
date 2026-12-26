@@ -90,6 +90,14 @@ test('taxonomy has five groups, preserves legacy canonical order, and contains t
   assert.equal(matchesActivityTone({ categories: ['Kayaking'] }, 'green'), true);
   assert.equal(matchesActivityTone({ categories: ['Dancing'] }, 'blue'), true);
   assert.equal(matchesActivityTone({ categories: ['Snowshoeing'] }, 'green'), true);
+  assert.equal(getCategoryTone('Quiz'), 'blue');
+  assert.equal(getCategoryTone('Mini golf'), 'blue');
+  assert.equal(getCategoryTone('Laser tag'), 'blue');
+  assert.equal(getCategoryTone('Art gallery'), 'plum');
+  assert.equal(getCategoryTone('Music production'), 'plum');
+  assert.equal(getCategoryTone('Podcasting'), 'plum');
+  assert.equal(matchesActivityTone({ categories: ['Mini golf'] }, 'green'), true);
+  assert.equal(matchesActivityTone({ categories: ['Laser tag'] }, 'teal'), true);
 });
 
 test('legacy category rows and multi-category rows read in stable canonical order with valid custom tags', () => {
