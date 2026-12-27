@@ -10,6 +10,7 @@ import { renderFeed } from './ui/feed.js';
 import { renderMe } from './ui/me.js';
 import { registerNativeAuth } from './auth.js';
 import { escapeHtml, localDateISO } from './constants.js';
+import { DEFAULT_DOCUMENT_META, applyDocumentMeta, buildRouteUrl, isValidActivityId, isValidPostId } from './activity-links.js';
 import { parseCreateLinkParams } from './activity-data.js';
 
 const viewEl = document.getElementById('app-view');
@@ -109,21 +110,35 @@ function closeModal() {
   modalRoot.innerHTML = '';
 }
 
+function syncBrowserUrl(tab, params = {}, historyMode = 'push') {
+  if (historyMode === 'none' || window.Capacitor?.isNativePlatform?.()) return;
+  if (!/^https?:$/i.test(window.location.protocol || '')) return;
+  const nextUrl = buildRouteUrl(tab, params, window.location);
+  const currentUrl = `${window.location.pathname}${window.location.search}`;
+  if (nextUrl === currentUrl) return;
+  const fullUrl = `${nextUrl}${window.location.hash || ''}`;
+  if (historyMode === 'replace') {
+    window.history.replaceState({ tab, params }, '', fullUrl);
+  } else {
+    window.history.pushState({ tab, params }, '', fullUrl);
+  }
+}
+
 let navigationQueue = Promise.resolve();
 let navigationRequest = 0;
-function navigate(tab, params = {}) {
+function navigate(tab, params = {}, options = {}) {
   const request = ++navigationRequest;
   cleanupCategoryPickers();
   if (currentTab === 'comments') cleanupCommentsResources();
   if (currentTab === 'active') cleanupActiveResources();
   navigationQueue = navigationQueue.catch(() => {}).then(() => {
     if (request !== navigationRequest) return;
-    return renderRoute(tab, params);
+    return renderRoute(tab, params, options);
   });
   return navigationQueue;
 }
 
-async function renderRoute(tab, params = {}) {
+async function renderRoute(tab, params = {}, options = {}) {
   if (!ROUTES[tab]) tab = 'explore';
   const user = await store.getSessionUser();
   const signedOut = !store.isDemoMode() && !user;
@@ -142,6 +157,8 @@ async function renderRoute(tab, params = {}) {
   if (currentTab === 'comments') cleanupCommentsResources();
   currentTab = tab;
   currentParams = params;
+  syncBrowserUrl(tab, params, options.historyMode || 'push');
+  if (tab !== 'comments') applyDocumentMeta(DEFAULT_DOCUMENT_META);
   closeModal();
   profileButton.classList.toggle('is-active', tab === 'me');
   profileButton.setAttribute('aria-current', tab === 'me' ? 'page' : 'false');
@@ -339,21 +356,25 @@ async function bootstrap() {
   });
 
   const sharedActivityId = new URLSearchParams(window.location.search).get('activity');
-  if (sharedActivityId && (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sharedActivityId) || /^demo-act-[a-z0-9-]+$/i.test(sharedActivityId))) {
-    const cleanParams = new URLSearchParams(window.location.search);
-    cleanParams.delete('activity');
-    const cleanSearch = cleanParams.toString();
-    window.history.replaceState({}, document.title, `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`);
+  if (sharedActivityId && isValidActivityId(sharedActivityId)) {
     bootTarget = { tab: 'comments', params: { activityId: sharedActivityId, from: 'explore' } };
   }
   const sharedPostId = !bootTarget && new URLSearchParams(window.location.search).get('post');
-  if (sharedPostId && (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sharedPostId) || /^demo-moment-[a-z0-9-]+$/i.test(sharedPostId))) {
-    const cleanParams = new URLSearchParams(window.location.search);
-    cleanParams.delete('post');
-    const cleanSearch = cleanParams.toString();
-    window.history.replaceState({}, document.title, `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`);
+  if (sharedPostId && isValidPostId(sharedPostId)) {
     bootTarget = { tab: 'feed', params: { postId: sharedPostId } };
   }
+  window.addEventListener('popstate', () => {
+    const search = new URLSearchParams(window.location.search);
+    const popActivity = search.get('activity');
+    const popPost = search.get('post');
+    if (popActivity && isValidActivityId(popActivity)) {
+      navigate('comments', { activityId: popActivity, from: 'explore' }, { historyMode: 'none' });
+    } else if (popPost && isValidPostId(popPost)) {
+      navigate('feed', { postId: popPost }, { historyMode: 'none' });
+    } else {
+      navigate('explore', {}, { historyMode: 'none' });
+    }
+  });
   if (!bootTarget) {
     const createPrefill = parseCreateLinkParams(window.location.search, localDateISO());
     if (createPrefill) {
@@ -389,7 +410,7 @@ async function bootstrap() {
     pendingAuthRedirect = null;
     try { sessionStorage.removeItem('pending-route'); } catch {}
   }
-  await navigate(target.tab, target.params || {});
+  await navigate(target.tab, target.params || {}, { historyMode: 'replace' });
   await commentNotifications.start().catch(() => {});
 }
 

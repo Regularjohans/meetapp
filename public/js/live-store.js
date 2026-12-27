@@ -1,3 +1,4 @@
+import { cleanOAuthQueryAndHash } from './activity-links.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { authRedirectUrl, isAuthCallback, isNativeApp } from './auth.js';
 import { activityChanges, normalizeNewActivity } from './activity-data.js';
@@ -119,14 +120,9 @@ export class LiveStore {
   }
 
   #cleanAuthParamsFromUrl() {
-    const search = window.location.search || '';
-    const hash = window.location.hash || '';
-    if (
-      search.includes('code=') ||
-      hash.includes('access_token=') ||
-      hash.includes('refresh_token=')
-    ) {
-      window.history.replaceState({}, document.title, window.location.pathname);
+    const cleaned = cleanOAuthQueryAndHash(window.location.search || '', window.location.hash || '');
+    if (cleaned.changed) {
+      window.history.replaceState({}, document.title, `${window.location.pathname}${cleaned.search}${cleaned.hash}`);
     }
   }
 
