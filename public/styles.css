@@ -932,6 +932,20 @@ details.compact-card[open] .post-headline {
   min-width: 82px;
   justify-content: center;
 }
+.share-modal-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+.share-char-count {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
 .btn-ghost {
   background: transparent;
   color: var(--text-muted);
@@ -1571,7 +1585,8 @@ details.compact-card[open] .post-headline {
 .activity-booking-card[class*="card-tone-"]::before,
 .card.compact-card[class*="card-tone-"]::before,
 #comments-activity[class*="card-tone-"]::before,
-.post-live-card[class*="card-tone-"]::before {
+.post-live-card[class*="card-tone-"]::before,
+.joined-modal-ticket[class*="card-tone-"]::before {
   content: '';
   position: absolute;
   inset: 0 0 auto 0;
@@ -1583,19 +1598,22 @@ details.compact-card[open] .post-headline {
 .activity-booking-card[data-stripe-count="2"]::before,
 .card.compact-card[data-stripe-count="2"]::before,
 #comments-activity[data-stripe-count="2"]::before,
-.post-live-card[data-stripe-count="2"]::before {
+.post-live-card[data-stripe-count="2"]::before,
+.joined-modal-ticket[data-stripe-count="2"]::before {
   background: linear-gradient(to right, var(--stripe-1) 0%, var(--stripe-1) 46%, var(--stripe-2) 54%, var(--stripe-2) 100%);
 }
 .activity-booking-card[data-stripe-count="3"]::before,
 .card.compact-card[data-stripe-count="3"]::before,
 #comments-activity[data-stripe-count="3"]::before,
-.post-live-card[data-stripe-count="3"]::before {
+.post-live-card[data-stripe-count="3"]::before,
+.joined-modal-ticket[data-stripe-count="3"]::before {
   background: linear-gradient(to right, var(--stripe-1) 0%, var(--stripe-1) 30%, var(--stripe-2) 36%, var(--stripe-2) 64%, var(--stripe-3) 70%, var(--stripe-3) 100%);
 }
 .activity-booking-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
 .card.compact-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
 #comments-activity.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
-.post-live-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before {
+.post-live-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
+.joined-modal-ticket.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before {
   background: linear-gradient(90deg, #E25B5B 0%, #E59846 22%, #D4BA3B 42%, #4EA373 62%, #4D88C8 82%, #9B64C8 100%);
 }
 .quick-start-row {

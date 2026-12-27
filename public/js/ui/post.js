@@ -1,11 +1,12 @@
-import { MAX_ACTIVITY_CATEGORIES, escapeHtml, localDateISO } from '../constants.js';
+import { MAX_ACTIVITY_CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { defaultMeetupSlot } from '../activity-order.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { getCardToneMeta } from '../categories.js';
-import { SHARE_ICON, shareActivity } from './activity-actions.js';
+import { CALENDAR_PLUS_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
 import { store } from '../store.js';
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
+const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const LAST_CITY_STORAGE_KEY = 'wannajoin_last_city_v1';
 const QUICK_GROUP_SIZES = [2, 4, 6, 8, 12];
 const TITLE_PLACEHOLDERS = {
@@ -320,19 +321,36 @@ export async function renderPost(container, ctx) {
         if (activity.changed !== false) ctx.showToast('Activity updated.');
         ctx.navigate('comments', { activityId, from: ctx.params?.from || 'active' });
       } else {
+        const createdActivity = { ...payload, ...(activity || {}) };
+        const toneMeta = getCardToneMeta(createdActivity);
+        const startHM = String(createdActivity.start_time || '').slice(0, 5);
+        const endHM = String(createdActivity.end_time || '').slice(0, 5);
+        const whenLine = `${formatFriendlyDate(createdActivity.activity_date)} · ${startHM}–${endHM}`;
+        const whereLine = [createdActivity.meeting_spot, createdActivity.city].filter(Boolean).join(' · ');
+        const canCal = Boolean(buildActivityIcs(createdActivity));
         Promise.resolve(ctx.onJoined?.()).catch(() => {});
-        await ctx.navigate('active', { activityId: activity?.id });
-        ctx.showModal(`<div class="stack-md" id="post-shared-dialog">
-          <h3 class="modal-title">Activity posted!</h3>
-          <p class="compact-copy">Share the invite link in a group chat so people can join in one tap.</p>
-          <div class="stack-sm">
+        await ctx.navigate('active', { activityId: createdActivity?.id });
+        ctx.showModal(`<div class="joined-modal" id="post-shared-dialog">
+          <div class="joined-modal-badge booking-time tone-${toneMeta.primaryTone}" aria-hidden="true">${CHECK_ICON}</div>
+          <h3 class="joined-modal-title">Activity posted!</h3>
+          <div class="joined-modal-ticket card-tone-${toneMeta.primaryTone}" data-stripe-count="${toneMeta.stripeTones.length}" style="${toneMeta.stripeStyle}">
+            <div class="joined-modal-ticket-title">${escapeHtml(createdActivity.title)}</div>
+            <div class="joined-modal-ticket-meta">${escapeHtml(whenLine)}${whereLine ? ` · ${escapeHtml(whereLine)}` : ''}</div>
+          </div>
+          <p class="joined-modal-copy">Your activity is live. Share the invite link so people can join in one tap.</p>
+          <div class="joined-modal-actions">
             <button type="button" class="btn btn-primary btn-full inline-icon-btn" id="post-share-invite">${SHARE_ICON}<span>Share invite link</span></button>
-            <button type="button" class="btn btn-outline btn-full" id="post-share-done">Done</button>
+            <div class="joined-modal-secondary">
+              ${canCal ? `<button type="button" class="btn btn-outline inline-icon-btn joined-modal-cal" id="post-share-calendar">${CALENDAR_PLUS_ICON}<span>Add to calendar</span></button>` : ''}
+              <button type="button" class="btn btn-ghost joined-modal-skip" id="post-share-done">Done</button>
+            </div>
           </div>
         </div>`);
         const shareBtn = document.getElementById('post-share-invite');
+        const calBtn = document.getElementById('post-share-calendar');
         const doneBtn = document.getElementById('post-share-done');
-        if (shareBtn) shareBtn.onclick = async () => { await shareActivity(activity, ctx); ctx.closeModal(); };
+        if (shareBtn) shareBtn.onclick = async () => { await shareActivity(createdActivity, ctx); ctx.closeModal(); };
+        if (calBtn) calBtn.onclick = () => downloadActivityIcs(createdActivity, ctx);
         if (doneBtn) doneBtn.onclick = () => ctx.closeModal();
       }
     } catch (err) {
