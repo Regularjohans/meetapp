@@ -1,7 +1,7 @@
-import { MAX_ACTIVITY_CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
+import { MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { defaultMeetupSlot } from '../activity-order.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { getCardToneMeta, getCategoryTone } from '../categories.js';
+import { getCardToneMeta, getCategoryTone, normalizeCategoryTag } from '../categories.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
 import { store } from '../store.js';
 
@@ -134,17 +134,29 @@ export async function renderPost(container, ctx) {
         <div id="post-category-picker"></div>
         ${!editing ? `<div class="post-quick-wrap" id="post-quick-starters" aria-label="Quick pick categories">
           <span class="post-quick-label">Quick pick</span>
-          <div class="quick-vibe-scroll-wrap" id="post-quick-scroll-wrap">
-            <button type="button" class="vibe-nav-btn vibe-nav-left" id="post-quick-left" aria-label="Scroll quick picks left">${CHEVRON_LEFT_ICON}</button>
-            <div class="quick-vibe-strip" id="post-quick-scroll">
-              ${[0, 1, 2].map((copyIdx) => shuffledStarters.map((cat) => {
-                const tone = getCategoryTone(cat);
-                const active = selectedCategories.has(cat);
-                const tabAttr = copyIdx === 1 ? '' : ' tabindex="-1"';
-                return `<button type="button" class="vibe-chip vibe-tone-${tone}${active ? ' is-active' : ''}" data-starter-cat="${escapeHtml(cat)}" aria-pressed="${active}"${tabAttr}><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(cat)}</span></button>`;
-              }).join('')).join('')}
+          <div class="quick-vibe-bar post-quick-bar">
+            <button type="button" class="vibe-chip vibe-tone-rainbow vibe-pinned-all" id="post-custom-pill-btn" aria-expanded="false" aria-controls="post-custom-inline"><span class="vibe-dot" aria-hidden="true"></span><span>Custom</span></button>
+            <div class="quick-vibe-scroll-wrap" id="post-quick-scroll-wrap">
+              <button type="button" class="vibe-nav-btn vibe-nav-left" id="post-quick-left" aria-label="Scroll quick picks left">${CHEVRON_LEFT_ICON}</button>
+              <div class="quick-vibe-strip" id="post-quick-scroll">
+                ${[0, 1, 2].map((copyIdx) => shuffledStarters.map((cat) => {
+                  const tone = getCategoryTone(cat);
+                  const active = selectedCategories.has(cat);
+                  const tabAttr = copyIdx === 1 ? '' : ' tabindex="-1"';
+                  return `<button type="button" class="vibe-chip vibe-tone-${tone}${active ? ' is-active' : ''}" data-starter-cat="${escapeHtml(cat)}" aria-pressed="${active}"${tabAttr}><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(cat)}</span></button>`;
+                }).join('')).join('')}
+              </div>
+              <button type="button" class="vibe-nav-btn vibe-nav-right" id="post-quick-right" aria-label="Scroll quick picks right">${CHEVRON_RIGHT_ICON}</button>
             </div>
-            <button type="button" class="vibe-nav-btn vibe-nav-right" id="post-quick-right" aria-label="Scroll quick picks right">${CHEVRON_RIGHT_ICON}</button>
+          </div>
+          <div class="post-custom-inline hidden" id="post-custom-inline">
+            <div class="post-custom-pill-editor">
+              <span class="vibe-dot post-custom-dot" aria-hidden="true"></span>
+              <input type="text" id="post-custom-pill-input" class="post-custom-input" maxlength="${MAX_CATEGORY_LENGTH}" placeholder="Name your pill…" autocomplete="off" aria-label="Custom category name" />
+              <button type="button" class="post-custom-confirm" id="post-custom-pill-add">Add</button>
+              <button type="button" class="post-custom-cancel" id="post-custom-pill-cancel" aria-label="Cancel custom category">×</button>
+            </div>
+            <p class="hint compact-copy hidden" id="post-custom-pill-error" role="alert"></p>
           </div>
         </div>` : ''}
       </div>
@@ -369,6 +381,86 @@ export async function renderPost(container, ctx) {
       if (quickScroll?.contains(btn)) btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }, { signal: wheelSignal });
   });
+  const customPillBtn = container.querySelector('#post-custom-pill-btn');
+  const customInline = container.querySelector('#post-custom-inline');
+  const customInput = container.querySelector('#post-custom-pill-input');
+  const customAddBtn = container.querySelector('#post-custom-pill-add');
+  const customCancelBtn = container.querySelector('#post-custom-pill-cancel');
+  const customError = container.querySelector('#post-custom-pill-error');
+  const closeCustomEditor = (returnFocus = false) => {
+    if (!customInline || !customPillBtn) return;
+    customInline.classList.add('hidden');
+    customPillBtn.setAttribute('aria-expanded', 'false');
+    customPillBtn.classList.remove('is-active');
+    if (customError) { customError.textContent = ''; customError.classList.add('hidden'); }
+    if (returnFocus) customPillBtn.focus({ preventScroll: true });
+  };
+  const openCustomEditor = () => {
+    if (!customInline || !customPillBtn || !customInput) return;
+    customInline.classList.remove('hidden');
+    customPillBtn.setAttribute('aria-expanded', 'true');
+    customPillBtn.classList.add('is-active');
+    if (customError) { customError.textContent = ''; customError.classList.add('hidden'); }
+    customInput.focus({ preventScroll: true });
+  };
+  const commitCustomPill = () => {
+    if (!customInput) return;
+    const raw = customInput.value.replace(/\s+/g, ' ').trim();
+    const stripped = raw.replace(/^#+/, '').trim();
+    const tag = normalizeCategoryTag(stripped);
+    if (!tag) {
+      if (customError) {
+        customError.textContent = stripped.includes('#')
+          ? 'Leave out # in custom categories.'
+          : `Name your pill (max ${MAX_CATEGORY_LENGTH} characters).`;
+        customError.classList.remove('hidden');
+      }
+      customInput.focus({ preventScroll: true });
+      return;
+    }
+    if (selectedCategories.size >= MAX_ACTIVITY_CATEGORIES) {
+      ctx.showToast(`Choose up to ${MAX_ACTIVITY_CATEGORIES} categories.`, true);
+      closeCustomEditor();
+      return;
+    }
+    const already = [...selectedCategories].some(c => c.toLowerCase() === tag.toLowerCase());
+    if (already) {
+      ctx.showToast(`${tag} is already added.`);
+      customInput.value = '';
+      closeCustomEditor();
+      return;
+    }
+    categoryPicker.toggle(tag);
+    customInput.value = '';
+    closeCustomEditor();
+    ctx.showToast(`Added “${tag}”.`);
+  };
+  customPillBtn?.addEventListener('click', () => {
+    if (customInline?.classList.contains('hidden')) openCustomEditor();
+    else closeCustomEditor();
+  }, { signal: wheelSignal });
+  customInput?.addEventListener('input', () => {
+    if (customError && !customError.classList.contains('hidden')) {
+      customError.textContent = '';
+      customError.classList.add('hidden');
+    }
+  }, { signal: wheelSignal });
+  customInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      commitCustomPill();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeCustomEditor(true);
+    }
+  }, { signal: wheelSignal });
+  customAddBtn?.addEventListener('click', commitCustomPill, { signal: wheelSignal });
+  customCancelBtn?.addEventListener('click', () => {
+    if (customInput) customInput.value = '';
+    closeCustomEditor(true);
+  }, { signal: wheelSignal });
   syncFormTone();
   const cityInput = container.querySelector('#post-city');
   const spotInput = container.querySelector('#post-spot');
