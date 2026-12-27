@@ -1776,6 +1776,19 @@ details.compact-card[open] .post-headline {
   font-weight: 600;
   color: var(--primary);
 }
+.post-flex-toggle {
+  cursor: pointer;
+  background: rgba(45, 90, 61, 0.05);
+  border-color: rgba(45, 90, 61, 0.14);
+}
+.post-flex-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.post-flex-toggle-copy .label {
+  margin: 0;
+}
 .post-flex-note {
   padding: 11px 12px;
   border-radius: 12px;

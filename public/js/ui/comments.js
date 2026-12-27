@@ -112,7 +112,9 @@ export async function renderComments(container, ctx) {
       ? 'Any time today · settle time in comments'
       : flexMode === 'week'
         ? 'Any time this week · settle time in comments'
-        : formatFriendlyDate(activity.activity_date);
+        : flexMode === 'day'
+          ? `Any time · ${formatFriendlyDate(activity.activity_date)} · settle time in comments`
+          : formatFriendlyDate(activity.activity_date);
     const statusPill = isHost
       ? '<span class="card-status-pill card-status-hosting">Hosting</span>'
       : isJoined

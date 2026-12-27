@@ -1,19 +1,44 @@
 // Activity dates/times use the device's local calendar, like the posting form.
 export const FLEX_TODAY_TIMES = { start: '23:58', end: '23:59' };
+export const FLEX_DAY_TIMES = FLEX_TODAY_TIMES;
 export const FLEX_WEEK_TIMES = { start: '23:57', end: '23:59' };
 
-export function getFlexibleTimeMode(activity) {
+const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function localTodayISO(now = new Date()) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+export function getFlexibleTimeMode(activity, todayISO = null) {
   const start = String(activity?.start_time || '').slice(0, 5);
   const end = String(activity?.end_time || '').slice(0, 5);
-  if (start === FLEX_TODAY_TIMES.start && end === FLEX_TODAY_TIMES.end) return 'today';
   if (start === FLEX_WEEK_TIMES.start && end === FLEX_WEEK_TIMES.end) return 'week';
+  if (start === FLEX_TODAY_TIMES.start && end === FLEX_TODAY_TIMES.end) {
+    const today = todayISO || localTodayISO();
+    return activity?.activity_date === today ? 'today' : 'day';
+  }
   return null;
 }
 
-export function getActivityTimeTile(activity) {
-  const mode = getFlexibleTimeMode(activity);
-  if (mode === 'today') return { top: 'Flex', bottom: 'Today', isFlexible: true };
+export function getActivityTimeTile(activity, todayISO = null) {
+  const today = todayISO || localTodayISO();
+  const mode = getFlexibleTimeMode(activity, today);
   if (mode === 'week') return { top: 'Flex', bottom: 'Week', isFlexible: true };
+  if (mode === 'today') return { top: 'Flex', bottom: 'Today', isFlexible: true };
+  if (mode === 'day') {
+    const tomorrow = offsetDateISO(today, 1);
+    let bottom = 'Day';
+    if (activity?.activity_date === tomorrow) {
+      bottom = 'Tmrw';
+    } else {
+      const [y, m, d] = String(activity?.activity_date || '').split('-').map(Number);
+      if (Number.isFinite(y) && Number.isFinite(m) && Number.isFinite(d)) {
+        bottom = SHORT_WEEKDAYS[new Date(y, m - 1, d).getDay()] || 'Day';
+      }
+    }
+    return { top: 'Flex', bottom, isFlexible: true };
+  }
   return {
     top: String(activity?.start_time || '').slice(0, 5),
     bottom: String(activity?.end_time || '').slice(0, 5),
@@ -21,10 +46,14 @@ export function getActivityTimeTile(activity) {
   };
 }
 
-export function formatActivitySchedule(activity, formatFriendly) {
-  const mode = getFlexibleTimeMode(activity);
-  if (mode === 'today') return 'Flexible · Any time today';
+export function formatActivitySchedule(activity, formatFriendly, todayISO = null) {
+  const mode = getFlexibleTimeMode(activity, todayISO);
   if (mode === 'week') return 'Flexible · Any time this week';
+  if (mode === 'today') return 'Flexible · Any time today';
+  if (mode === 'day') {
+    const day = formatFriendly ? formatFriendly(activity?.activity_date) : (activity?.activity_date || '');
+    return day === 'Tomorrow' ? 'Flexible · Any time tomorrow' : `Flexible · Any time on ${day}`;
+  }
   const day = formatFriendly ? formatFriendly(activity?.activity_date) : (activity?.activity_date || '');
   const start = String(activity?.start_time || '').slice(0, 5);
   const end = String(activity?.end_time || '').slice(0, 5);
