@@ -1,5 +1,6 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
 import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity } from '../activity-order.js';
+import { DEFAULT_DOCUMENT_META, applyDocumentMeta, buildActivityPreviewMeta, buildActivityUrl } from '../activity-links.js';
 import { formatDistanceKm, getAreaFilter, userDistanceKm } from '../distance-filter.js';
 import { store } from '../store.js';
 import { getCardToneMeta, getCategoryTone } from '../categories.js';
@@ -44,6 +45,7 @@ export async function renderComments(container, ctx) {
   if (!current()) return;
   let activity = activities.find(a => a.id === activityId);
   if (!activity) {
+    applyDocumentMeta(DEFAULT_DOCUMENT_META);
     container.innerHTML = `<button type="button" class="back-btn" id="comments-back">${BACK_ICON}<span>${backLabel}</span></button>
       <div class="card"><p>This activity is no longer available.</p></div>`;
     container.querySelector('#comments-back').onclick = () => ctx.navigate(returnTab);
@@ -99,6 +101,10 @@ export async function renderComments(container, ctx) {
 
   function renderActivity() {
     if (!current()) return;
+    applyDocumentMeta(buildActivityPreviewMeta(activity, {
+      formatFriendly: formatFriendlyDate,
+      url: buildActivityUrl(activity.id, window.location),
+    }));
     const place = [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
     const flexMode = getFlexibleTimeMode(activity);
     const tile = getActivityTimeTile(activity);

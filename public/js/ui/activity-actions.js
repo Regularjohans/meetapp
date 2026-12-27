@@ -1,4 +1,5 @@
 import { escapeHtml, formatFriendlyDate } from '../constants.js';
+import { buildActivityUrl, buildPostUrl } from '../activity-links.js';
 import { formatActivitySchedule, getFlexibleTimeMode } from '../activity-order.js';
 import { store } from '../store.js';
 
@@ -57,7 +58,7 @@ export function buildActivityIcs(activity, now = new Date()) {
   const dtStart = `${dateCompact}T${startHM.replace(':', '')}00`;
   const dtEnd = `${dateCompact}T${endHM.replace(':', '')}00`;
   const dtStamp = `${now.getUTCFullYear()}${pad2(now.getUTCMonth() + 1)}${pad2(now.getUTCDate())}T${pad2(now.getUTCHours())}${pad2(now.getUTCMinutes())}${pad2(now.getUTCSeconds())}Z`;
-  const url = `https://regularjohans.github.io/wannajoin/?activity=${encodeURIComponent(String(activity.id || ''))}`;
+  const url = buildActivityUrl(activity.id);
   const title = String(activity.title || 'Wanna Join? activity').trim();
   const location = [activity.meeting_spot, activity.city].filter(Boolean).join(', ');
   const description = [activity.description, `Open in Wanna Join?: ${url}`].filter(Boolean).join('\n\n');
@@ -203,9 +204,7 @@ export function buildShareActivityMessage(activity, formatFriendly = formatFrien
 
 export async function shareActivity(activity, ctx) {
   if (!activity?.id) return;
-  const shareUrl = window.Capacitor?.isNativePlatform?.()
-    ? `https://regularjohans.github.io/wannajoin/?activity=${encodeURIComponent(activity.id)}`
-    : `${window.location.origin}${window.location.pathname}?activity=${encodeURIComponent(activity.id)}`;
+  const shareUrl = buildActivityUrl(activity.id, window.location);
   const shareText = buildShareActivityMessage(activity, formatFriendlyDate);
   if (navigator.share) {
     try {
@@ -225,9 +224,7 @@ export async function shareActivity(activity, ctx) {
 
 export async function sharePost(post, ctx) {
   if (!post?.id) return;
-  const shareUrl = window.Capacitor?.isNativePlatform?.()
-    ? `https://regularjohans.github.io/wannajoin/?post=${encodeURIComponent(post.id)}`
-    : `${window.location.origin}${window.location.pathname}?post=${encodeURIComponent(post.id)}`;
+  const shareUrl = buildPostUrl(post.id, window.location);
   const snippet = String(post.reflection || post.activity_title || 'Shared an experience').trim().slice(0, 120);
   const shareText = `${[`“${snippet}”`, post.activity_title, post.city].filter(Boolean).join(' · ')} — Wanna Join?`;
   if (navigator.share) {
