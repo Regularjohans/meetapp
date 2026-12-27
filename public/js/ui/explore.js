@@ -466,16 +466,6 @@ export async function renderExplore(container, ctx) {
   const categoryPicker = mountCategoryPicker(container.querySelector('#explore-category-picker'), {
     id: 'explore-categories', selected: exploreState.categories,
     label: 'Categories', clearable: true, showSelection: false, onChange: updateResults,
-    extraCategories: () => {
-      const predefined = new Set(CATEGORIES.map(c => c.toLowerCase()));
-      const set = new Set();
-      for (const a of allUpcoming) {
-        for (const c of getActivityCategories(a)) {
-          if (!predefined.has(c.toLowerCase())) set.add(c);
-        }
-      }
-      return [...set].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
-    },
   });
 
   function setDatePanelOpen(open) {

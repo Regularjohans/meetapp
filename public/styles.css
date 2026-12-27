@@ -1882,6 +1882,8 @@ details.compact-card[open] .post-headline {
 .category-group-pickable input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--opt-accent, var(--primary)); }
 .category-group-right { display: inline-flex; align-items: center; gap: 10px; }
 .category-group-count { font-size: .72rem; font-weight: 600; opacity: 0.72; }
+.category-custom-banner { border: 0; font-family: inherit; text-align: left; }
+.category-custom-editor-wrap { margin: 8px 0 4px; display: flex; flex-direction: column; gap: 4px; }
 .category-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px; border-radius: 6px; cursor: pointer; font-size: .88rem; }
 .category-option:has(input:checked) { color: var(--opt-text, var(--primary)); background: var(--opt-bg, var(--primary-soft)); font-weight: 600; }
 .category-option:has(input:disabled) { opacity: .5; cursor: default; }
