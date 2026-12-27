@@ -1,14 +1,15 @@
 import { MAX_ACTIVITY_CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { defaultMeetupSlot } from '../activity-order.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { getCardToneMeta } from '../categories.js';
-import { CALENDAR_PLUS_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
+import { getCardToneMeta, getCategoryTone } from '../categories.js';
+import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
 import { store } from '../store.js';
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const LAST_CITY_STORAGE_KEY = 'wannajoin_last_city_v1';
 const QUICK_GROUP_SIZES = [2, 4, 6, 8, 12];
+const QUICK_STARTER_CATS = ['Coffee walk', 'Walk', 'Cold plunge', 'Board games', 'Challenge', 'Photo challenge'];
 const TITLE_PLACEHOLDERS = {
   Walk: 'e.g. Evening walk by the river',
   'Drink / Coffee': 'e.g. Coffee and a quick chat',
@@ -32,6 +33,15 @@ const TITLE_PLACEHOLDERS = {
   Bonfire: 'e.g. Bonfire & warm drinks',
   'Pub quiz': 'e.g. Pub quiz team tonight',
   'Movie marathon': 'e.g. Cozy movie night',
+  'Cold plunge': 'e.g. Quick cold plunge at Sørenga',
+  Bathing: 'e.g. Fjord dip & warm drink',
+  Challenge: 'e.g. 5k run or 2-min ice bath challenge',
+  'Friendly dare': 'e.g. Playful city dare & coffee',
+  'Photo challenge': 'e.g. Street photo challenge in Grünerløkka',
+  'Thrift challenge': 'e.g. Best thrift outfit under 150 NOK',
+  'Coffee crawl': 'e.g. Try 3 cozy cafés in 2 hours',
+  'Scavenger hunt': 'e.g. Afternoon scavenger hunt downtown',
+  'Skill swap': 'e.g. Guitar for Norwegian skill swap',
 };
 
 function getLastCity() {
@@ -100,13 +110,14 @@ export async function renderPost(container, ctx) {
       <div class="field post-category-section">
         <span class="label">Category</span>
         <div id="post-category-picker"></div>
+        ${!editing ? `<div class="post-quick-starters${selectedCategories.size ? ' hidden' : ''}" id="post-quick-starters" aria-label="Quick ideas"><span class="post-quick-label">Quick pick:</span>${QUICK_STARTER_CATS.map(cat => `<button type="button" class="pill pill-xs post-starter-pill tone-${getCategoryTone(cat)}" data-starter-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`).join('')}</div>` : ''}
       </div>
       <div class="field"><label class="label" for="post-title">Activity</label>
         <input id="post-title" class="input" name="title" type="text" maxlength="90" required
           value="${escapeHtml(existing?.title || ctx.params?.prefillTitle || '')}" placeholder="e.g. A walk by the river" /></div>
       <div class="field"><label class="label" for="post-description">Description <span class="hint">optional</span></label>
         <textarea id="post-description" class="textarea" name="description" maxlength="2000" rows="2" placeholder="Anything people should know?">${escapeHtml(existing?.description || ctx.params?.prefillDescription || '')}</textarea></div>
-      <div id="in-person-fields" class="stack-sm">
+      <div id="in-person-fields" class="stack-sm post-form-section">
         <div class="field"><label class="label" for="post-city">City</label>
           <input id="post-city" class="input" name="city" type="text" maxlength="120" required
             value="${escapeHtml(existing?.city || ctx.params?.prefillCity || getLastCity() || profile?.home_city || '')}" placeholder="e.g. Oslo" /></div>
@@ -114,11 +125,11 @@ export async function renderPost(container, ctx) {
           <input id="post-spot" class="input" name="meeting_spot" type="text" maxlength="300" required
             value="${escapeHtml(existing?.meeting_spot || ctx.params?.prefillSpot || '')}" placeholder="Address or meeting-place description" /></div>
         <div class="stack-sm">
-          <div class="row-wrap"><button type="button" id="post-pin-location" class="btn btn-outline btn-sm">Choose on map</button><span id="post-pin-status" class="hint hidden">Pin selected</span><button type="button" id="post-remove-pin" class="btn-link hidden">Remove pin</button></div>
+          <div class="row-wrap"><button type="button" id="post-pin-location" class="btn btn-outline btn-sm inline-icon-btn">${MAP_PIN_ICON}<span>Choose on map</span></button><span id="post-pin-status" class="hint hidden">Pin selected</span><button type="button" id="post-remove-pin" class="btn-link hidden">Remove pin</button></div>
           <p id="post-pin-error" class="hint comments-error hidden" role="alert"></p>
         </div>
       </div>
-      <div class="field"><label class="label" for="post-date">Day</label>
+      <div class="field post-form-section"><label class="label" for="post-date">Day</label>
         <div class="row-wrap">
           <button type="button" class="chip ${date === today ? 'is-active' : ''}" data-quick-date="${today}" aria-pressed="${date === today}">Today</button>
           <button type="button" class="chip ${date === tomorrow ? 'is-active' : ''}" data-quick-date="${tomorrow}" aria-pressed="${date === tomorrow}">Tomorrow</button>
@@ -157,7 +168,7 @@ export async function renderPost(container, ctx) {
             <input id="post-max" class="input" name="max_people" type="number" min="2" max="12" value="${maxPeople}" required /></div>
         </div>
       </details>
-      <p id="post-summary" class="hint compact-copy"></p>
+      <p id="post-summary" class="post-live-summary" aria-live="polite"></p>
       <div id="post-error" class="stack-sm hidden"><p class="hint comments-error compact-copy" id="post-error-message" role="alert"></p><button type="button" class="btn btn-outline btn-sm hidden" id="post-reload">Reload latest version</button></div>
       <button id="post-submit-btn" type="submit" class="btn btn-primary btn-full">${editing ? 'Save changes' : 'Post activity'}</button>
     </form>`;
@@ -170,6 +181,7 @@ export async function renderPost(container, ctx) {
     if (!firstCat) titleInput.placeholder = 'e.g. A walk by the river';
     else titleInput.placeholder = TITLE_PLACEHOLDERS[firstCat] || `e.g. ${firstCat} together`;
   };
+  const quickStartersEl = container.querySelector('#post-quick-starters');
   const syncFormTone = () => {
     if (selectedCategories.size > 0) {
       const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta({ categories: [...selectedCategories] });
@@ -181,11 +193,17 @@ export async function renderPost(container, ctx) {
       delete form.dataset.stripeCount;
       form.removeAttribute('style');
     }
+    quickStartersEl?.classList.toggle('hidden', selectedCategories.size > 0);
     syncTitlePlaceholder();
   };
-  mountCategoryPicker(container.querySelector('#post-category-picker'), {
+  const categoryPicker = mountCategoryPicker(container.querySelector('#post-category-picker'), {
     id: 'post-categories', selected: selectedCategories,
     label: 'Choose or add a category', limit: () => MAX_ACTIVITY_CATEGORIES, allowCustom: true, onChange: syncFormTone,
+  });
+  quickStartersEl?.querySelectorAll('[data-starter-cat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      categoryPicker.toggle(btn.dataset.starterCat);
+    });
   });
   syncFormTone();
   const cityInput = container.querySelector('#post-city');
@@ -206,7 +224,7 @@ export async function renderPost(container, ctx) {
   const removePin = container.querySelector('#post-remove-pin');
   const pinError = container.querySelector('#post-pin-error');
   const syncPin = () => {
-    pinButton.textContent = meetingPin ? 'Change pin' : 'Choose on map';
+    pinButton.innerHTML = `${MAP_PIN_ICON}<span>${meetingPin ? 'Change pin' : 'Choose on map'}</span>`;
     removePin.classList.toggle('hidden', !meetingPin);
     container.querySelector('#post-pin-status').classList.toggle('hidden', !meetingPin);
     spotInput.required = !meetingPin;
@@ -215,7 +233,7 @@ export async function renderPost(container, ctx) {
   pinButton.onclick = async () => {
     if (locating) return;
     locating = true; pinButton.disabled = true; removePin.disabled = true; submitBtn.disabled = true;
-    pinButton.textContent = 'Opening map…'; pinError.classList.add('hidden');
+    pinButton.innerHTML = `${MAP_PIN_ICON}<span>Opening map…</span>`; pinError.classList.add('hidden');
     try {
       const { chooseMeetingPoint } = await import('./meeting-map.js');
       if (!form.isConnected) return;
@@ -231,6 +249,7 @@ export async function renderPost(container, ctx) {
   };
   removePin.onclick = () => { meetingPin = null; pinError.classList.add('hidden'); syncPin(); };
 
+  let updateSummary = () => {};
   const syncDuration = () => {
     const hours = Number(durationHoursInput.value);
     const mins = Number(durationMinutesInput.value);
@@ -247,6 +266,7 @@ export async function renderPost(container, ctx) {
       button.classList.toggle('is-active', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
+    updateSummary();
     return valid;
   };
   container.querySelectorAll('[data-quick-duration]').forEach(button => {
@@ -261,7 +281,6 @@ export async function renderPost(container, ctx) {
     input.addEventListener('input', syncDuration);
     input.addEventListener('change', syncDuration);
   }
-  syncDuration();
   const syncPeopleChips = () => {
     const val = Number(maxInput.value);
     container.querySelectorAll('[data-quick-people]').forEach(button => {
@@ -270,10 +289,15 @@ export async function renderPost(container, ctx) {
       button.setAttribute('aria-pressed', String(selected));
     });
   };
-  const updateSummary = () => {
-    container.querySelector('#post-summary').textContent = `An activity for ${maxInput.value || '2'}, including you.`;
+  updateSummary = () => {
+    const dayPart = dateInput.value ? formatFriendlyDate(dateInput.value) : '';
+    const timePart = startInput.value && endInput.value ? `${startInput.value.slice(0, 5)}–${endInput.value.slice(0, 5)}` : '';
+    const peoplePart = `${maxInput.value || '2'} people (including you)`;
+    const summaryEl = container.querySelector('#post-summary');
+    if (summaryEl) summaryEl.textContent = [dayPart, timePart, peoplePart].filter(Boolean).join(' · ');
     syncPeopleChips();
   };
+  syncDuration();
   container.querySelectorAll('[data-quick-people]').forEach(button => {
     button.onclick = () => {
       maxInput.value = button.dataset.quickPeople;
@@ -283,11 +307,14 @@ export async function renderPost(container, ctx) {
   updateSummary();
   maxInput.addEventListener('input', updateSummary);
   form.addEventListener('invalid', event => { if (options.contains(event.target)) options.open = true; }, true);
-  const syncDates = () => container.querySelectorAll('[data-quick-date]').forEach(button => {
-    const selected = button.dataset.quickDate === dateInput.value;
-    button.classList.toggle('is-active', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
+  const syncDates = () => {
+    container.querySelectorAll('[data-quick-date]').forEach(button => {
+      const selected = button.dataset.quickDate === dateInput.value;
+      button.classList.toggle('is-active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    updateSummary();
+  };
   container.querySelectorAll('[data-quick-date]').forEach(button => { button.onclick = () => { dateInput.value = button.dataset.quickDate; syncDates(); }; });
   dateInput.addEventListener('input', syncDates);
   reloadButton.onclick = () => {
