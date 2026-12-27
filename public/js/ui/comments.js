@@ -1,5 +1,5 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
-import { isCurrentActivity } from '../activity-order.js';
+import { activityStart, formatStartsSoon, isCurrentActivity } from '../activity-order.js';
 import { store } from '../store.js';
 import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
@@ -76,7 +76,7 @@ export async function renderComments(container, ctx) {
   container.innerHTML = `
     <button type="button" class="back-btn" id="comments-back">${BACK_ICON}<span>${backLabel}</span></button>
     <section id="comments-activity" class="card stack-md"></section>
-    <div class="row-between"><h2 class="section-heading">Comments</h2><button type="button" id="comments-latest" class="btn-link inline-icon-btn hidden"><span>New comments</span>${ARROW_DOWN_ICON}</button></div>
+    <div class="row-between"><h2 class="section-heading" id="comments-heading">Comments</h2><button type="button" id="comments-latest" class="btn-link inline-icon-btn hidden"><span>New comments</span>${ARROW_DOWN_ICON}</button></div>
     ${user ? `
       <button type="button" class="btn btn-outline btn-sm hidden" id="comments-earlier">Earlier comments</button>
       <div id="comments-list" class="stack-md" aria-busy="true"><p class="hint">Loading comments…</p></div>
@@ -99,39 +99,74 @@ export async function renderComments(container, ctx) {
   function renderActivity() {
     if (!current()) return;
     const place = [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
-    const isHost = user && activity.creator_id === user.id;
-    const canJoin = isCurrentActivity(activity) && !joined();
+    const startHM = String(activity.start_time || '').slice(0, 5);
+    const endHM = String(activity.end_time || '').slice(0, 5);
+    const isHost = Boolean(user && activity.creator_id === user.id);
+    const isJoined = Boolean(joined());
+    const currentActivity = isCurrentActivity(activity);
+    const canJoin = currentActivity && !isJoined;
     const full = activity.participant_count >= activity.max_people;
-    const names = (activity.participants || []).filter(p => !['left', 'walked_away'].includes(p.status)).map(p => p.display_name).filter(Boolean);
+    const spotsLeft = Math.max(0, (activity.max_people || 0) - (activity.participant_count || 0));
+    const startsSoon = currentActivity ? (activityStart(activity) <= Date.now() ? 'Happening now' : formatStartsSoon(activity)) : '';
+    const statusPill = isHost
+      ? '<span class="card-status-pill card-status-hosting">Hosting</span>'
+      : isJoined
+        ? '<span class="card-status-pill card-status-joined"><span aria-hidden="true">✓</span> Joined</span>'
+        : !currentActivity
+          ? '<span class="pill pill-xs pill-neutral">Ended</span>'
+          : full
+            ? '<span class="card-status-pill card-status-full">Full</span>'
+            : spotsLeft === 1
+              ? '<span class="card-status-pill spots-urgent-pill"><span class="spots-urgent-dot" aria-hidden="true"></span>1 spot left</span>'
+              : `<span class="hint card-spots-open">${spotsLeft} spots left</span>`;
+    const activePeople = (activity.participants || [])
+      .filter(p => !['left', 'walked_away'].includes(p.status))
+      .sort((x, y) => Number(y.user_id === activity.creator_id) - Number(x.user_id === activity.creator_id));
+    const links = [renderOpenInMapsLink(activity), currentActivity ? renderAddToCalendarButton(activity) : ''].filter(Boolean);
+    const spotRow = place || links.length
+      ? `<div class="card-spot-row">${place ? `<p class="card-meta compact-copy">${escapeHtml(place)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
+      : '';
+    const cats = (activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean);
     const activityCard = container.querySelector('#comments-activity');
     const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(activity);
     activityCard.className = `card stack-md card-tone-${primaryTone}`;
     activityCard.dataset.stripeCount = String(stripeTones.length);
     activityCard.setAttribute('style', stripeStyle);
     activityCard.innerHTML = `
-      <div class="comments-header">
-        <h1 class="section-heading">${escapeHtml(activity.title)}</h1>
+      <div class="activity-detail-hero">
+        <div class="booking-time tone-${primaryTone}">
+          <span class="booking-time-start">${escapeHtml(startHM)}</span>
+          <span class="booking-time-end">${escapeHtml(endHM)}</span>
+        </div>
+        <div class="activity-detail-head-copy">
+          <div class="meetup-badges-row">${statusPill}${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}</div>
+          <h1 class="activity-detail-title">${escapeHtml(activity.title)}</h1>
+          <p class="card-meta compact-copy">${escapeHtml(formatFriendlyDate(activity.activity_date))}</p>
+        </div>
         ${user ? `<details class="comment-menu"><summary aria-label="Activity options">${MORE_ICON}</summary>
           <div class="comment-actions">
             <button type="button" class="btn-link" id="comments-mute">${muted ? 'Unmute notifications' : 'Mute notifications'}</button>
-            ${joined() ? '<button type="button" class="btn-link" id="comments-leave">Leave activity</button>' : ''}
+            ${isJoined ? '<button type="button" class="btn-link" id="comments-leave">Leave activity</button>' : ''}
             ${!isHost ? '<button type="button" class="btn-link" id="comments-report-activity">Report / Block</button>' : ''}
-          </div></details>` : ''}
+          </div></details>` : '<span></span>'}
       </div>
-      <p class="meetup-place"><strong>${escapeHtml(formatFriendlyDate(activity.activity_date))} · ${escapeHtml(String(activity.start_time || '').slice(0, 5))}–${escapeHtml(String(activity.end_time || '').slice(0, 5))}</strong></p>
-      <p class="meetup-place">${escapeHtml(place)}</p>
-      ${(() => {
-        const links = [renderOpenInMapsLink(activity), isCurrentActivity(activity) ? renderAddToCalendarButton(activity) : ''].filter(Boolean);
-        return links.length ? `<div class="inline-action-links">${links.join('')}</div>` : '';
-      })()}
+      ${spotRow}
       ${activity.description ? `<p class="comment-body">${escapeHtml(activity.description)}</p>` : ''}
-      <div class="row-wrap">${(activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean).map(category => `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(category)}" data-filter-category="${escapeHtml(category)}" title="See all ${escapeHtml(category)} activities">${escapeHtml(category)}</button>`).join('')}</div>
-      <div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${activity.participant_count}/${activity.max_people} joined</span></div>
-      ${names.length ? `<p class="meetup-people">${escapeHtml(names.join(', '))}</p>` : ''}
-      ${joined() ? `<div class="row-between"><span class="pill">Joined</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
+      ${cats.length ? `<div class="row-wrap card-tags">${cats.map(category => `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(category)}" data-filter-category="${escapeHtml(category)}" title="See all ${escapeHtml(category)} activities">${escapeHtml(category)}</button>`).join('')}</div>` : ''}
+      ${activePeople.length
+        ? `<div class="card-joined-block">
+            <div class="card-joined-heading">${activity.participant_count}/${activity.max_people} joined</div>
+            <div class="card-joined-list">
+              ${activePeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.display_name || 'Member', 'xs')}<span class="joined-person-name">${escapeHtml(p.display_name || 'Member')}${user && p.user_id === user.id ? ' (You)' : ''}</span>${p.user_id === activity.creator_id ? '<span class="joined-host-tag">Host</span>' : ''}</span>`).join('')}
+            </div>
+          </div>`
+        : `<div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${activity.participant_count}/${activity.max_people} joined</span></div>`}
+      ${isJoined ? `<div class="detail-joined-bar"><span class="detail-joined-note">You’re going to this meetup</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
         canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? 'Activity full' : 'Join activity'}</button>` : '<span class="pill pill-neutral">Activity ended</span>'}
-      <div class="activity-detail-actions">${renderActivityLike(activity)}</div>
-      <div class="content-actions">${user ? `<button type="button" class="btn btn-outline btn-sm" id="comments-focus">Comment</button>` : ''}<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="comments-share">${SHARE_ICON}<span>Share</span></button>${user ? renderActivityOwnerActions(activity, user.id) : ''}</div>`;
+      <div class="detail-actions-bar">
+        <div class="content-actions">${user ? `<button type="button" class="btn btn-outline btn-sm" id="comments-focus">Comment</button>` : ''}<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="comments-share">${SHARE_ICON}<span>Share</span></button>${user ? renderActivityOwnerActions(activity, user.id) : ''}</div>
+        ${renderActivityLike(activity)}
+      </div>`;
     bindActivityLike(container.querySelector('[data-like-activity]'), activity, user, ctx, { from: returnTab });
     const editButton = container.querySelector('[data-edit-activity]');
     if (editButton) editButton.id = 'comments-edit-activity';
@@ -272,11 +307,17 @@ export async function renderComments(container, ctx) {
   renderActivity();
   if (!user) return;
   const list = container.querySelector('#comments-list');
+  const headingEl = container.querySelector('#comments-heading');
   const composer = container.querySelector('#comment-body');
   const send = container.querySelector('#comment-send');
   const earlier = container.querySelector('#comments-earlier');
   const latestButton = container.querySelector('#comments-latest');
   const errorBox = container.querySelector('#comments-load-error');
+  const syncComposerHeight = () => {
+    composer.style.height = 'auto';
+    composer.style.height = `${Math.min(composer.scrollHeight, 120)}px`;
+  };
+  syncComposerHeight();
   const atLatest = () => rows.length === 0 || !list.lastElementChild || list.lastElementChild.getBoundingClientRect().bottom < innerHeight + 100;
   const visibleNow = () => current() && !document.hidden;
   let lastMarked = '';
@@ -306,10 +347,12 @@ export async function renderComments(container, ctx) {
     const anchor = preserveAnchor ? Array.from(list.children).find(el => el.getBoundingClientRect().bottom > 70) : null;
     const anchorId = anchor?.dataset.commentId;
     const anchorTop = anchor?.getBoundingClientRect().top;
+    if (headingEl) headingEl.textContent = rows.length ? `Comments · ${rows.length}` : 'Comments';
     list.innerHTML = rows.length ? rows.map(row => {
       const own = row.author_id === user.id;
-      return `<article class="card stack-sm comment-entry" data-comment-id="${escapeHtml(row.id)}">
-        <div class="comments-header"><div class="comment-meta">${renderAvatar(row.display_name || 'Member', 'sm')}<strong>${escapeHtml(row.display_name || 'Member')}</strong>
+      const isAuthorHost = row.author_id === activity.creator_id;
+      return `<article class="card stack-sm comment-entry${own ? ' comment-entry-own' : ''}" data-comment-id="${escapeHtml(row.id)}">
+        <div class="comments-header"><div class="comment-meta">${renderAvatar(row.display_name || 'Member', 'sm')}<strong>${escapeHtml(row.display_name || 'Member')}</strong>${isAuthorHost ? '<span class="joined-host-tag">Host</span>' : ''}
           <time class="hint" datetime="${escapeHtml(row.created_at)}">${escapeHtml(commentTime(row.created_at))}${row.updated_at && row.updated_at !== row.created_at ? ' · edited' : ''}</time></div>
           <details class="comment-menu"><summary aria-label="Comment options for ${escapeHtml(row.display_name || 'Member')}">${MORE_ICON}</summary><div class="comment-actions">
             ${own ? `<button type="button" class="btn-link" data-comment-edit="${escapeHtml(row.id)}">Edit</button><button type="button" class="btn-link" data-comment-delete="${escapeHtml(row.id)}">Delete</button>` : `<button type="button" class="btn-link" data-comment-report="${escapeHtml(row.id)}">Report / Block</button>`}
@@ -458,6 +501,7 @@ export async function renderComments(container, ctx) {
   composer.oninput = () => {
     draft = { body: composer.value, clientId: uuid() };
     drafts.set(draftKey, draft);
+    syncComposerHeight();
     container.querySelector('#comment-send-error').classList.add('hidden');
   };
   container.querySelector('#comment-form').onsubmit = async event => {
@@ -475,6 +519,7 @@ export async function renderComments(container, ctx) {
       if (!firstCommentPrompted) { firstCommentPrompted = true; Promise.resolve(ctx.onJoined?.()).catch(() => {}); }
       if (composer.value.trim() === outgoing.body) {
         composer.value = '';
+        syncComposerHeight();
         draft = { body: '', clientId: uuid() };
         drafts.delete(draftKey);
       }
@@ -518,4 +563,8 @@ export async function renderComments(container, ctx) {
     }) || (() => {});
   } catch { /* Polling keeps comments current if realtime cannot connect. */ }
   await Promise.all([refreshComments(), refreshActivity().catch(() => {})]);
+  if (current() && ctx.params?.focusComments && composer?.isConnected) {
+    composer.scrollIntoView({ block: 'end' });
+    composer.focus({ preventScroll: true });
+  }
 }
