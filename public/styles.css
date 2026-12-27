@@ -2290,6 +2290,152 @@ details.compact-card[open] .post-headline {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.explore-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.explore-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.explore-area-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 170px;
+  box-shadow: var(--shadow-sm);
+}
+.explore-area-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.explore-area-chip:hover {
+  background: var(--primary-soft);
+  border-color: rgba(45, 90, 61, 0.25);
+}
+.explore-create-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 13px;
+  flex-shrink: 0;
+}
+.explore-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.explore-day-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 1px 0;
+  min-width: 0;
+}
+.explore-day-strip::-webkit-scrollbar {
+  display: none;
+}
+.explore-day-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 7px 11px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.explore-day-chip:hover {
+  border-color: rgba(45, 90, 61, 0.28);
+}
+.explore-day-chip.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #FFFFFF;
+}
+.explore-filters-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.explore-filters-btn.is-open,
+.explore-filters-btn.has-filters {
+  background: var(--primary-soft);
+  border-color: rgba(45, 90, 61, 0.34);
+  color: var(--primary);
+}
+.explore-filters-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.explore-filters-panel {
+  padding: 14px;
+  gap: 12px;
+}
+.explore-filters-panel .distance-bar {
+  box-shadow: none;
+  background: #FAF8F4;
+}
+.explore-filters-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 2px;
+}
+.explore-filters-footer .btn-primary {
+  flex: 1;
+}
 .distance-bar-actions {
   display: inline-flex;
   align-items: center;

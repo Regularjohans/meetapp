@@ -75,10 +75,20 @@ test('defaultMeetupSlot picks next half-hour slot with buffer and rolls over lat
 });
 
 test('matchesDateFilter and formatDateFilterLabel support all presets and specific dates', () => {
-  const today = '2026-12-23';
+  const today = '2026-12-23'; // Wednesday
   assert.equal(matchesDateFilter('2027-02-01', 'ALL', today), true);
   assert.equal(matchesDateFilter('2026-12-23', 'TODAY', today), true);
   assert.equal(matchesDateFilter('2026-12-24', 'TODAY', today), false);
+  assert.equal(matchesDateFilter('2026-12-24', 'TOMORROW', today), true);
+  assert.equal(matchesDateFilter('2026-12-25', 'TOMORROW', today), false);
+  assert.equal(matchesDateFilter('2026-12-25', 'WEEKEND', today), false); // Fri
+  assert.equal(matchesDateFilter('2026-12-26', 'WEEKEND', today), true);  // Sat
+  assert.equal(matchesDateFilter('2026-12-27', 'WEEKEND', today), true);  // Sun
+  assert.equal(matchesDateFilter('2026-12-28', 'WEEKEND', today), false); // Mon
+  assert.equal(matchesDateFilter('2026-12-26', 'WEEKEND', '2026-12-26'), true);  // On Sat -> Sat
+  assert.equal(matchesDateFilter('2026-12-27', 'WEEKEND', '2026-12-26'), true);  // On Sat -> Sun
+  assert.equal(matchesDateFilter('2026-12-27', 'WEEKEND', '2026-12-27'), true);  // On Sun -> Sun
+  assert.equal(matchesDateFilter('2026-12-26', 'WEEKEND', '2026-12-27'), false); // On Sun -> yesterday Sat
   assert.equal(matchesDateFilter('2026-12-23', 'WEEK', today), true);
   assert.equal(matchesDateFilter('2026-12-29', 'WEEK', today), true);
   assert.equal(matchesDateFilter('2026-12-30', 'WEEK', today), false);
@@ -89,6 +99,8 @@ test('matchesDateFilter and formatDateFilterLabel support all presets and specif
   assert.equal(matchesDateFilter('', 'TODAY', today), false);
   assert.equal(formatDateFilterLabel('ALL'), 'All activities');
   assert.equal(formatDateFilterLabel('TODAY'), 'Today');
+  assert.equal(formatDateFilterLabel('TOMORROW'), 'Tomorrow');
+  assert.equal(formatDateFilterLabel('WEEKEND'), 'This weekend');
   assert.equal(formatDateFilterLabel('WEEK'), 'This week');
   assert.equal(formatDateFilterLabel('MONTH'), 'This month');
   assert.equal(formatDateFilterLabel('2027-01-15', d => `Date ${d}`), 'Date 2027-01-15');

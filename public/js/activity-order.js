@@ -169,6 +169,16 @@ export function matchesDateFilter(activityDate, filter, todayISO) {
   if (!filter || filter === 'ALL') return true;
   if (!activityDate) return false;
   if (filter === 'TODAY') return activityDate === todayISO;
+  if (filter === 'TOMORROW') return activityDate === offsetDateISO(todayISO, 1);
+  if (filter === 'WEEKEND') {
+    const [y, m, d] = String(todayISO || '').split('-').map(Number);
+    const dow = new Date(y, m - 1, d).getDay();
+    if (dow === 0) return activityDate === todayISO;
+    if (dow === 6) return activityDate >= todayISO && activityDate <= offsetDateISO(todayISO, 1);
+    const sat = offsetDateISO(todayISO, 6 - dow);
+    const sun = offsetDateISO(todayISO, 7 - dow);
+    return activityDate >= sat && activityDate <= sun;
+  }
   if (filter === 'WEEK') return activityDate >= todayISO && activityDate <= offsetDateISO(todayISO, 6);
   if (filter === 'MONTH') return String(activityDate).slice(0, 7) === String(todayISO).slice(0, 7);
   return activityDate === filter;
@@ -177,6 +187,8 @@ export function matchesDateFilter(activityDate, filter, todayISO) {
 export function formatDateFilterLabel(filter, formatFriendly) {
   if (!filter || filter === 'ALL') return 'All activities';
   if (filter === 'TODAY') return 'Today';
+  if (filter === 'TOMORROW') return 'Tomorrow';
+  if (filter === 'WEEKEND') return 'This weekend';
   if (filter === 'WEEK') return 'This week';
   if (filter === 'MONTH') return 'This month';
   return formatFriendly ? formatFriendly(filter) : filter;
