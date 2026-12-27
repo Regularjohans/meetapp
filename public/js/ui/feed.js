@@ -65,8 +65,13 @@ export async function renderFeed(container, ctx) {
       await ctx.navigate('explore');
       return;
     }
+    const initialTone = getCardToneMeta(eligible[0]).primaryTone;
     ctx.showModal(`<div class="stack-md" id="share-post-dialog">
-      <h3 class="modal-title">Share an experience</h3>
+      <div class="share-modal-head">
+        <div class="joined-modal-badge booking-time tone-${initialTone}" id="share-post-badge" aria-hidden="true">${PEN_ICON}</div>
+        <h3 class="joined-modal-title">Share an experience</h3>
+        <p class="joined-modal-copy">Tell others what you did — no names are shared unless they comment.</p>
+      </div>
       <form id="share-post-form" class="stack-sm">
         <div class="field">
           <label class="label" for="share-post-activity">Activity</label>
@@ -77,19 +82,34 @@ export async function renderFeed(container, ctx) {
         <div class="field">
           <label class="label" for="share-post-text">Your experience</label>
           <textarea class="textarea" id="share-post-text" name="reflection" maxlength="1000" required placeholder="Tell others what you did — what happened, and did you have fun?"></textarea>
+          <div class="share-char-count" id="share-post-count">0 / 1000</div>
         </div>
         <p class="card-danger compact-copy hidden" role="alert" id="share-post-error"></p>
-        <div class="row-wrap">
-          <button type="submit" class="btn btn-primary" id="share-post-submit">Post experience</button>
-          <button type="button" class="btn btn-outline" id="share-post-cancel">Cancel</button>
+        <div class="joined-modal-actions">
+          <button type="submit" class="btn btn-primary btn-full" id="share-post-submit">Post experience</button>
+          <button type="button" class="btn btn-ghost btn-full" id="share-post-cancel">Cancel</button>
         </div>
       </form>
     </div>`);
     const dialog = document.getElementById('share-post-dialog');
+    const badgeEl = dialog.querySelector('#share-post-badge');
+    const activitySelect = dialog.querySelector('#share-post-activity');
+    const textEl = dialog.querySelector('#share-post-text');
+    const countEl = dialog.querySelector('#share-post-count');
     const form = dialog.querySelector('#share-post-form');
     const submitBtn = dialog.querySelector('#share-post-submit');
     const cancelBtn = dialog.querySelector('#share-post-cancel');
     const errorEl = dialog.querySelector('#share-post-error');
+    activitySelect.addEventListener('change', () => {
+      const selected = eligible.find(a => a.id === activitySelect.value);
+      if (selected && badgeEl) {
+        const nextTone = getCardToneMeta(selected).primaryTone;
+        badgeEl.className = `joined-modal-badge booking-time tone-${nextTone}`;
+      }
+    });
+    textEl.addEventListener('input', () => {
+      if (countEl) countEl.textContent = `${textEl.value.length} / 1000`;
+    });
     cancelBtn.onclick = () => ctx.closeModal();
     form.onsubmit = async (e) => {
       e.preventDefault();
