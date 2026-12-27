@@ -295,10 +295,16 @@ test('category picker groups 300 tags into color sections sorted A-Z and support
   const allItems = sections.flatMap(s => s.categories);
   assert.equal(allItems.length, CATEGORIES.length - HIDDEN_CATEGORIES.size);
   assert.equal(new Set(allItems).size, allItems.length);
-  for (const main of ['Outdoors', 'Physical activity', 'Indoors', 'Social', 'Creative', 'Animals / Pets', 'Help', 'Urgent']) {
+  for (const main of ['Outdoors', 'Physical activity', 'Indoors', 'Food & Drink', 'Social', 'Creative', 'Animals / Pets', 'Help', 'Urgent', 'Other']) {
     const section = sections.find(s => s.label === main);
     assert.equal(section.mainCategory, main);
-    assert.equal(section.categories[0], main);
+    if (section.categories.includes(main)) assert.equal(section.categories[0], main);
+  }
+  assert.equal(getCategoryTone('Food & Drink'), 'amber');
+  const pFiltered = buildCategoryPickerSections(searchCategories('p'));
+  for (const main of ['Outdoors', 'Physical activity', 'Indoors', 'Food & Drink', 'Creative']) {
+    const section = pFiltered.find(s => s.label === main);
+    assert.equal(section.mainCategory, main, `Expected ${main} banner to stay pickable while searching "p"`);
   }
   const food = sections.find(s => s.label === 'Food & Drink').categories;
   assert.deepEqual(food.slice(0, 2), ['Drink / Coffee', 'Food']);

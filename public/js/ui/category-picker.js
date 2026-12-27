@@ -1,5 +1,5 @@
 import { CATEGORIES, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml } from '../constants.js';
-import { PICKER_TONE_TABS, buildCategoryPickerSections, getCategoryFilterTones, getCategoryTone, normalizeCategoryTag, searchCategories } from '../categories.js';
+import { MAIN_PICKER_CATEGORIES, PICKER_TONE_TABS, buildCategoryPickerSections, getCategoryFilterTones, getCategoryTone, normalizeCategoryTag, searchCategories } from '../categories.js';
 
 const mountedPickers = new Set();
 const CHEVRON_ICON = '<svg class="icon-svg picker-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -258,7 +258,7 @@ export function mountCategoryPicker(container, {
     const extraSeen = new Set();
     for (const raw of [...(Array.isArray(extraRaw) ? extraRaw : []), ...selected]) {
       const tag = normalizeCategoryTag(raw);
-      if (!tag || predefinedLower.has(tag.toLowerCase()) || excluded.has(tag)) continue;
+      if (!tag || predefinedLower.has(tag.toLowerCase()) || MAIN_PICKER_CATEGORIES.has(tag.toLowerCase()) || excluded.has(tag)) continue;
       const key = tag.toLowerCase();
       if (extraSeen.has(key)) continue;
       extraSeen.add(key);
@@ -273,6 +273,7 @@ export function mountCategoryPicker(container, {
     const showCustomAdd = Boolean(
       allowCustom && candidate && !atLimit &&
       !predefinedLower.has(candidate.toLowerCase()) &&
+      !MAIN_PICKER_CATEGORIES.has(candidate.toLowerCase()) &&
       !selectedLower.has(candidate.toLowerCase()) &&
       !excluded.has(candidate)
     );
@@ -286,7 +287,7 @@ export function mountCategoryPicker(container, {
         : '';
     const sections = buildCategoryPickerSections(matches, effectiveTone);
     const predefinedHtml = sections.map((section, groupIndex) => {
-      const hasMain = Boolean(section.mainCategory && section.categories.includes(section.mainCategory));
+      const hasMain = Boolean(section.mainCategory && !excluded.has(section.mainCategory));
       const rest = hasMain ? section.categories.filter(c => c !== section.mainCategory) : section.categories;
       const headerHtml = hasMain
         ? `<legend class="sr-only">${escapeHtml(section.label)}</legend>
