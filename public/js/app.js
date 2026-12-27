@@ -17,9 +17,12 @@ const modeBadgeEl = document.getElementById('mode-badge');
 const modalRoot = document.getElementById('modal-root');
 const toastRoot = document.getElementById('toast-root');
 const profileButton = document.getElementById('profile-button');
+const brandHomeButton = document.getElementById('brand-home');
 const defaultProfileIcon = profileButton.innerHTML;
 const navButtons = Array.from(document.querySelectorAll('.nav-tab'));
 const bottomNav = document.querySelector('.bottom-nav');
+let toastLeaveTimer = null;
+let toastRemoveTimer = null;
 
 async function refreshProfileBadge() {
   try {
@@ -68,12 +71,22 @@ const ROUTES = {
 };
 
 function showToast(message, isDanger = false, onClick = null) {
+  clearTimeout(toastLeaveTimer);
+  clearTimeout(toastRemoveTimer);
   const toast = document.createElement(onClick ? 'button' : 'div');
   if (onClick) { toast.type = 'button'; toast.onclick = () => { toast.remove(); onClick(); }; }
   toast.className = `toast ${isDanger ? 'toast-danger' : ''}`;
-  toast.textContent = message;
+  const dot = document.createElement('span');
+  dot.className = 'toast-dot';
+  dot.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span');
+  text.textContent = message;
+  toast.append(dot, text);
   toastRoot.replaceChildren(toast);
-  setTimeout(() => {
+  toastLeaveTimer = setTimeout(() => {
+    toast.classList.add('is-leaving');
+  }, 3100);
+  toastRemoveTimer = setTimeout(() => {
     toast.remove();
   }, 3400);
 }
@@ -179,6 +192,9 @@ async function renderRoute(tab, params = {}) {
   try {
     await ROUTES[tab](viewEl, ctx);
     clearTimeout(loadingTimer);
+    viewEl.classList.remove('view-enter');
+    void viewEl.offsetWidth;
+    viewEl.classList.add('view-enter');
     if (tab === 'comments' && params.focusComments) {
       const input = viewEl.querySelector('#comment-body');
       input?.scrollIntoView({ block: 'end' });
@@ -264,10 +280,27 @@ async function bootstrap() {
   profileButton.classList.remove('hidden');
   profileButton.disabled = true;
   profileButton.onclick = () => navigate('me');
+  brandHomeButton?.addEventListener('click', () => {
+    if (currentTab === 'explore' && window.scrollY > 12) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      navigate('explore');
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('modal-backdrop')) {
+      closeModal();
+    }
+  });
   navButtons.forEach((btn) => {
     btn.disabled = true;
     btn.addEventListener('click', () => {
-      navigate(btn.getAttribute('data-tab'));
+      const targetTab = btn.getAttribute('data-tab');
+      if (targetTab === currentTab && window.scrollY > 40) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      navigate(targetTab);
     });
   });
 
