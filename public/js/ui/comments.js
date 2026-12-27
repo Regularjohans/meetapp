@@ -110,11 +110,15 @@ export async function renderComments(container, ctx) {
     const startsSoon = currentActivity && !flexMode ? (activityStart(activity) <= Date.now() ? 'Happening now' : formatStartsSoon(activity)) : '';
     const dateSubLine = flexMode === 'today'
       ? 'Any time today · settle time in comments'
-      : flexMode === 'week'
-        ? 'Any time this week · settle time in comments'
-        : flexMode === 'day'
-          ? `Any time · ${formatFriendlyDate(activity.activity_date)} · settle time in comments`
-          : formatFriendlyDate(activity.activity_date);
+      : flexMode === 'weekend'
+        ? 'Any time this weekend · settle time in comments'
+        : flexMode === 'week'
+          ? 'Any time this week · settle time in comments'
+          : flexMode === 'month'
+            ? 'Any time this month · settle time in comments'
+            : flexMode === 'day'
+              ? `Any time · ${formatFriendlyDate(activity.activity_date)} · settle time in comments`
+              : formatFriendlyDate(activity.activity_date);
     const statusPill = isHost
       ? '<span class="card-status-pill card-status-hosting">Hosting</span>'
       : isJoined

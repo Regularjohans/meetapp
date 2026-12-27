@@ -826,8 +826,14 @@ function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter =
   return list
     .map((a) => {
       const flexMode = getFlexibleTimeMode(a);
-      const groupKey = flexMode === 'week' ? 'FLEX_WEEK' : a.activity_date;
-      const groupTitle = flexMode === 'week' ? 'Flexible · This week' : formatFriendlyDate(a.activity_date);
+      const groupKey = flexMode === 'weekend' ? 'FLEX_WEEKEND' : flexMode === 'week' ? 'FLEX_WEEK' : flexMode === 'month' ? 'FLEX_MONTH' : a.activity_date;
+      const groupTitle = flexMode === 'weekend'
+        ? 'Flexible · This weekend'
+        : flexMode === 'week'
+          ? 'Flexible · This week'
+          : flexMode === 'month'
+            ? 'Flexible · This month'
+            : formatFriendlyDate(a.activity_date);
       const heading =
         groupKey !== lastKey
           ? `<h2 class="date-group-heading">${escapeHtml(groupTitle)}</h2>`

@@ -1,5 +1,5 @@
 import { MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, defaultMeetupSlot, formatActivitySchedule, getFlexibleTimeMode } from '../activity-order.js';
+import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_START_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO } from '../activity-order.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { getCardToneMeta, getCategoryTone, normalizeCategoryTag } from '../categories.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
@@ -118,8 +118,9 @@ export async function renderPost(container, ctx) {
   const maxPeople = existing?.max_people || ctx.params?.prefillMaxPeople || 2;
   const expectedUpdatedAt = existing?.updated_at;
   const initialFlex = existing ? getFlexibleTimeMode(existing) : null;
-  let weekFlex = initialFlex === 'week';
-  let timeFlexible = Boolean(initialFlex);
+  let whenTab = initialFlex ? 'flex' : 'exact';
+  let flexWindow = initialFlex || 'today';
+  const initialFlexDate = initialFlex === 'day' ? date : tomorrow;
   let meetingPin = existing?.meeting_lat != null && existing?.meeting_lng != null
     ? { lat: Number(existing.meeting_lat), lng: Number(existing.meeting_lng) }
     : (ctx.params?.prefillPin && Number.isFinite(ctx.params.prefillPin.lat) && Number.isFinite(ctx.params.prefillPin.lng)
@@ -180,31 +181,23 @@ export async function renderPost(container, ctx) {
           <p id="post-pin-error" class="hint comments-error hidden" role="alert"></p>
         </div>
       </div>
-      <div class="field post-form-section"><label class="label" for="post-date">Day</label>
-        <div class="row-wrap" role="group" aria-label="Quick day">
-          <button type="button" class="chip ${!weekFlex && date === today ? 'is-active' : ''}" data-quick-date="${today}" aria-pressed="${!weekFlex && date === today}">Today</button>
-          <button type="button" class="chip ${!weekFlex && date === tomorrow ? 'is-active' : ''}" data-quick-date="${tomorrow}" aria-pressed="${!weekFlex && date === tomorrow}">Tomorrow</button>
-          <button type="button" class="chip ${weekFlex ? 'is-active' : ''}" id="post-quick-week" data-quick-week aria-pressed="${weekFlex}">This week</button>
+      <div class="field post-form-section stack-sm">
+        <span class="label">When</span>
+        <div class="post-when-tabs" role="group" aria-label="When">
+          <button type="button" class="post-when-tab ${whenTab === 'exact' ? 'is-active' : ''}" data-when-tab="exact" aria-pressed="${whenTab === 'exact'}">Set date &amp; time</button>
+          <button type="button" class="post-when-tab ${whenTab === 'flex' ? 'is-active' : ''}" data-when-tab="flex" aria-pressed="${whenTab === 'flex'}">Flexible</button>
         </div>
-        <input id="post-date" class="input${weekFlex ? ' hidden' : ''}" name="activity_date" type="date" ${editing ? '' : `min="${today}"`} value="${escapeHtml(date)}" ${weekFlex ? '' : 'required'} />
-      </div>
-      <div class="field stack-sm">
-        <span class="label">Time</span>
-        <label class="toggle-row post-flex-toggle" for="post-time-flexible">
-          <span class="post-flex-toggle-copy">
-            <span class="label">Time is flexible</span>
-            <span class="hint">Decide exact time in comments</span>
-          </span>
-          <span class="switch">
-            <input id="post-time-flexible" type="checkbox" ${timeFlexible ? 'checked' : ''} />
-            <span class="slider" aria-hidden="true"></span>
-          </span>
-        </label>
-        <div id="post-flex-note" class="post-flex-note ${timeFlexible ? '' : 'hidden'}"></div>
-        <div id="post-clock-fields" class="stack-sm ${timeFlexible ? 'hidden' : ''}">
+        <div id="post-exact-panel" class="stack-sm ${whenTab === 'exact' ? '' : 'hidden'}">
+          <div class="field"><label class="label" for="post-date">Day</label>
+            <div class="row-wrap" role="group" aria-label="Quick day">
+              <button type="button" class="chip ${date === today ? 'is-active' : ''}" data-quick-date="${today}" aria-pressed="${date === today}">Today</button>
+              <button type="button" class="chip ${date === tomorrow ? 'is-active' : ''}" data-quick-date="${tomorrow}" aria-pressed="${date === tomorrow}">Tomorrow</button>
+            </div>
+            <input id="post-date" class="input" name="activity_date" type="date" ${editing ? '' : `min="${today}"`} value="${escapeHtml(date)}" ${whenTab === 'exact' ? 'required' : ''} />
+          </div>
           <div class="field-grid post-time-fields">
             <div class="field"><label class="label" for="post-start">Meetup time</label>
-              <input id="post-start" class="input" name="start_time" type="time" value="${escapeHtml(start)}" ${timeFlexible ? '' : 'required'} /></div>
+              <input id="post-start" class="input" name="start_time" type="time" value="${escapeHtml(start)}" ${whenTab === 'exact' ? 'required' : ''} /></div>
             <div class="field"><span id="post-duration-label" class="label">Duration</span>
               <div class="row-wrap duration-chips" role="group" aria-label="Quick duration">
                 <button type="button" class="chip chip-sm" data-quick-duration="30" aria-pressed="false">30m</button>
@@ -221,6 +214,20 @@ export async function renderPost(container, ctx) {
           </div>
           <input id="post-end" name="end_time" type="hidden" value="${escapeHtml(end)}" />
           <p id="post-end-label" class="hint compact-copy" aria-live="polite">Ends at ${escapeHtml(end)}</p>
+        </div>
+        <div id="post-flex-panel" class="stack-sm ${whenTab === 'flex' ? '' : 'hidden'}">
+          <div class="row-wrap" role="group" aria-label="Flexible window">
+            <button type="button" class="chip ${flexWindow === 'today' ? 'is-active' : ''}" data-flex-window="today" aria-pressed="${flexWindow === 'today'}">Any time today</button>
+            <button type="button" class="chip ${flexWindow === 'day' ? 'is-active' : ''}" data-flex-window="day" aria-pressed="${flexWindow === 'day'}">Pick a day</button>
+            <button type="button" class="chip ${flexWindow === 'weekend' ? 'is-active' : ''}" data-flex-window="weekend" aria-pressed="${flexWindow === 'weekend'}">This weekend</button>
+            <button type="button" class="chip ${flexWindow === 'week' ? 'is-active' : ''}" data-flex-window="week" aria-pressed="${flexWindow === 'week'}">This week</button>
+            <button type="button" class="chip ${flexWindow === 'month' ? 'is-active' : ''}" data-flex-window="month" aria-pressed="${flexWindow === 'month'}">This month</button>
+          </div>
+          <div id="post-flex-day-field" class="field ${flexWindow === 'day' ? '' : 'hidden'}">
+            <label class="label" for="post-flex-date">Which day?</label>
+            <input id="post-flex-date" class="input" type="date" ${editing ? '' : `min="${today}"`} value="${escapeHtml(initialFlexDate)}" ${whenTab === 'flex' && flexWindow === 'day' ? 'required' : ''} />
+          </div>
+          <div id="post-flex-note" class="post-flex-note"></div>
         </div>
       </div>
       <div class="field">
@@ -565,20 +572,25 @@ export async function renderPost(container, ctx) {
       button.setAttribute('aria-pressed', String(selected));
     });
   };
+  const exactPanel = container.querySelector('#post-exact-panel');
+  const flexPanel = container.querySelector('#post-flex-panel');
+  const flexDayField = container.querySelector('#post-flex-day-field');
+  const flexDateInput = container.querySelector('#post-flex-date');
+  const flexNoteEl = container.querySelector('#post-flex-note');
+  const getFlexSummaryPart = () => {
+    if (flexWindow === 'today') return 'Any time today';
+    if (flexWindow === 'weekend') return 'This weekend';
+    if (flexWindow === 'week') return 'Any time this week';
+    if (flexWindow === 'month') return 'Any time this month';
+    if (flexDateInput?.value === today) return 'Any time today';
+    if (flexDateInput?.value === tomorrow) return 'Any time tomorrow';
+    return flexDateInput?.value ? `Any time on ${formatFriendlyDate(flexDateInput.value)}` : 'Pick a day';
+  };
   updateSummary = () => {
     const peoplePart = `${maxInput.value || '2'} people (including you)`;
     const summaryEl = container.querySelector('#post-summary');
-    if (weekFlex) {
-      if (summaryEl) summaryEl.textContent = `Flexible · Any time this week · ${peoplePart}`;
-    } else if (timeFlexible) {
-      const flexDay = dateInput.value === today
-        ? 'Any time today'
-        : dateInput.value === tomorrow
-          ? 'Any time tomorrow'
-          : dateInput.value
-            ? `Any time on ${formatFriendlyDate(dateInput.value)}`
-            : 'Any time';
-      if (summaryEl) summaryEl.textContent = `Flexible · ${flexDay} · ${peoplePart}`;
+    if (whenTab === 'flex') {
+      if (summaryEl) summaryEl.textContent = `Flexible · ${getFlexSummaryPart()} · ${peoplePart}`;
     } else {
       const dayPart = dateInput.value ? formatFriendlyDate(dateInput.value) : '';
       const timePart = startInput.value && endInput.value ? `${startInput.value.slice(0, 5)}–${endInput.value.slice(0, 5)}` : '';
@@ -586,73 +598,73 @@ export async function renderPost(container, ctx) {
     }
     syncPeopleChips();
   };
-  const weekBtn = container.querySelector('#post-quick-week');
-  const flexToggle = container.querySelector('#post-time-flexible');
-  const clockFields = container.querySelector('#post-clock-fields');
-  const flexNoteEl = container.querySelector('#post-flex-note');
   const syncScheduleUI = () => {
+    const isExact = whenTab === 'exact';
+    container.querySelectorAll('[data-when-tab]').forEach(btn => {
+      const active = btn.dataset.whenTab === whenTab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    exactPanel?.classList.toggle('hidden', !isExact);
+    flexPanel?.classList.toggle('hidden', isExact);
     container.querySelectorAll('[data-quick-date]').forEach(button => {
-      const selected = !weekFlex && button.dataset.quickDate === dateInput.value;
+      const selected = button.dataset.quickDate === dateInput.value;
       button.classList.toggle('is-active', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
-    if (weekBtn) {
-      weekBtn.classList.toggle('is-active', weekFlex);
-      weekBtn.setAttribute('aria-pressed', String(weekFlex));
-    }
-    dateInput.classList.toggle('hidden', weekFlex);
-    dateInput.required = !weekFlex;
-    if (flexToggle) flexToggle.checked = timeFlexible;
-    clockFields?.classList.toggle('hidden', timeFlexible);
-    flexNoteEl?.classList.toggle('hidden', !timeFlexible);
-    if (timeFlexible && flexNoteEl) {
-      if (weekFlex) {
-        flexNoteEl.textContent = 'Flexible — any time this week (open for 7 days). Agree on the best day & time in comments, then tap Edit to lock it in.';
-      } else {
-        const dayText = dateInput.value === today
-          ? 'today'
-          : dateInput.value === tomorrow
-            ? 'tomorrow'
-            : dateInput.value
-              ? `on ${formatFriendlyDate(dateInput.value)}`
-              : 'that day';
-        flexNoteEl.textContent = `Flexible — any time ${dayText}. Joiners can settle the exact time with you in comments, and you can tap Edit anytime to lock it in.`;
-      }
-    }
-    startInput.required = !timeFlexible;
-    if (timeFlexible) {
+    container.querySelectorAll('[data-flex-window]').forEach(btn => {
+      const active = btn.dataset.flexWindow === flexWindow;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    flexDayField?.classList.toggle('hidden', flexWindow !== 'day');
+    if (flexDateInput) flexDateInput.required = !isExact && flexWindow === 'day';
+    dateInput.required = isExact;
+    startInput.required = isExact;
+    if (!isExact) {
       durationMinutesInput.setCustomValidity('');
+      if (flexNoteEl) {
+        const windowDesc = flexWindow === 'today'
+          ? 'any time today'
+          : flexWindow === 'weekend'
+            ? 'any day this weekend'
+            : flexWindow === 'week'
+              ? 'any day this week (open 7 days)'
+              : flexWindow === 'month'
+                ? 'any day this month'
+                : flexDateInput?.value === today
+                  ? 'any time today'
+                  : flexDateInput?.value === tomorrow
+                    ? 'any time tomorrow'
+                    : flexDateInput?.value
+                      ? `any time on ${formatFriendlyDate(flexDateInput.value)}`
+                      : 'on your chosen day';
+        flexNoteEl.textContent = `Flexible — ${windowDesc}. Joiners settle the exact time in comments; tap Edit anytime to lock it in.`;
+      }
     }
     updateSummary();
   };
-  const resetSentinelIfNeeded = (wasWeek) => {
-    if (wasWeek || !dateInput.value || startInput.value === FLEX_TODAY_TIMES.start || startInput.value === FLEX_WEEK_TIMES.start) {
-      const freshSlot = defaultMeetupSlot();
-      if (wasWeek || !dateInput.value) dateInput.value = freshSlot.date;
-      if (startInput.value === FLEX_TODAY_TIMES.start || startInput.value === FLEX_WEEK_TIMES.start) {
+  container.querySelectorAll('[data-when-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      whenTab = btn.dataset.whenTab;
+      if (whenTab === 'exact' && FLEX_START_TIMES.has(startInput.value)) {
+        const freshSlot = defaultMeetupSlot();
+        dateInput.value = freshSlot.date;
         startInput.value = freshSlot.start;
         durationHoursInput.value = '1';
         durationMinutesInput.value = '0';
         syncDuration();
       }
-    }
-  };
-  weekBtn?.addEventListener('click', () => {
-    weekFlex = true;
-    timeFlexible = true;
-    syncScheduleUI();
-  }, { signal: wheelSignal });
-  flexToggle?.addEventListener('change', () => {
-    if (flexToggle.checked) {
-      timeFlexible = true;
-    } else {
-      const wasWeek = weekFlex;
-      weekFlex = false;
-      timeFlexible = false;
-      resetSentinelIfNeeded(wasWeek);
-    }
-    syncScheduleUI();
-  }, { signal: wheelSignal });
+      syncScheduleUI();
+    }, { signal: wheelSignal });
+  });
+  container.querySelectorAll('[data-flex-window]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      flexWindow = btn.dataset.flexWindow;
+      syncScheduleUI();
+    }, { signal: wheelSignal });
+  });
+  flexDateInput?.addEventListener('input', syncScheduleUI, { signal: wheelSignal });
   syncDuration();
   syncScheduleUI();
   container.querySelectorAll('[data-quick-people]').forEach(button => {
@@ -666,15 +678,11 @@ export async function renderPost(container, ctx) {
   form.addEventListener('invalid', event => { if (options.contains(event.target)) options.open = true; }, true);
   container.querySelectorAll('[data-quick-date]').forEach(button => {
     button.onclick = () => {
-      weekFlex = false;
       dateInput.value = button.dataset.quickDate;
       syncScheduleUI();
     };
   });
-  dateInput.addEventListener('input', () => {
-    weekFlex = false;
-    syncScheduleUI();
-  });
+  dateInput.addEventListener('input', syncScheduleUI);
   reloadButton.onclick = () => {
     ctx.showModal('<h3 class="modal-title">Reload activity?</h3><p>Your unsaved edits will be replaced by the latest version.</p><div class="row-between"><button type="button" class="btn btn-outline" id="reload-cancel">Keep editing</button><button type="button" class="btn btn-primary" id="reload-confirm">Reload</button></div>');
     document.getElementById('reload-cancel').onclick = ctx.closeModal;
@@ -682,15 +690,38 @@ export async function renderPost(container, ctx) {
   };
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (saving || locating || (!timeFlexible && !syncDuration()) || !form.checkValidity()) return;
+    if (saving || locating || (whenTab === 'exact' && !syncDuration()) || !form.checkValidity()) return;
     const fields = form.elements;
     const people = Number(maxInput.value);
     if (!Number.isInteger(people) || people < 2 || people > 12) { options.open = true; ctx.showToast('Choose between 2 and 12 people, including you.', true); return; }
     const categories = [...selectedCategories];
     if (!categories.length) categories.push('Other');
-    const actDate = weekFlex ? localDateISO(6) : dateInput.value;
-    const actStart = weekFlex ? FLEX_WEEK_TIMES.start : timeFlexible ? FLEX_TODAY_TIMES.start : startInput.value;
-    const actEnd = weekFlex ? FLEX_WEEK_TIMES.end : timeFlexible ? FLEX_TODAY_TIMES.end : endInput.value;
+    let actDate = dateInput.value;
+    let actStart = startInput.value;
+    let actEnd = endInput.value;
+    if (whenTab === 'flex') {
+      if (flexWindow === 'today') {
+        actDate = localDateISO(0);
+        actStart = FLEX_TODAY_TIMES.start;
+        actEnd = FLEX_TODAY_TIMES.end;
+      } else if (flexWindow === 'day') {
+        actDate = flexDateInput.value;
+        actStart = FLEX_DAY_TIMES.start;
+        actEnd = FLEX_DAY_TIMES.end;
+      } else if (flexWindow === 'weekend') {
+        actDate = getWeekendEndDateISO();
+        actStart = FLEX_WEEKEND_TIMES.start;
+        actEnd = FLEX_WEEKEND_TIMES.end;
+      } else if (flexWindow === 'week') {
+        actDate = localDateISO(6);
+        actStart = FLEX_WEEK_TIMES.start;
+        actEnd = FLEX_WEEK_TIMES.end;
+      } else if (flexWindow === 'month') {
+        actDate = getMonthEndDateISO();
+        actStart = FLEX_MONTH_TIMES.start;
+        actEnd = FLEX_MONTH_TIMES.end;
+      }
+    }
     const payload = {
       title: fields.title.value, description: fields.description.value,
       category: categories[0], categories, is_phone_call: false,
