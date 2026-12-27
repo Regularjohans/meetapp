@@ -29,11 +29,16 @@ const CHEVRON_LEFT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 const CHEVRON_RIGHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const CHAT_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+const SLIDERS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>';
+const PIN_SMALL_ICON = '<svg class="icon-svg icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
 const HEART_ICON = '<svg class="icon-svg icon-sm saved-filter-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>';
 
+const QUICK_DAY_KEYS = new Set(['ALL', 'TODAY', 'TOMORROW', 'WEEKEND']);
 const DATE_PRESETS = [
   { key: 'ALL', label: 'All activities' },
   { key: 'TODAY', label: 'Today' },
+  { key: 'TOMORROW', label: 'Tomorrow' },
+  { key: 'WEEKEND', label: 'This weekend' },
   { key: 'WEEK', label: 'This week' },
   { key: 'MONTH', label: 'This month' },
 ];
@@ -64,11 +69,12 @@ const SHUFFLED_SCROLL_VIBES = shuffleArray(QUICK_VIBE_FILTERS.slice(1));
 
 const exploreState = {
   search: '',
-  selectedDate: 'ALL', // 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'YYYY-MM-DD'
+  selectedDate: 'ALL', // 'ALL' | 'TODAY' | 'TOMORROW' | 'WEEKEND' | 'WEEK' | 'MONTH' | 'YYYY-MM-DD'
   selectedTones: new Set(),
   categories: new Set(),
   savedOnly: false,
   sortBy: 'soonest', // 'soonest' | 'nearest'
+  filtersOpen: false,
 };
 
 function formatTimeShort(t) {
@@ -120,119 +126,127 @@ export async function renderExplore(container, ctx) {
   let silentRefreshing = false;
 
   container.innerHTML = `
-    <div>
-      <h1 class="section-heading">Activities</h1>
-      <p class="section-sub">Find an activity to join, or create your own and let others join in.</p>
-    </div>
-    <button type="button" id="create-activity" class="btn btn-primary btn-full">${PLUS_ICON}<span>Create activity</span></button>
-    <div class="search-bar-wrap">
-      <label for="explore-search-input" class="sr-only">Search activities</label>
-      ${SEARCH_ICON}
-      <input
-        id="explore-search-input"
-        class="input search-input"
-        type="search"
-        placeholder="Search activities or places"
-        value="${escapeHtml(exploreState.search)}"
-        autocomplete="off"
-      />
-      <button
-        type="button"
-        id="explore-search-clear"
-        class="search-clear-btn ${exploreState.search ? '' : 'hidden'}"
-        aria-label="Clear search"
-      >${CLOSE_ICON}</button>
-    </div>
-    <div class="quick-vibe-bar" id="explore-vibe-strip" role="group" aria-label="Quick category filters">
-      ${(() => {
-        const allVibe = QUICK_VIBE_FILTERS[0];
-        const scrollVibes = SHUFFLED_SCROLL_VIBES;
-        const allActive = exploreState.selectedTones.size === 0;
-        return `<button type="button" class="vibe-chip vibe-tone-all vibe-pinned-all ${allActive ? 'is-active' : ''}" data-vibe-tone="${allVibe.key}" aria-pressed="${allActive}"><span>${escapeHtml(allVibe.label)}</span></button>
-          <div class="quick-vibe-scroll-wrap" id="explore-vibe-scroll-wrap">
-            <button type="button" class="vibe-nav-btn vibe-nav-left" id="explore-vibe-left" aria-label="Scroll categories left">${CHEVRON_LEFT_ICON}</button>
-            <div class="quick-vibe-strip" id="explore-vibe-scroll">
-              ${[0, 1, 2].map((copyIdx) => scrollVibes.map((v) => {
-                const active = exploreState.selectedTones.has(v.key);
-                const tabAttr = copyIdx === 1 ? '' : ' tabindex="-1"';
-                return `<button type="button" class="vibe-chip vibe-tone-${v.tone} ${active ? 'is-active' : ''}" data-vibe-tone="${v.key}" aria-pressed="${active}"${tabAttr}><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(v.label)}</span></button>`;
-              }).join('')).join('')}
-            </div>
-            <button type="button" class="vibe-nav-btn vibe-nav-right" id="explore-vibe-right" aria-label="Scroll categories right">${CHEVRON_RIGHT_ICON}</button>
-          </div>`;
-      })()}
-    </div>
-    <div class="explore-filter-row">
-      <div class="date-filter" id="explore-date-filter">
-        <div class="date-filter-row">
-          <button
-            type="button"
-            id="explore-date-toggle"
-            class="date-filter-toggle"
-            aria-expanded="false"
-            aria-controls="explore-date-panel"
-          >
-            ${CALENDAR_ICON}
-            <span id="explore-date-label">All activities</span>
-            <span class="date-filter-count" id="explore-date-count">0</span>
-            ${CHEVRON_ICON}
-          </button>
-          <button type="button" id="explore-date-clear" class="btn-link date-filter-clear hidden">Reset</button>
-        </div>
-        <div id="explore-date-panel" class="date-filter-panel hidden" role="region" aria-label="Filter activities by date">
-          <div class="date-filter-options" id="explore-date-options"></div>
-          <div class="date-filter-specific">
-            <label class="label" for="explore-specific-date">Specific date</label>
-            <input id="explore-specific-date" class="input" type="date" min="${localDateISO(0)}" />
-          </div>
-        </div>
+    <div class="explore-top-row">
+      <div class="explore-title-group">
+        <h1 class="section-heading">Activities</h1>
+        <button type="button" id="explore-quick-area" class="explore-area-chip" aria-label="Change area or distance">
+          ${PIN_SMALL_ICON}<span id="explore-quick-area-label">${escapeHtml(effectiveCity || 'Set area')}</span>
+        </button>
       </div>
-      <div id="explore-category-picker"></div>
-      <button type="button" id="explore-saved-toggle" class="saved-filter-btn ${exploreState.savedOnly ? 'is-active' : ''}" aria-pressed="${exploreState.savedOnly}">
-        ${HEART_ICON}<span>Saved</span><span class="saved-filter-count hidden" id="explore-saved-count">0</span>
+      <button type="button" id="create-activity" class="btn btn-primary btn-sm explore-create-btn">${PLUS_ICON}<span>Create</span></button>
+    </div>
+    <div class="explore-quick-bar">
+      <div class="explore-day-strip" role="group" aria-label="Quick day filter">
+        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'ALL' ? ' is-active' : ''}" data-quick-day="ALL" aria-pressed="${exploreState.selectedDate === 'ALL'}">All</button>
+        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'TODAY' ? ' is-active' : ''}" data-quick-day="TODAY" aria-pressed="${exploreState.selectedDate === 'TODAY'}">Today</button>
+        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'TOMORROW' ? ' is-active' : ''}" data-quick-day="TOMORROW" aria-pressed="${exploreState.selectedDate === 'TOMORROW'}">Tomorrow</button>
+        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'WEEKEND' ? ' is-active' : ''}" data-quick-day="WEEKEND" aria-pressed="${exploreState.selectedDate === 'WEEKEND'}">This weekend</button>
+      </div>
+      <button type="button" id="explore-filters-toggle" class="explore-filters-btn${exploreState.filtersOpen ? ' is-open' : ''}" aria-expanded="${exploreState.filtersOpen}" aria-controls="explore-filters-panel">
+        ${SLIDERS_ICON}<span>Filters</span><span class="explore-filters-badge hidden" id="explore-filters-badge">0</span>
       </button>
     </div>
-    <div id="explore-active-chips" class="category-selection explore-active-chips hidden" aria-label="Active category filters"></div>
-    <div class="distance-bar" id="explore-distance-bar">
-      <div class="distance-bar-header">
-        <label class="distance-bar-label" for="explore-distance-slider">
-          <span>Distance</span>
-          <strong id="explore-distance-value">${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}</strong>
-          <span class="distance-live-count" id="explore-distance-count"></span>
-        </label>
-        <div class="distance-bar-actions">
-          <button type="button" class="distance-gps-btn${areaFilter.source === 'gps' ? ' is-active' : ''}" id="explore-use-location">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-            <span id="explore-gps-label">${areaFilter.source === 'gps' ? 'My location' : 'Use my location'}</span>
-          </button>
-          <button type="button" class="distance-pin-btn" id="explore-area-pin">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-            <span id="explore-area-pin-label">${escapeHtml(hasUserLocation(areaFilter) && areaFilter.source !== 'gps' ? 'Chosen pin' : 'Map pin')}</span>
-          </button>
+    <div id="explore-filters-panel" class="card explore-filters-panel stack-md${exploreState.filtersOpen ? '' : ' hidden'}" role="region" aria-label="Search and extra filters">
+      <div class="search-bar-wrap">
+        <label for="explore-search-input" class="sr-only">Search activities</label>
+        ${SEARCH_ICON}
+        <input
+          id="explore-search-input"
+          class="input search-input"
+          type="search"
+          placeholder="Search activities or places"
+          value="${escapeHtml(exploreState.search)}"
+          autocomplete="off"
+        />
+        <button
+          type="button"
+          id="explore-search-clear"
+          class="search-clear-btn ${exploreState.search ? '' : 'hidden'}"
+          aria-label="Clear search"
+        >${CLOSE_ICON}</button>
+      </div>
+      <div class="field stack-sm">
+        <span class="label">Vibe</span>
+        <div class="quick-vibe-bar" id="explore-vibe-strip" role="group" aria-label="Quick category filters">
+          ${(() => {
+            const allVibe = QUICK_VIBE_FILTERS[0];
+            const scrollVibes = SHUFFLED_SCROLL_VIBES;
+            const allActive = exploreState.selectedTones.size === 0;
+            return `<button type="button" class="vibe-chip vibe-tone-all vibe-pinned-all ${allActive ? 'is-active' : ''}" data-vibe-tone="${allVibe.key}" aria-pressed="${allActive}"><span>${escapeHtml(allVibe.label)}</span></button>
+              <div class="quick-vibe-scroll-wrap" id="explore-vibe-scroll-wrap">
+                <button type="button" class="vibe-nav-btn vibe-nav-left" id="explore-vibe-left" aria-label="Scroll categories left">${CHEVRON_LEFT_ICON}</button>
+                <div class="quick-vibe-strip" id="explore-vibe-scroll">
+                  ${[0, 1, 2].map((copyIdx) => scrollVibes.map((v) => {
+                    const active = exploreState.selectedTones.has(v.key);
+                    const tabAttr = copyIdx === 1 ? '' : ' tabindex="-1"';
+                    return `<button type="button" class="vibe-chip vibe-tone-${v.tone} ${active ? 'is-active' : ''}" data-vibe-tone="${v.key}" aria-pressed="${active}"${tabAttr}><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(v.label)}</span></button>`;
+                  }).join('')).join('')}
+                </div>
+                <button type="button" class="vibe-nav-btn vibe-nav-right" id="explore-vibe-right" aria-label="Scroll categories right">${CHEVRON_RIGHT_ICON}</button>
+              </div>`;
+          })()}
         </div>
       </div>
-      <input
-        id="explore-distance-slider"
-        class="distance-slider"
-        type="range"
-        min="0"
-        max="${DISTANCE_SLIDER_STOPS.length - 1}"
-        step="1"
-        value="${distanceStopToIndex(areaFilter.radiusKm)}"
-        aria-valuetext="${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}"
-      />
-      <div class="distance-bar-footer" id="explore-distance-footer">
-        <span class="hint compact-copy${hasUserLocation(areaFilter) ? ' hidden' : ''}" id="explore-location-hint">Turn on location to see exact distances from you.</span>
-        <div class="distance-sort-row${hasUserLocation(areaFilter) ? '' : ' hidden'}" id="explore-location-controls">
-          <div class="distance-sort-group" role="group" aria-label="Sort activities">
-            <button type="button" class="distance-sort-btn${exploreState.sortBy === 'soonest' ? ' is-active' : ''}" data-explore-sort="soonest" aria-pressed="${exploreState.sortBy === 'soonest'}">Soonest</button>
-            <button type="button" class="distance-sort-btn${exploreState.sortBy === 'nearest' ? ' is-active' : ''}" data-explore-sort="nearest" aria-pressed="${exploreState.sortBy === 'nearest'}">Nearest</button>
+      <div class="explore-filter-row">
+        <div id="explore-category-picker"></div>
+        <button type="button" id="explore-saved-toggle" class="saved-filter-btn ${exploreState.savedOnly ? 'is-active' : ''}" aria-pressed="${exploreState.savedOnly}">
+          ${HEART_ICON}<span>Saved</span><span class="saved-filter-count hidden" id="explore-saved-count">0</span>
+        </button>
+      </div>
+      <div class="field stack-sm">
+        <span class="label">More dates</span>
+        <div class="row-wrap">
+          <button type="button" class="chip chip-sm${exploreState.selectedDate === 'WEEK' ? ' is-active' : ''}" data-quick-day="WEEK" aria-pressed="${exploreState.selectedDate === 'WEEK'}">This week</button>
+          <button type="button" class="chip chip-sm${exploreState.selectedDate === 'MONTH' ? ' is-active' : ''}" data-quick-day="MONTH" aria-pressed="${exploreState.selectedDate === 'MONTH'}">This month</button>
+        </div>
+        <input id="explore-specific-date" class="input" type="date" min="${localDateISO(0)}" aria-label="Specific date" />
+      </div>
+      <div class="distance-bar" id="explore-distance-bar">
+        <div class="distance-bar-header">
+          <label class="distance-bar-label" for="explore-distance-slider">
+            <span>Distance</span>
+            <strong id="explore-distance-value">${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}</strong>
+            <span class="distance-live-count" id="explore-distance-count"></span>
+          </label>
+          <div class="distance-bar-actions">
+            <button type="button" class="distance-gps-btn${areaFilter.source === 'gps' ? ' is-active' : ''}" id="explore-use-location">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+              <span id="explore-gps-label">${areaFilter.source === 'gps' ? 'My location' : 'Use my location'}</span>
+            </button>
+            <button type="button" class="distance-pin-btn" id="explore-area-pin">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span id="explore-area-pin-label">${escapeHtml(hasUserLocation(areaFilter) && areaFilter.source !== 'gps' ? 'Chosen pin' : 'Map pin')}</span>
+            </button>
           </div>
-          <button type="button" class="btn-link distance-clear-link" id="explore-clear-location">Turn off</button>
         </div>
+        <input
+          id="explore-distance-slider"
+          class="distance-slider"
+          type="range"
+          min="0"
+          max="${DISTANCE_SLIDER_STOPS.length - 1}"
+          step="1"
+          value="${distanceStopToIndex(areaFilter.radiusKm)}"
+          aria-valuetext="${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}"
+        />
+        <div class="distance-bar-footer" id="explore-distance-footer">
+          <span class="hint compact-copy${hasUserLocation(areaFilter) ? ' hidden' : ''}" id="explore-location-hint">Turn on location to see exact distances from you.</span>
+          <div class="distance-sort-row${hasUserLocation(areaFilter) ? '' : ' hidden'}" id="explore-location-controls">
+            <div class="distance-sort-group" role="group" aria-label="Sort activities">
+              <button type="button" class="distance-sort-btn${exploreState.sortBy === 'soonest' ? ' is-active' : ''}" data-explore-sort="soonest" aria-pressed="${exploreState.sortBy === 'soonest'}">Soonest</button>
+              <button type="button" class="distance-sort-btn${exploreState.sortBy === 'nearest' ? ' is-active' : ''}" data-explore-sort="nearest" aria-pressed="${exploreState.sortBy === 'nearest'}">Nearest</button>
+            </div>
+            <button type="button" class="btn-link distance-clear-link" id="explore-clear-location">Turn off</button>
+          </div>
+        </div>
+        <p id="explore-location-error" class="hint comments-error compact-copy hidden" role="alert"></p>
       </div>
-      <p id="explore-location-error" class="hint comments-error compact-copy hidden" role="alert"></p>
+      <div class="explore-filters-footer">
+        <button type="button" id="explore-filters-reset" class="btn btn-outline btn-sm">Reset</button>
+        <button type="button" id="explore-filters-done" class="btn btn-primary btn-sm">Show activities</button>
+      </div>
     </div>
+    <div id="explore-active-chips" class="category-selection explore-active-chips hidden" aria-label="Active category filters"></div>
     <div id="explore-active-filters" class="active-filters-bar hidden" aria-live="polite"></div>
     <div id="explore-results" class="stack-md"></div>
   `;
@@ -244,6 +258,13 @@ export async function renderExplore(container, ctx) {
     }
     ctx.navigate('post');
   };
+  const quickAreaBtn = container.querySelector('#explore-quick-area');
+  const quickAreaLabel = container.querySelector('#explore-quick-area-label');
+  const filtersToggle = container.querySelector('#explore-filters-toggle');
+  const filtersPanel = container.querySelector('#explore-filters-panel');
+  const filtersBadge = container.querySelector('#explore-filters-badge');
+  const filtersDoneBtn = container.querySelector('#explore-filters-done');
+  const filtersResetBtn = container.querySelector('#explore-filters-reset');
   const distanceSlider = container.querySelector('#explore-distance-slider');
   const distanceValue = container.querySelector('#explore-distance-value');
   const distanceCount = container.querySelector('#explore-distance-count');
@@ -255,6 +276,7 @@ export async function renderExplore(container, ctx) {
   const locationControls = container.querySelector('#explore-location-controls');
   const clearLocationBtn = container.querySelector('#explore-clear-location');
   const locationError = container.querySelector('#explore-location-error');
+  let initVibeWheelPosition = () => {};
 
   function syncSliderVisual() {
     const maxIndex = DISTANCE_SLIDER_STOPS.length - 1;
@@ -268,6 +290,13 @@ export async function renderExplore(container, ctx) {
     useLocationBtn?.classList.toggle('is-active', isGps);
     if (gpsLabel) gpsLabel.textContent = isGps ? 'My location' : 'Use my location';
     areaPinLabel.textContent = hasLoc && !isGps ? 'Chosen pin' : 'Map pin';
+    if (quickAreaLabel) {
+      const baseArea = hasLoc ? (isGps ? 'My location' : 'Chosen pin') : (effectiveCity || 'Set area');
+      const shortRadius = areaFilter.radiusKm
+        ? (areaFilter.radiusKm < 1 ? `${Math.round(areaFilter.radiusKm * 1000)} m` : `${areaFilter.radiusKm} km`)
+        : '';
+      quickAreaLabel.textContent = shortRadius ? `${baseArea} · ${shortRadius}` : baseArea;
+    }
     locationHint?.classList.toggle('hidden', hasLoc);
     locationControls?.classList.toggle('hidden', !hasLoc);
     container.querySelectorAll('[data-explore-sort]').forEach(btn => {
@@ -463,14 +492,15 @@ export async function renderExplore(container, ctx) {
       };
       momentumRaf = requestAnimationFrame(step);
     };
-    requestAnimationFrame(() => {
+    initVibeWheelPosition = () => {
       const w = getSetWidth();
       if (w) {
         vibeScroll.scrollLeft = w;
         lastScrollLeft = w;
       }
       syncScrollFades(false);
-    });
+    };
+    requestAnimationFrame(initVibeWheelPosition);
     syncScrollFades(false);
     vibeScroll.addEventListener('scroll', () => syncScrollFades(true), { passive: true });
     vibeScroll.addEventListener('touchstart', stopMomentum, { passive: true });
@@ -557,13 +587,6 @@ export async function renderExplore(container, ctx) {
       }
     });
   });
-  const dateFilterEl = container.querySelector('#explore-date-filter');
-  const dateToggle = container.querySelector('#explore-date-toggle');
-  const dateLabel = container.querySelector('#explore-date-label');
-  const dateCount = container.querySelector('#explore-date-count');
-  const dateClear = container.querySelector('#explore-date-clear');
-  const datePanel = container.querySelector('#explore-date-panel');
-  const dateOptions = container.querySelector('#explore-date-options');
   const specificDateInput = container.querySelector('#explore-specific-date');
   const activeChipsBar = container.querySelector('#explore-active-chips');
   const activeFiltersBar = container.querySelector('#explore-active-filters');
@@ -579,39 +602,50 @@ export async function renderExplore(container, ctx) {
     updateResults();
   }, { signal });
 
-  function setDatePanelOpen(open) {
-    dateToggle.setAttribute('aria-expanded', String(open));
-    datePanel.classList.toggle('hidden', !open);
+  function setFiltersOpen(open) {
+    exploreState.filtersOpen = Boolean(open);
+    filtersPanel?.classList.toggle('hidden', !exploreState.filtersOpen);
+    filtersToggle?.classList.toggle('is-open', exploreState.filtersOpen);
+    filtersToggle?.setAttribute('aria-expanded', String(exploreState.filtersOpen));
+    if (exploreState.filtersOpen) {
+      requestAnimationFrame(() => initVibeWheelPosition());
+    }
   }
 
-  dateToggle.addEventListener('click', () => {
-    setDatePanelOpen(datePanel.classList.contains('hidden'));
+  filtersToggle?.addEventListener('click', () => {
+    setFiltersOpen(!exploreState.filtersOpen);
   }, { signal });
 
-  dateClear.addEventListener('click', () => {
-    exploreState.selectedDate = 'ALL';
-    setDatePanelOpen(false);
-    updateResults();
+  quickAreaBtn?.addEventListener('click', () => {
+    setFiltersOpen(true);
+    requestAnimationFrame(() => {
+      container.querySelector('#explore-distance-bar')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
   }, { signal });
 
-  specificDateInput.addEventListener('change', () => {
+  filtersDoneBtn?.addEventListener('click', () => setFiltersOpen(false), { signal });
+  filtersResetBtn?.addEventListener('click', () => resetAllFilters(), { signal });
+
+  container.querySelectorAll('[data-quick-day]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      exploreState.selectedDate = btn.dataset.quickDay;
+      updateResults();
+    }, { signal });
+  });
+
+  specificDateInput?.addEventListener('change', () => {
     exploreState.selectedDate = specificDateInput.value || 'ALL';
-    setDatePanelOpen(false);
     updateResults();
   }, { signal });
 
-  document.addEventListener('pointerdown', (event) => {
-    if (!dateFilterEl.isConnected) { dateFilterAbort?.abort(); return; }
-    if (!datePanel.classList.contains('hidden') && !dateFilterEl.contains(event.target)) {
-      setDatePanelOpen(false);
-    }
-  }, { signal });
-
-  dateFilterEl.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !datePanel.classList.contains('hidden')) {
+  document.addEventListener('keydown', (event) => {
+    if (!filtersPanel?.isConnected) { dateFilterAbort?.abort(); return; }
+    if (event.key === 'Escape' && exploreState.filtersOpen) {
+      const openPicker = filtersPanel.querySelector('[aria-expanded="true"]');
+      if (openPicker) return;
       event.preventDefault();
-      setDatePanelOpen(false);
-      dateToggle.focus({ preventScroll: true });
+      setFiltersOpen(false);
+      filtersToggle?.focus({ preventScroll: true });
     }
   }, { signal });
 
@@ -625,7 +659,6 @@ export async function renderExplore(container, ctx) {
     exploreState.selectedDate = 'ALL';
     exploreState.savedOnly = false;
     exploreState.sortBy = 'soonest';
-    setDatePanelOpen(false);
     areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: null });
     distanceSlider.value = String(distanceStopToIndex(null));
     syncSliderVisual();
@@ -661,7 +694,32 @@ export async function renderExplore(container, ctx) {
     );
     const visible = searchMatched.filter(a => matchesDateFilter(a.activity_date, exploreState.selectedDate, today));
     const isSpecificDate = !DATE_PRESETS.some(p => p.key === exploreState.selectedDate);
+    const hasExtraDate = !QUICK_DAY_KEYS.has(exploreState.selectedDate);
     const activeLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
+    const extraFilterCount = (exploreState.search.trim() ? 1 : 0)
+      + exploreState.selectedTones.size
+      + exploreState.categories.size
+      + (exploreState.savedOnly ? 1 : 0)
+      + (areaFilter.radiusKm != null ? 1 : 0)
+      + (hasUserLocation(areaFilter) && exploreState.sortBy === 'nearest' ? 1 : 0)
+      + (hasExtraDate ? 1 : 0);
+
+    container.querySelectorAll('[data-quick-day]').forEach(btn => {
+      const active = btn.dataset.quickDay === exploreState.selectedDate;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    if (filtersBadge) {
+      filtersBadge.textContent = String(extraFilterCount);
+      filtersBadge.classList.toggle('hidden', extraFilterCount === 0);
+    }
+    filtersToggle?.classList.toggle('has-filters', extraFilterCount > 0);
+    if (filtersDoneBtn) {
+      filtersDoneBtn.textContent = `Show ${visible.length} ${visible.length === 1 ? 'activity' : 'activities'}`;
+    }
+    if (specificDateInput) {
+      specificDateInput.value = isSpecificDate ? exploreState.selectedDate : '';
+    }
 
     if (activeChipsBar) {
       const toneChips = [...exploreState.selectedTones].map(tone => {
@@ -672,9 +730,23 @@ export async function renderExplore(container, ctx) {
       const catChips = [...exploreState.categories].map(cat =>
         `<button type="button" class="pill category-selected-pill tone-${getCategoryTone(cat)}" data-remove-cat="${escapeHtml(cat)}" aria-label="Remove ${escapeHtml(cat)}">${escapeHtml(cat)}${CLOSE_ICON}</button>`
       ).join('');
-      const hasChips = Boolean(toneChips || catChips);
+      const savedChip = exploreState.savedOnly
+        ? `<button type="button" class="pill category-selected-pill tone-pink" data-remove-saved aria-label="Remove Saved filter">Saved${CLOSE_ICON}</button>`
+        : '';
+      const dateChip = hasExtraDate
+        ? `<button type="button" class="pill category-selected-pill tone-green" data-remove-date aria-label="Remove ${escapeHtml(activeLabel)} filter">${escapeHtml(activeLabel)}${CLOSE_ICON}</button>`
+        : '';
+      const hasChips = Boolean(toneChips || catChips || savedChip || dateChip);
       activeChipsBar.classList.toggle('hidden', !hasChips);
-      activeChipsBar.innerHTML = hasChips ? `${toneChips}${catChips}` : '';
+      activeChipsBar.innerHTML = hasChips ? `${savedChip}${dateChip}${toneChips}${catChips}` : '';
+      activeChipsBar.querySelector('[data-remove-saved]')?.addEventListener('click', () => {
+        exploreState.savedOnly = false;
+        updateResults();
+      });
+      activeChipsBar.querySelector('[data-remove-date]')?.addEventListener('click', () => {
+        exploreState.selectedDate = 'ALL';
+        updateResults();
+      });
       activeChipsBar.querySelectorAll('[data-remove-tone]').forEach(btn => {
         btn.addEventListener('click', () => {
           exploreState.selectedTones.delete(btn.dataset.removeTone);
@@ -700,6 +772,7 @@ export async function renderExplore(container, ctx) {
       exploreState.categories.size > 0 ||
       exploreState.selectedDate !== 'ALL' ||
       exploreState.savedOnly ||
+      (hasUserLocation(areaFilter) && exploreState.sortBy === 'nearest') ||
       areaFilter.radiusKm != null
     );
     activeFiltersBar.classList.toggle('hidden', !hasAnyFilter);
@@ -712,28 +785,6 @@ export async function renderExplore(container, ctx) {
     } else {
       activeFiltersBar.innerHTML = '';
     }
-    dateLabel.textContent = activeLabel;
-    dateCount.textContent = String(visible.length);
-    dateToggle.classList.toggle('is-filtered', exploreState.selectedDate !== 'ALL');
-    dateClear.classList.toggle('hidden', exploreState.selectedDate === 'ALL');
-    specificDateInput.value = isSpecificDate ? exploreState.selectedDate : '';
-
-    dateOptions.innerHTML = DATE_PRESETS.map((preset) => {
-      const count = searchMatched.filter(a => matchesDateFilter(a.activity_date, preset.key, today)).length;
-      const active = exploreState.selectedDate === preset.key;
-      return `<button type="button" class="date-filter-option ${active ? 'is-active' : ''}" aria-pressed="${active}" data-date-mode="${preset.key}">
-        <span>${escapeHtml(preset.label)}</span>
-        <span class="date-filter-option-count">${count}</span>
-      </button>`;
-    }).join('');
-
-    dateOptions.querySelectorAll('[data-date-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        exploreState.selectedDate = btn.getAttribute('data-date-mode');
-        setDatePanelOpen(false);
-        updateResults();
-      });
-    });
 
     const sortingNearest = hasUserLocation(areaFilter) && exploreState.sortBy === 'nearest';
     const sortedVisible = sortingNearest
