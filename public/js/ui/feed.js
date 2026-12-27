@@ -7,6 +7,7 @@ import { SHARE_ICON, renderAvatar, sharePost } from './activity-actions.js';
 import { getAreaFilter, matchesAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 const PEN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const CHAT_BUBBLE_ICON = '<svg class="icon-svg icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
 export async function renderFeed(container, ctx) {
   // Capture the read cutoff before loading the posts; a later publication stays unread.
@@ -234,7 +235,8 @@ export async function renderFeed(container, ctx) {
           card.remove();
           const list = container.querySelector('#published-posts');
           if (list && !list.children.length) {
-            list.innerHTML = '<div class="card empty-state">No posts yet. Join an activity, then share your experience.</div>';
+            list.innerHTML = `<div class="card empty-state stack-md"><p class="compact-copy">No posts yet. Join an activity, then share your experience.</p><button type="button" class="btn btn-primary" id="feed-empty-explore">Browse activities</button></div>`;
+            list.querySelector('#feed-empty-explore')?.addEventListener('click', () => ctx.navigate('explore'));
           }
           ctx.showToast('Post deleted.');
           ctx.refreshNotifications?.();
@@ -280,17 +282,38 @@ function renderPublishedMoment(m, currentUserId, expanded) {
   const isOwner = currentUserId && m.author_id === currentUserId;
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta({ category: m.category, categories: m.categories });
   const cats = (Array.isArray(m.categories) && m.categories.length ? m.categories : [m.category || 'Other']).filter(Boolean);
+  const authorName = m.author_name || 'Member';
+  const dateLabel = m.activity_date ? formatFriendlyDate(m.activity_date) : '';
+  const activitySub = [m.activity_title, m.city].filter(Boolean).join(' · ');
+  const previewCats = cats.slice(0, 2);
+  const extraCatCount = Math.max(0, cats.length - 2);
+  const commentCount = Number(m.comment_count || 0);
   return `
-    <details class="card compact-card card-tone-${primaryTone}" data-post-id="${escapeHtml(m.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
-      <summary class="compact-card-summary">
-        <h3 class="card-title post-headline">${escapeHtml(m.reflection || m.activity_title)}</h3>
-        <p class="card-meta post-meta-row">${renderAvatar(m.author_name || 'Member', 'xs')}<span>${escapeHtml([m.author_name, m.activity_title, m.city, formatFriendlyDate(m.activity_date)].filter(Boolean).join(' · '))}</span></p>
-        <span class="pill pill-xs tone-${primaryTone}">${escapeHtml(m.category || 'Other')}</span>
+    <details class="card compact-card post-story-card card-tone-${primaryTone}" data-post-id="${escapeHtml(m.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
+      <summary class="compact-card-summary post-story-summary">
+        <div class="post-story-header">
+          ${renderAvatar(authorName, 'sm')}
+          <div class="post-story-identity">
+            <div class="post-author-row">
+              <span class="post-author-name">${escapeHtml(authorName)}</span>
+              ${dateLabel ? `<span class="post-date-sep">· ${escapeHtml(dateLabel)}</span>` : ''}
+            </div>
+            ${activitySub ? `<div class="post-activity-sub">${escapeHtml(activitySub)}</div>` : ''}
+          </div>
+        </div>
+        <p class="moment-quote post-story-quote">${escapeHtml(m.reflection || m.activity_title)}</p>
+        ${previewCats.length || commentCount > 0 ? `<div class="post-summary-footer">
+          <div class="row-wrap" style="gap:4px;">
+            ${previewCats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}
+            ${extraCatCount > 0 ? `<span class="card-more-tags">+${extraCatCount}</span>` : ''}
+          </div>
+          ${commentCount > 0 ? `<span class="post-comment-pill" aria-label="${commentCount} comment${commentCount === 1 ? '' : 's'}">${CHAT_BUBBLE_ICON}<span>${commentCount}</span></span>` : ''}
+        </div>` : ''}
       </summary>
       <div class="compact-card-body stack-sm">
       ${cats.length ? `<div class="row-wrap card-tags">${cats.map(cat => `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(cat)}" data-post-filter-cat="${escapeHtml(cat)}" title="See ${escapeHtml(cat)} activities">${escapeHtml(cat)}</button>`).join('')}</div>` : ''}
       <div class="post-actions" data-post-actions>
-        ${currentUserId ? `<button type="button" class="btn btn-outline btn-sm" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}">Comment${m.comment_count ? ` · ${m.comment_count}` : ''}</button>` : ''}
+        ${currentUserId ? `<button type="button" class="btn btn-outline btn-sm" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}">Comment${commentCount ? ` · ${commentCount}` : ''}</button>` : ''}
         <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-post="${escapeHtml(m.id)}">${SHARE_ICON}<span>Share</span></button>
         ${isOwner ? renderAuthorActions(m) : currentUserId ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>` : ''}
       </div>

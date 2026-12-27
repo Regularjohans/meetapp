@@ -1007,6 +1007,7 @@ details.compact-card[open] .post-headline {
 }
 
 .icon-svg { width: 18px; height: 18px; flex-shrink: 0; }
+.icon-xs { width: 13px; height: 13px; }
 .icon-sm { width: 14px; height: 14px; }
 .btn-icon { width: 17px; height: 17px; flex-shrink: 0; }
 .inline-icon-btn { display: inline-flex; align-items: center; gap: 5px; }
@@ -2352,3 +2353,83 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   font-variant-numeric: tabular-nums;
 }
 .meetup-section-body { padding-top: 10px; gap: 8px; }
+.post-story-summary { gap: 10px; }
+.post-story-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.post-story-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.post-author-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.25;
+}
+.post-author-name {
+  font-size: 0.9rem;
+  font-weight: 750;
+  color: var(--text);
+}
+.post-date-sep {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.post-activity-sub {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.post-story-quote {
+  margin: 0;
+  width: 100%;
+  font-size: 0.94rem;
+  line-height: 1.54;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+details.post-story-card[open] .post-story-quote {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+details.post-story-card[open] .post-activity-sub {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.post-summary-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding-top: 2px;
+}
+details.post-story-card[open] .post-summary-footer { display: none; }
+.post-comment-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
