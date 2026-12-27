@@ -1644,6 +1644,22 @@ details.compact-card[open] .post-headline {
   margin-top: 2px;
 }
 .post-quick-starters::-webkit-scrollbar { display: none; }
+.post-quick-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+.post-quick-wrap .quick-vibe-scroll-wrap::before {
+  background: linear-gradient(to right, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0));
+}
+.post-quick-wrap .quick-vibe-scroll-wrap::after {
+  background: linear-gradient(to left, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0));
+}
+.post-quick-wrap .vibe-chip {
+  padding: 5px 11px;
+  font-size: 0.78rem;
+}
 .post-quick-label {
   font-size: 0.74rem;
   font-weight: 650;
@@ -2222,9 +2238,25 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outl
 .profile-avatar-initial { font-size:0.96rem; font-weight:800; line-height:1; letter-spacing:-0.01em; }
 .nav-count { position:absolute; z-index:2; top:4px; left:calc(50% + 8px); min-width:18px; height:18px; padding:0 4px; border-radius:10px; background:var(--primary); color:white; font-size:.65rem; line-height:18px; font-weight:700; }
 .comment-unread { border-radius:10px; background:var(--primary); color:white; font-size:.7rem; padding:1px 6px; }
-.notification-row { text-align:left; width:100%; cursor:pointer; font:inherit; }
-.notification-row strong, .notification-row span { display:block; }
-.notification-row span { font-size:.8rem; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.notification-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  font: inherit;
+  transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.notification-row:active { transform: scale(0.99); }
+.notification-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.notification-row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notification-row-head strong { font-size: 0.88rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.notification-new-badge { flex-shrink: 0; padding: 2px 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 750; background: var(--primary); color: #FFFFFF; }
+.notification-row-text { font-size: 0.81rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notification-row-chevron { font-size: 1.2rem; font-weight: 600; color: var(--primary); opacity: 0.65; flex-shrink: 0; line-height: 1; }
 button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border:1px solid rgba(255,255,255,0.14); pointer-events:auto; }
 
 .comments-header {display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -2506,6 +2538,7 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .post-actions, .content-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .post-comments { padding-top: 12px; border-top: 1px solid var(--border); }
 .post-comment-entry { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .86rem; }
+.post-comment-own { background: rgba(45, 90, 61, 0.045); border-radius: 10px; padding: 8px 10px; }
 #published-posts { gap: 8px; }
 .meetup-section { display: block; min-width: 0; }
 .meetup-section-summary {

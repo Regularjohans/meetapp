@@ -86,7 +86,7 @@ test('startup groups unread counts, escapes content, and opens the correct activ
  const f=fixture();f.store.listNotifications=async()=>[{...note('2'),body:'<img src=x onerror=alert(1)>'},note('1'),note('0','activity-b','read')];
  await f.controller.start();
  assert.equal(f.badge.textContent,'2');assert.equal(f.card.textContent,'2');assert.equal(f.toasts.length,0);
- assert.match(f.list.innerHTML,/River walk · 2 new/);assert.ok(!f.list.innerHTML.includes('<img'));assert.match(f.list.innerHTML,/&lt;img/);
+ assert.match(f.list.innerHTML,/River walk/);assert.match(f.list.innerHTML,/2 new/);assert.ok(!f.list.innerHTML.includes('<img'));assert.match(f.list.innerHTML,/&lt;img/);
  f.list.buttons[0].onclick();assert.equal(f.navigations[0][0],'comments');assert.equal(f.navigations[0][1].activityId,'activity-a');
  assert.equal(f.timers.size,1);f.controller.destroy();assert.equal(f.timers.size,0);
 });
