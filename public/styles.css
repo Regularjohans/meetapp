@@ -1866,6 +1866,13 @@ details.compact-card[open] .post-headline {
   opacity: 0.45;
   font-weight: 700;
 }
+.booking-date-line {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+  line-height: 1.25;
+  margin-top: 1px;
+}
 .similar-activities-block {
   margin-top: 6px;
 }

@@ -139,9 +139,10 @@ export function formatFriendlyDate(dateStr) {
   if (!dateStr) return '';
   if (dateStr === localDateISO(0)) return 'Today';
   if (dateStr === localDateISO(1)) return 'Tomorrow';
-  const [y, m, d] = dateStr.split('-').map(Number);
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return String(dateStr);
   const dt = new Date(y, m - 1, d);
-  return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 export function formatDuration(totalSeconds) {

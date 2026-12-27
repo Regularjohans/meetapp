@@ -1,5 +1,5 @@
 import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
+import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, formatCardDateLabel, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone, searchCategories } from '../categories.js';
@@ -636,7 +636,6 @@ export async function renderExplore(container, ctx) {
       });
     });
 
-    const groupByDate = ['ALL', 'WEEK', 'MONTH'].includes(exploreState.selectedDate);
     const similarInfo = visible.length === 0 && !exploreState.savedOnly
       ? findSimilarActivities(allUpcoming, areaFilter, effectiveCity)
       : null;
@@ -645,9 +644,7 @@ export async function renderExplore(container, ctx) {
         ${
           visible.length === 0
             ? renderSmartEmptyState(searchMatched.length, Boolean(areaFilter.radiusKm && allUpcoming.length > upcoming.length), similarInfo, user?.id, expandedIds, areaFilter, effectiveCity)
-            : groupByDate
-              ? renderGroupedByDate(visible, user?.id, expandedIds, areaFilter, effectiveCity)
-              : visible.map(activity => renderBookingCard(activity, user?.id, expandedIds.has(activity.id), areaFilter, effectiveCity)).join('')
+            : renderGroupedByDate(visible, user?.id, expandedIds, areaFilter, effectiveCity)
         }
       </div>
     `;
@@ -898,7 +895,7 @@ function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter =
     .join('');
 }
 
-function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallbackCity = '') {
+function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallbackCity = '', { showDate = false } = {}) {
   const joined = Boolean(a.my_participation);
   const isHost = Boolean(userId && a.creator_id === userId);
   const full = a.participant_count >= a.max_people;
@@ -924,6 +921,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
 
   const tile = getActivityTimeTile(a);
   const isFresh = isNewActivity(a);
+  const cardDate = showDate ? formatCardDateLabel(a, formatFriendlyDate) : '';
   return `
     <details class="activity-booking-card compact-card card-tone-${primaryTone} ${joined ? 'is-joined' : ''}${isFresh ? ' has-new-sign' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
     <summary class="booking-card ${joined ? 'is-joined' : ''}">
@@ -935,6 +933,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
 
       <div class="booking-body">
         <h3 class="booking-title">${escapeHtml(a.title)}</h3>
+        ${cardDate ? `<div class="booking-date-line">${escapeHtml(cardDate)}</div>` : ''}
         <div class="booking-spot">${spotLine}${distLabel ? ` · <span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>
         ${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
         <div class="booking-footer">
@@ -1058,7 +1057,7 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false, s
   const similarHtml = similarInfo?.items?.length
     ? `<div class="similar-activities-block stack-sm">
         <h2 class="date-group-heading">${similarInfo.hasDirectSimilarity ? 'Similar activities you might like' : 'Happening nearby instead'}</h2>
-        ${similarInfo.items.map(a => renderBookingCard(a, userId, expandedIds.has(a.id), areaFilter, effectiveCity)).join('')}
+        ${similarInfo.items.map(a => renderBookingCard(a, userId, expandedIds.has(a.id), areaFilter, effectiveCity, { showDate: true })).join('')}
       </div>`
     : '';
 
