@@ -95,6 +95,19 @@ body {
   align-items: center;
   gap: 10px;
 }
+button.brand {
+  border: 0;
+  background: transparent;
+  padding: 2px 4px 2px 0;
+  margin: -2px 0 -2px -2px;
+  border-radius: 10px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+button.brand:active { transform: scale(0.97); opacity: 0.85; }
+button.brand:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .brand-mark {
   border-radius: 8px;
@@ -974,19 +987,62 @@ details.compact-card[open] .post-headline {
   pointer-events: none;
 }
 
+@keyframes view-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.app-view.view-enter {
+  animation: view-enter 0.18s cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .toast {
-  background: #1F2923;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: rgba(24, 38, 30, 0.90);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
   color: #FAF8F5;
   padding: 11px 14px;
-  border-radius: var(--radius-sm);
-  font-size: 0.88rem;
-  font-weight: 500;
-  box-shadow: var(--shadow-md);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.86rem;
+  font-weight: 550;
+  line-height: 1.35;
+  box-shadow: 0 12px 28px -8px rgba(16, 26, 20, 0.42);
+  animation: toast-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition: opacity 0.26s ease, transform 0.26s ease;
+}
+.toast.is-leaving {
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+}
+.toast-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #5CD08A;
+  box-shadow: 0 0 0 3px rgba(92, 208, 138, 0.22);
 }
 
 .toast-danger {
-  background: var(--danger);
+  background: rgba(168, 38, 30, 0.94);
+  border-color: rgba(255, 255, 255, 0.18);
   color: #FFFFFF;
+}
+.toast-danger .toast-dot {
+  background: #FFD4D0;
+  box-shadow: 0 0 0 3px rgba(255, 212, 208, 0.25);
+}
+.btn:not(:disabled):active { transform: scale(0.98); }
+.meetup-section-summary:active { transform: scale(0.992); }
+@media (prefers-reduced-motion: reduce) {
+  .app-view.view-enter, .toast { animation: none; }
 }
 
 .empty-state {
@@ -2126,7 +2182,7 @@ summary:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outl
 .notification-row { text-align:left; width:100%; cursor:pointer; font:inherit; }
 .notification-row strong, .notification-row span { display:block; }
 .notification-row span { font-size:.8rem; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border:0; }
+button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border:1px solid rgba(255,255,255,0.14); pointer-events:auto; }
 
 .comments-header {display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .comment-menu{position:relative;flex-shrink:0}
