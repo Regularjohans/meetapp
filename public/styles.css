@@ -1082,6 +1082,13 @@ details.compact-card[open] .post-headline {
 .btn-icon { width: 17px; height: 17px; flex-shrink: 0; }
 .inline-icon-btn { display: inline-flex; align-items: center; gap: 5px; }
 
+.search-input::-webkit-search-decoration,
+.search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
 .search-clear-btn {
   position: absolute;
   right: 10px;
