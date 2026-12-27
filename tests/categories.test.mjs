@@ -17,7 +17,7 @@ async function demo() {
 
 test('taxonomy has five groups, preserves legacy canonical order, and contains the requested everyday tags', () => {
   assert.deepEqual(CATEGORY_GROUPS.map(group => group.label), ['Activity', 'People', 'Level', 'Cost', 'Vibe']);
-  assert.equal(CATEGORIES.length, 300); assert.equal(new Set(CATEGORIES).size, CATEGORIES.length);
+  assert.equal(CATEGORIES.length, 319); assert.equal(new Set(CATEGORIES).size, CATEGORIES.length);
   assert.deepEqual(CATEGORIES.slice(0, 7), legacy); assert.equal(MAX_ACTIVITY_CATEGORIES, 12);
   assert.equal(MAX_CATEGORY_LENGTH, 30);
   assert.equal(HIDDEN_CATEGORIES.has('Humane Help'), true);
@@ -284,7 +284,7 @@ test('getCardToneMeta orders urgent red first, skips stone secondary tones, and 
   assert.equal(getCardToneMeta({ categories: ['Free'] }).primaryTone, 'stone');
 });
 
-test('category picker groups 300 tags into color sections sorted A-Z and supports tone filtering with crossovers', () => {
+test('category picker groups 319 tags into color sections sorted A-Z and supports tone filtering with crossovers', () => {
   assert.equal(PICKER_TONE_TABS.length, 10);
   assert.deepEqual(PICKER_TONE_TABS.map(t => t.key), ['', 'green', 'teal', 'plum', 'amber', 'blue', 'gold', 'brown', 'pink', 'red']);
   const sections = buildCategoryPickerSections(searchCategories(''));
@@ -301,6 +301,16 @@ test('category picker groups 300 tags into color sections sorted A-Z and support
     if (section.categories.includes(main)) assert.equal(section.categories[0], main);
   }
   assert.equal(getCategoryTone('Food & Drink'), 'amber');
+  assert.equal(getCategoryTone('Challenge'), 'blue');
+  assert.equal(getCategoryTone('Friendly dare'), 'blue');
+  assert.equal(getCategoryTone('Bathing'), 'green');
+  assert.equal(getCategoryTone('Cold plunge'), 'teal');
+  assert.equal(getCategoryTone('Coffee crawl'), 'amber');
+  assert.equal(getCategoryTone('Photo challenge'), 'gold');
+  assert.equal(getCategoryTone('Blind book swap'), 'plum');
+  assert.equal(getCategoryTone('Playful'), 'stone');
+  assert.equal(getCategoryTone('Friendly'), 'stone');
+  assert.equal(CATEGORIES.includes('No phones'), false);
   const pFiltered = buildCategoryPickerSections(searchCategories('p'));
   for (const main of ['Outdoors', 'Physical activity', 'Indoors', 'Food & Drink', 'Creative']) {
     const section = pFiltered.find(s => s.label === main);

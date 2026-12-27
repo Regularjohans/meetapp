@@ -49,11 +49,15 @@ export const CATEGORY_GROUPS = [
     'Dumplings', 'Kebab', 'Dessert', 'Cheese tasting', 'Food truck',
     'Cat cafe', 'Shelter volunteering', 'Aquarium visit', 'Zoo visit',
     'Bike repair', 'Tutoring', 'Jump start car', 'Lost item search',
+    'Challenge', 'Friendly dare', 'Bucket list', 'Try something new', 'Comfort zone',
+    'Scavenger hunt', 'Photo challenge', 'Mystery plan', 'Bathing', 'Cold plunge',
+    'Step challenge', 'Sunrise swim', 'Food challenge', 'Coffee crawl', 'Thrift challenge',
+    'Skill swap', 'Blind book swap',
   ] },
   { label: 'People', categories: ['Companion', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Small group'] },
   { label: 'Level', categories: ['Beginner', 'Intermediate', 'Advanced', 'All levels'] },
   { label: 'Cost', categories: ['Free', 'Fee'] },
-  { label: 'Vibe', categories: ['Fun', 'Relaxed', 'Social', 'Quiet', 'Active', 'Creative', 'Spontaneous', 'Outdoors', 'Indoors'] },
+  { label: 'Vibe', categories: ['Fun', 'Relaxed', 'Social', 'Quiet', 'Active', 'Creative', 'Spontaneous', 'Outdoors', 'Indoors', 'Playful', 'Friendly'] },
 ];
 
 export const CATEGORIES = CATEGORY_GROUPS.flatMap(group => group.categories);
