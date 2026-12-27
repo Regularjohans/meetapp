@@ -219,7 +219,7 @@ const ALIASES = {
   'Jump start car': ['dead battery', 'car battery', 'startkabler', 'roadside'],
   'Lost item search': ['lost keys', 'lost phone', 'missing', 'help find'],
   Challenge: ['challenges', 'utfordring', 'utmaning', 'dare', 'mission'],
-  'Friendly dare': ['dare', 'dares', 'harmless dare', 'playful dare', 'utfordring', 'utmaning'],
+  Dare: ['dares', 'friendly dare', 'playful dare', 'challenge', 'utfordring', 'utmaning'],
   'Bucket list': ['dream', 'goals', 'once in a lifetime', 'wish list'],
   'Try something new': ['first time', 'new experience', 'try new', 'rookie', 'prøve noe nytt', 'testa något nytt'],
   'Comfort zone': ['out of comfort zone', 'push yourself', 'brave', 'komfortsone'],
@@ -273,9 +273,12 @@ const BLUE_CATEGORIES = new Set([
   'Rave', 'Party', 'Lottery', 'Clubbing', 'Festival', 'DJ set', 'House party', 'Pregame',
   'Afterparty', 'Rooftop hangout', 'Pub quiz', 'Quiz', 'Mini golf', 'Laser tag',
   'New in town', 'Car meet',
-  'Challenge', 'Friendly dare', 'Bucket list', 'Try something new', 'Comfort zone',
+  'Bucket list', 'Try something new', 'Comfort zone',
   'Mystery plan', 'Thrift challenge',
 ]);
+
+const ORANGE_CATEGORIES = new Set(['Challenge']);
+const MAGENTA_CATEGORIES = new Set(['Dare']);
 
 const GOLD_CATEGORIES = new Set([
   'Creative', 'Art', 'Drawing', 'Painting', 'Sketching', 'Knitting / Crafts', 'Pottery',
@@ -349,6 +352,7 @@ const EXTRA_TONES = {
   'Bathing': ['teal'], 'Cold plunge': ['green'], 'Step challenge': ['green'], 'Sunrise swim': ['teal'],
   'Food challenge': ['blue'], 'Coffee crawl': ['blue'],
   'Thrift challenge': ['gold'], 'Skill swap': ['blue'], 'Blind book swap': ['blue'],
+  Challenge: ['blue'], Dare: ['blue'],
 };
 
 const STONE_CATEGORIES = new Set([
@@ -391,6 +395,8 @@ export function canonicalizeCategories(rawValues, fallbackCategory = null) {
 
 export function getCategoryTone(category) {
   const normalized = PREDEFINED_MAP.get(String(category ?? '').trim().toLowerCase()) || String(category ?? '').trim();
+  if (ORANGE_CATEGORIES.has(normalized)) return 'orange';
+  if (MAGENTA_CATEGORIES.has(normalized)) return 'magenta';
   if (RED_CATEGORIES.has(normalized)) return 'red';
   if (PINK_CATEGORIES.has(normalized)) return 'pink';
   if (BROWN_CATEGORIES.has(normalized)) return 'brown';
@@ -403,6 +409,8 @@ export function getCategoryTone(category) {
   if (PREDEFINED_MAP.has(normalized.toLowerCase())) return 'green';
   const lower = normalized.toLowerCase();
   if (/\b(urgent|hurry|emergency|asap|sos|now|rush)\b/.test(lower)) return 'red';
+  if (/\b(dare|dares)\b/.test(lower)) return 'magenta';
+  if (/\b(challenge|challenges)\b/.test(lower)) return 'orange';
   if (/\b(dog|dogs|puppy|cat|cats|kitten|horse|horses|pony|stable|pet|pets|animal|animals)\b/.test(lower)) return 'brown';
   if (/\b(help|care|caretaking|favor|favour|assist|volunteer|support|babysit|sitting|errand)\b/.test(lower)) return 'pink';
   if (/\b(workout|gym|run|running|jog|sport|sports|fitness|exercise|yoga|pilates|swim|swimming|climb|climbing|boulder|bouldering|tennis|padel|football|soccer|basketball|boxing|cycling|ski|skiing|crossfit)\b/.test(lower)) return 'teal';
@@ -532,13 +540,15 @@ export function buildCategoryPickerSections(matchedCategories, activeTone = '') 
     const mainCategory = meta.mainCategory || null;
     return ordered.length ? [{ key: activeTone, tone: activeTone, label: meta.label, mainCategory, categories: ordered }] : [];
   }
+  const TONE_BUCKET_MAP = { orange: 'blue', magenta: 'blue' };
   const buckets = new Map(ACTIVITY_TONE_SECTIONS.map(s => [s.tone, []]));
   const seen = new Set();
   for (const category of [...activityGroup.categories, ...PROMOTED_VIBE_MAIN]) {
     if (!matchedSet.has(category) || seen.has(category)) continue;
     seen.add(category);
     const tone = getCategoryTone(category);
-    const key = buckets.has(tone) ? tone : 'stone';
+    const bucketTone = TONE_BUCKET_MAP[tone] || tone;
+    const key = buckets.has(bucketTone) ? bucketTone : 'stone';
     buckets.get(key).push(category);
   }
   const sections = [];

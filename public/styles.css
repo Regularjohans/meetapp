@@ -1347,6 +1347,8 @@ details.compact-card[open] .post-headline {
 .tone-plum  { background: rgba(233, 221, 245, 0.90); color: #452B60; border: 1px solid rgba(110, 76, 146, 0.26); }
 .tone-brown { background: rgba(237, 221, 205, 0.92); color: #5D391C; border: 1px solid rgba(126, 81, 48, 0.28); }
 .tone-red   { background: rgba(252, 214, 210, 0.94); color: #991E17; border: 1px solid rgba(201, 49, 39, 0.34); }
+.tone-orange  { background: rgba(255, 224, 198, 0.96); color: #9A3408; border: 1px solid rgba(249, 99, 22, 0.48); }
+.tone-magenta { background: rgba(252, 212, 232, 0.96); color: #8A1150; border: 1px solid rgba(217, 27, 122, 0.46); }
 .tone-pink  { background: rgba(248, 223, 234, 0.92); color: #7E2E51; border: 1px solid rgba(186, 89, 130, 0.28); }
 .tone-stone { background: rgba(234, 230, 223, 0.88); color: #4C463F; border: 1px solid rgba(117, 110, 101, 0.24); }
 .tone-rainbow { background: linear-gradient(115deg, rgba(252, 224, 224, 0.92) 0%, rgba(253, 238, 208, 0.92) 25%, rgba(220, 244, 228, 0.92) 52%, rgba(218, 234, 252, 0.92) 76%, rgba(238, 224, 252, 0.92) 100%); color: #4A2E5C; border: 1px solid rgba(158, 94, 199, 0.30); }
@@ -1364,6 +1366,8 @@ details.compact-card[open] .post-headline {
 .booking-time.tone-plum  { background: linear-gradient(155deg, #8A65B0 0%, #5B3B7E 100%); box-shadow: 0 3px 8px -2px rgba(91, 59, 126, 0.38); }
 .booking-time.tone-brown { background: linear-gradient(155deg, #9C6B46 0%, #6D4426 100%); box-shadow: 0 3px 8px -2px rgba(109, 68, 38, 0.38); }
 .booking-time.tone-red   { background: linear-gradient(155deg, #E2473D 0%, #B3261D 100%); box-shadow: 0 3px 10px -2px rgba(179, 38, 29, 0.44); }
+.booking-time.tone-orange  { background: linear-gradient(155deg, #FF7D2E 0%, #D84A0A 100%); box-shadow: 0 3px 10px -2px rgba(216, 74, 10, 0.44); }
+.booking-time.tone-magenta { background: linear-gradient(155deg, #ED3892 0%, #A9125E 100%); box-shadow: 0 3px 10px -2px rgba(169, 18, 94, 0.44); }
 .booking-time.tone-pink  { background: linear-gradient(155deg, #D1729B 0%, #A3456E 100%); box-shadow: 0 3px 8px -2px rgba(163, 69, 110, 0.38); }
 .booking-time.tone-stone { background: linear-gradient(155deg, #8F877D 0%, #625B53 100%); box-shadow: 0 3px 8px -2px rgba(98, 91, 83, 0.32); }
 .booking-time.tone-rainbow { background: linear-gradient(145deg, #D95F76 0%, #D98B45 32%, #479B74 66%, #5B7CC9 100%); box-shadow: 0 3px 10px -2px rgba(126, 84, 168, 0.36); }
@@ -1378,6 +1382,8 @@ details.compact-card[open] .post-headline {
 .category-option-dot.tone-plum  { background: #7A579E; }
 .category-option-dot.tone-brown { background: #8B5E3C; }
 .category-option-dot.tone-red   { background: #D1342A; }
+.category-option-dot.tone-orange  { background: #F96316; }
+.category-option-dot.tone-magenta { background: #D91B7A; }
 .category-option-dot.tone-pink  { background: #C86C92; }
 .category-option-dot.tone-stone { background: #9A9389; }
 .category-option-dot.tone-rainbow { background: conic-gradient(from 0deg, #E25B5B, #E59846, #D8BE42, #4EA373, #4D88C8, #9B64C8, #E25B5B); }
@@ -1544,6 +1550,12 @@ details.compact-card[open] .post-headline {
 .vibe-tone-red { background: rgba(252, 214, 210, 0.88); color: #991E17; border-color: rgba(201, 49, 39, 0.34); }
 .vibe-tone-red .vibe-dot { background: var(--accent-red); }
 .vibe-tone-red.is-active { background: var(--accent-red); border-color: var(--accent-red); color: #FFFFFF; box-shadow: 0 3px 10px -2px rgba(209, 52, 42, 0.38); }
+.vibe-tone-orange { background: rgba(255, 224, 198, 0.92); color: #9A3408; border-color: rgba(249, 99, 22, 0.48); }
+.vibe-tone-orange .vibe-dot { background: var(--accent-orange); }
+.vibe-tone-orange.is-active { background: var(--accent-orange); border-color: var(--accent-orange); color: #FFFFFF; box-shadow: 0 3px 10px -2px rgba(249, 99, 22, 0.42); }
+.vibe-tone-magenta { background: rgba(252, 212, 232, 0.92); color: #8A1150; border-color: rgba(217, 27, 122, 0.46); }
+.vibe-tone-magenta .vibe-dot { background: var(--accent-magenta); }
+.vibe-tone-magenta.is-active { background: var(--accent-magenta); border-color: var(--accent-magenta); color: #FFFFFF; box-shadow: 0 3px 10px -2px rgba(217, 27, 122, 0.42); }
 .vibe-tone-rainbow { background: linear-gradient(115deg, rgba(252, 224, 224, 0.84) 0%, rgba(253, 238, 208, 0.84) 25%, rgba(220, 244, 228, 0.84) 52%, rgba(218, 234, 252, 0.84) 76%, rgba(238, 224, 252, 0.84) 100%); color: #4A2E5C; border-color: rgba(158, 94, 199, 0.28); }
 .vibe-tone-rainbow .vibe-dot { background: conic-gradient(from 0deg, #E25B5B, #E59846, #D8BE42, #4EA373, #4D88C8, #9B64C8, #E25B5B); }
 .vibe-tone-rainbow.is-active { background: linear-gradient(115deg, #D85C6E 0%, #D98C43 28%, #479A73 58%, #4B7EC2 82%, #8F5EC0 100%); border-color: transparent; color: #FFFFFF; box-shadow: 0 3px 10px -2px rgba(132, 82, 176, 0.38); }
@@ -1559,6 +1571,8 @@ details.compact-card[open] .post-headline {
   --accent-plum:  #7A579E;
   --accent-brown: #8B5E3C;
   --accent-red:   #D1342A;
+  --accent-orange:  #F96316;
+  --accent-magenta: #D91B7A;
   --accent-pink:  #C86C92;
   --accent-stone: #9A9389;
   --accent-rainbow: #9E5EC7;
@@ -1571,6 +1585,8 @@ details.compact-card[open] .post-headline {
 .card-tone-plum  { --stripe-1: var(--accent-plum);  --card-grad-start: #ECE2F7; --card-grad-mid: #F8F4FC; --card-border: rgba(122, 87, 158, 0.24); --card-shadow: rgba(122, 87, 158, 0.18); }
 .card-tone-brown { --stripe-1: var(--accent-brown); --card-grad-start: #EFE2D4; --card-grad-mid: #FAF5EF; --card-border: rgba(139, 94, 60, 0.26); --card-shadow: rgba(139, 94, 60, 0.20); }
 .card-tone-red   { --stripe-1: var(--accent-red);   --card-grad-start: #FCD7D3; --card-grad-mid: #FEEFEE; --card-border: rgba(209, 52, 42, 0.34); --card-shadow: rgba(209, 52, 42, 0.26); }
+.card-tone-orange  { --stripe-1: var(--accent-orange);  --card-grad-start: #FFE1C6; --card-grad-mid: #FFF3E8; --card-border: rgba(249, 99, 22, 0.38); --card-shadow: rgba(249, 99, 22, 0.26); }
+.card-tone-magenta { --stripe-1: var(--accent-magenta); --card-grad-start: #FCD4E8; --card-grad-mid: #FFF0F7; --card-border: rgba(217, 27, 122, 0.38); --card-shadow: rgba(217, 27, 122, 0.26); }
 .card-tone-pink  { --stripe-1: var(--accent-pink);  --card-grad-start: #F8E1EB; --card-grad-mid: #FDF5F8; --card-border: rgba(200, 108, 146, 0.26); --card-shadow: rgba(200, 108, 146, 0.20); }
 .card-tone-stone { --stripe-1: var(--accent-stone); --card-grad-start: #EDEAE3; --card-grad-mid: #F8F6F3; --card-border: rgba(142, 135, 125, 0.24); --card-shadow: rgba(117, 110, 101, 0.15); }
 .card-tone-rainbow { --stripe-1: var(--accent-rainbow); --card-grad-start: #F6E6FA; --card-grad-mid: #FDF6F0; --card-border: rgba(158, 94, 199, 0.26); --card-shadow: rgba(132, 82, 176, 0.18); }
@@ -1859,6 +1875,8 @@ details.compact-card[open] .post-headline {
 .option-tone-brown   { --opt-accent: var(--accent-brown);   --opt-bg: rgba(237, 221, 205, 0.80); --opt-text: #5D391C; }
 .option-tone-pink    { --opt-accent: var(--accent-pink);    --opt-bg: rgba(248, 223, 234, 0.80); --opt-text: #7E2E51; }
 .option-tone-red     { --opt-accent: var(--accent-red);     --opt-bg: rgba(252, 214, 210, 0.82); --opt-text: #991E17; }
+.option-tone-orange  { --opt-accent: var(--accent-orange);  --opt-bg: rgba(255, 224, 198, 0.88); --opt-text: #9A3408; }
+.option-tone-magenta { --opt-accent: var(--accent-magenta); --opt-bg: rgba(252, 212, 232, 0.88); --opt-text: #8A1150; }
 .option-tone-stone   { --opt-accent: var(--accent-stone);   --opt-bg: rgba(234, 230, 223, 0.80); --opt-text: #4C463F; }
 .option-tone-rainbow { --opt-accent: var(--accent-rainbow); --opt-bg: rgba(240, 226, 250, 0.82); --opt-text: #4A2E5C; }
 .category-group-pickable input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--opt-accent, var(--primary)); }

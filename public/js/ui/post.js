@@ -16,7 +16,7 @@ const QUICK_STARTER_CATS = [
   'Coffee walk', 'Walk', 'Cold plunge', 'Bathing', 'Sauna', 'Hiking', 'Sunset watching', 'Bonfire',
   'Scavenger hunt', 'Sunrise swim', 'Padel', 'Badminton', 'Climbing', 'Bouldering', 'Running', 'Yoga',
   'Ice skating', 'Kayaking', 'Step challenge', 'Board games', 'Book club', 'Study', 'Blind book swap', 'Bowling',
-  'Coffee crawl', 'Food challenge', 'Cooking', 'Waffles', 'Picnic', 'Challenge', 'Friendly dare', 'Bucket list',
+  'Coffee crawl', 'Food challenge', 'Cooking', 'Waffles', 'Picnic', 'Challenge', 'Dare', 'Bucket list',
   'Try something new', 'Thrift challenge', 'Pub quiz', 'Live music', 'Language exchange', 'Photo challenge',
   'Skill swap', 'Pottery', 'Dog walk', 'Horse care', 'Moving help', 'Bike repair',
 ];
@@ -54,7 +54,7 @@ const TITLE_PLACEHOLDERS = {
   'Cold plunge': 'e.g. Quick cold plunge at Sørenga',
   Bathing: 'e.g. Fjord dip & warm drink',
   Challenge: 'e.g. 5k run or 2-min ice bath challenge',
-  'Friendly dare': 'e.g. Playful city dare & coffee',
+  Dare: 'e.g. Playful city dare & coffee',
   'Photo challenge': 'e.g. Street photo challenge in Grünerløkka',
   'Thrift challenge': 'e.g. Best thrift outfit under 150 NOK',
   'Coffee crawl': 'e.g. Try 3 cozy cafés in 2 hours',
