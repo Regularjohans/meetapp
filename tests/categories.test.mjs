@@ -75,7 +75,7 @@ test('taxonomy has five groups, preserves legacy canonical order, and contains t
   assert.equal(getCategoryTone('Moving help'), 'pink');
   assert.equal(getCategoryTone('Volunteering'), 'pink');
   assert.equal(getCategoryTone('Humane Help'), 'pink');
-  assert.equal(getCategoryTone('Free'), 'stone');
+  assert.equal(getCategoryTone('Free'), 'green');
   assert.equal(getCategoryTone('Dog agility'), 'brown');
   assert.equal(getCategoryTone('Emergency ride'), 'red');
   assert.equal(getCategoryTone('Herb garden care'), 'pink');
@@ -281,7 +281,7 @@ test('getCardToneMeta orders urgent red first, skips stone secondary tones, and 
     stripeStyle: '--stripe-1:var(--accent-red);--stripe-2:var(--accent-brown)',
   });
   assert.deepEqual(getCardToneMeta({ categories: ['Horse care', 'Help', 'Waffles', 'Pottery', 'Free'] }).stripeTones, ['brown', 'pink', 'amber']);
-  assert.equal(getCardToneMeta({ categories: ['Free'] }).primaryTone, 'stone');
+  assert.equal(getCardToneMeta({ categories: ['Free'] }).primaryTone, 'green');
 });
 
 test('category picker groups 319 tags into color sections sorted A-Z and supports tone filtering with crossovers', () => {
@@ -310,8 +310,25 @@ test('category picker groups 319 tags into color sections sorted A-Z and support
   assert.equal(getCategoryTone('Coffee crawl'), 'amber');
   assert.equal(getCategoryTone('Photo challenge'), 'gold');
   assert.equal(getCategoryTone('Blind book swap'), 'plum');
-  assert.equal(getCategoryTone('Playful'), 'stone');
-  assert.equal(getCategoryTone('Friendly'), 'stone');
+  assert.equal(getCategoryTone('Playful'), 'magenta');
+  assert.equal(getCategoryTone('Friendly'), 'amber');
+  assert.equal(getCategoryTone('Fun'), 'gold');
+  assert.equal(getCategoryTone('Spontaneous'), 'orange');
+  assert.equal(getCategoryTone('One on one'), 'pink');
+  assert.equal(getCategoryTone('Pair'), 'pink');
+  assert.equal(getCategoryTone('Companion'), 'amber');
+  assert.equal(getCategoryTone('2 on 2'), 'teal');
+  assert.equal(getCategoryTone('Small group'), 'indigo');
+  assert.equal(getCategoryTone('Group activity'), 'blue');
+  assert.equal(getCategoryTone('Beginner'), 'green');
+  assert.equal(getCategoryTone('Intermediate'), 'amber');
+  assert.equal(getCategoryTone('Advanced'), 'red');
+  assert.equal(getCategoryTone('All levels'), 'teal');
+  assert.equal(getCategoryTone('Fee'), 'amber');
+  assert.equal(getCategoryTone('Other'), 'indigo');
+  assert.equal(matchesActivityTone({ categories: ['Chess', 'Free', 'Beginner', 'Advanced', 'One on one'] }, 'green'), false);
+  assert.equal(matchesActivityTone({ categories: ['Chess', 'Free', 'Beginner', 'Advanced', 'One on one'] }, 'red'), false);
+  assert.equal(matchesActivityTone({ categories: ['Chess', 'Free', 'Beginner', 'Advanced', 'One on one'] }, 'pink'), false);
   assert.equal(CATEGORIES.includes('No phones'), false);
   const pFiltered = buildCategoryPickerSections(searchCategories('p'));
   for (const main of ['Outdoors', 'Physical activity', 'Indoors', 'Food & Drink', 'Creative']) {

@@ -252,6 +252,7 @@ const TEAL_CATEGORIES = new Set([
   'Kayaking', 'Surfing', 'Paddleboarding', 'Rowing', 'Orienteering',
   'Wild swimming', 'Snorkeling', 'Scuba diving', 'Canoeing', 'Rafting',
   'Snowshoeing', 'Dancing', 'Cold plunge', 'Step challenge',
+  '2 on 2', 'All levels',
 ]);
 
 const AMBER_CATEGORIES = new Set([
@@ -262,6 +263,7 @@ const AMBER_CATEGORIES = new Set([
   'Matcha', 'Bubble tea', 'Smoothies', 'Mocktails', 'Cocktails', 'Burger', 'Pasta',
   'Dumplings', 'Kebab', 'Dessert', 'Cheese tasting', 'Food truck',
   'Food challenge', 'Coffee crawl',
+  'Friendly', 'Companion', 'Intermediate', 'Fee',
 ]);
 
 const BLUE_CATEGORIES = new Set([
@@ -275,10 +277,12 @@ const BLUE_CATEGORIES = new Set([
   'New in town', 'Car meet',
   'Bucket list', 'Try something new', 'Comfort zone',
   'Mystery plan', 'Thrift challenge',
+  'Group activity',
 ]);
 
-const ORANGE_CATEGORIES = new Set(['Challenge']);
-const MAGENTA_CATEGORIES = new Set(['Dare']);
+const ORANGE_CATEGORIES = new Set(['Challenge', 'Spontaneous']);
+const MAGENTA_CATEGORIES = new Set(['Dare', 'Playful']);
+const INDIGO_CATEGORIES = new Set(['Other', 'Small group']);
 
 const GOLD_CATEGORIES = new Set([
   'Creative', 'Art', 'Drawing', 'Painting', 'Sketching', 'Knitting / Crafts', 'Pottery',
@@ -286,6 +290,7 @@ const GOLD_CATEGORIES = new Set([
   'Writing', 'Journaling', 'Poetry', 'Brainstorming', 'Music', 'Singing', 'Jam session',
   'Choir', 'Music production', 'Podcasting', 'Photography', 'Street photography',
   'Filmmaking', 'Improv', 'Art gallery', 'Photo challenge', 'Skill swap',
+  'Fun',
 ]);
 
 const PLUM_CATEGORIES = new Set([
@@ -309,6 +314,7 @@ const RED_CATEGORIES = new Set([
   'Urgent', 'Urgent help', 'Hurry', 'Last minute',
   'Need help now', 'Emergency favor',
   'Jump start car', 'Lost item search',
+  'Advanced',
 ]);
 
 const PINK_CATEGORIES = new Set([
@@ -316,6 +322,7 @@ const PINK_CATEGORIES = new Set([
   'Moving help', 'House sitting', 'Plant care', 'Car ride / Lift', 'Grocery run',
   'Tech help', 'Repair / DIY', 'Assembly / IKEA', 'Babysitting', 'Senior support', 'Errands',
   'Bike repair', 'Tutoring',
+  'One on one', 'Pair',
 ]);
 
 const EXTRA_TONES = {
@@ -395,6 +402,7 @@ export function canonicalizeCategories(rawValues, fallbackCategory = null) {
 
 export function getCategoryTone(category) {
   const normalized = PREDEFINED_MAP.get(String(category ?? '').trim().toLowerCase()) || String(category ?? '').trim();
+  if (INDIGO_CATEGORIES.has(normalized)) return 'indigo';
   if (ORANGE_CATEGORIES.has(normalized)) return 'orange';
   if (MAGENTA_CATEGORIES.has(normalized)) return 'magenta';
   if (RED_CATEGORIES.has(normalized)) return 'red';
@@ -405,7 +413,6 @@ export function getCategoryTone(category) {
   if (BLUE_CATEGORIES.has(normalized)) return 'blue';
   if (GOLD_CATEGORIES.has(normalized)) return 'gold';
   if (PLUM_CATEGORIES.has(normalized)) return 'plum';
-  if (STONE_CATEGORIES.has(normalized)) return 'stone';
   if (PREDEFINED_MAP.has(normalized.toLowerCase())) return 'green';
   const lower = normalized.toLowerCase();
   if (/\b(urgent|hurry|emergency|asap|sos|now|rush)\b/.test(lower)) return 'red';
@@ -444,7 +451,9 @@ export function getActivityCategories(activity) {
 
 export function getCardToneMeta(activity) {
   const cats = getActivityCategories(activity);
-  const allTones = cats.map(c => getCategoryTone(c));
+  const primaryCats = cats.filter(c => !META_MODIFIER_CATEGORIES.has(c) && c !== 'Other');
+  const stripeSource = primaryCats.length ? primaryCats : cats;
+  const allTones = stripeSource.map(c => getCategoryTone(c));
   const primaryTone = allTones.includes('red') ? 'red' : (allTones[0] || 'green');
   const stripeTones = [...new Set([primaryTone, ...allTones.filter(t => t !== 'stone')])].slice(0, 3);
   const stripeStyle = stripeTones.map((tone, i) => `--stripe-${i + 1}:var(--accent-${tone})`).join(';');
@@ -453,6 +462,7 @@ export function getCardToneMeta(activity) {
 
 export function getCategoryFilterTones(category) {
   const normalized = PREDEFINED_MAP.get(String(category ?? '').trim().toLowerCase()) || String(category ?? '').trim();
+  if (META_MODIFIER_CATEGORIES.has(normalized)) return [];
   const primary = getCategoryTone(normalized);
   const extras = EXTRA_TONES[normalized] || [];
   return [primary, ...extras];
@@ -495,7 +505,7 @@ const ACTIVITY_TONE_SECTIONS = [
   { tone: 'brown', label: 'Animals / Pets', mainCategory: 'Animals / Pets' },
   { tone: 'pink', label: 'Help', mainCategory: 'Help' },
   { tone: 'red', label: 'Urgent', mainCategory: 'Urgent' },
-  { tone: 'stone', label: 'Other', mainCategory: 'Other' },
+  { tone: 'indigo', label: 'Other', mainCategory: 'Other' },
 ];
 
 export const MAIN_PICKER_CATEGORIES = new Set(
@@ -503,6 +513,10 @@ export const MAIN_PICKER_CATEGORIES = new Set(
 );
 
 const PROMOTED_VIBE_MAIN = new Set(['Outdoors', 'Indoors', 'Social', 'Creative']);
+const META_MODIFIER_CATEGORIES = new Set(
+  CATEGORY_GROUPS.slice(1).flatMap(g => g.categories).filter(c => !PROMOTED_VIBE_MAIN.has(c))
+);
+const META_GROUP_TONES = { People: 'indigo', Level: 'teal', Cost: 'green', Vibe: 'gold' };
 
 function orderSectionCategories(list, section) {
   const sorted = [...list].sort((a, b) => a.localeCompare(b));
@@ -548,7 +562,7 @@ export function buildCategoryPickerSections(matchedCategories, activeTone = '') 
     seen.add(category);
     const tone = getCategoryTone(category);
     const bucketTone = TONE_BUCKET_MAP[tone] || tone;
-    const key = buckets.has(bucketTone) ? bucketTone : 'stone';
+    const key = buckets.has(bucketTone) ? bucketTone : 'indigo';
     buckets.get(key).push(category);
   }
   const sections = [];
@@ -562,7 +576,7 @@ export function buildCategoryPickerSections(matchedCategories, activeTone = '') 
   for (const group of metaGroups) {
     const categories = group.categories.filter(category => matchedSet.has(category) && !PROMOTED_VIBE_MAIN.has(category));
     if (!categories.length) continue;
-    sections.push({ key: group.label.toLowerCase(), tone: 'stone', label: group.label, mainCategory: null, categories });
+    sections.push({ key: group.label.toLowerCase(), tone: META_GROUP_TONES[group.label] || 'indigo', label: group.label, mainCategory: null, categories });
   }
   return sections;
 }
