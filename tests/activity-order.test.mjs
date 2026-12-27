@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatCardDateLabel, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatCardDateLabel, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
 import { formatFriendlyDate } from '../public/js/constants.js';
 import { buildActivityIcs } from '../public/js/ui/activity-actions.js';
 
@@ -175,4 +175,25 @@ test('formatCardDateLabel and formatFriendlyDate keep weekdays and fallback date
   assert.equal(formatCardDateLabel({ activity_date: '2026-12-27', start_time: FLEX_WEEKEND_TIMES.start, end_time: FLEX_WEEKEND_TIMES.end }, formatFriendlyDate, todayISO), 'This weekend');
   assert.equal(formatCardDateLabel({ activity_date: '2026-12-26', start_time: FLEX_WEEK_TIMES.start, end_time: FLEX_WEEK_TIMES.end }, formatFriendlyDate, todayISO), 'Any time this week');
   assert.equal(formatCardDateLabel({ activity_date: '2026-12-31', start_time: FLEX_MONTH_TIMES.start, end_time: FLEX_MONTH_TIMES.end }, formatFriendlyDate, todayISO), 'Any time this month');
+});
+
+test('getMeetupStatusMeta gives expired meetups clear final statuses', () => {
+  assert.deepEqual(getMeetupStatusMeta({ past: false, confirmed: true }), { label: 'Together', tone: 'tone-green' });
+  assert.deepEqual(getMeetupStatusMeta({ past: false, checkedIn: true, hasOthers: true }), { label: 'Waiting for confirmation', tone: 'tone-amber' });
+  assert.deepEqual(getMeetupStatusMeta({ past: false, hasOthers: true }), { label: 'Ready to meet', tone: 'tone-teal' });
+  assert.deepEqual(getMeetupStatusMeta({ past: false, hasOthers: false }), { label: 'Waiting for someone to join', tone: 'pill-neutral' });
+
+  const endedConfirmed = getMeetupStatusMeta({ past: true, confirmed: true, hasOthers: true });
+  const endedWithOthers = getMeetupStatusMeta({ past: true, confirmed: false, hasOthers: true });
+  const endedCheckedIn = getMeetupStatusMeta({ past: true, confirmed: false, checkedIn: true, hasOthers: true });
+  const endedSolo = getMeetupStatusMeta({ past: true, confirmed: false, hasOthers: false });
+
+  assert.deepEqual(endedConfirmed, { label: 'Ended · Met up', tone: 'tone-green' });
+  assert.deepEqual(endedWithOthers, { label: 'Ended', tone: 'pill-neutral' });
+  assert.deepEqual(endedCheckedIn, { label: 'Ended', tone: 'pill-neutral' });
+  assert.deepEqual(endedSolo, { label: 'Ended · No one joined', tone: 'pill-neutral' });
+
+  for (const state of [endedConfirmed, endedWithOthers, endedCheckedIn, endedSolo]) {
+    assert.doesNotMatch(state.label, /Waiting for someone to join|Ready to meet|Waiting for confirmation/i);
+  }
 });

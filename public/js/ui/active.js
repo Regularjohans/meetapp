@@ -1,6 +1,6 @@
 import { SAFETY_FLAG_REASONS, escapeHtml, formatFriendlyDate } from '../constants.js';
 import { requestLiveGPS, getDemoGPS } from '../safety.js';
-import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, partitionMeetups } from '../activity-order.js';
+import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, partitionMeetups } from '../activity-order.js';
 import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
@@ -267,14 +267,30 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     .filter(p => !['left', 'walked_away'].includes(p.status))
     .sort((x, y) => Number(y.user_id === a.creator_id) - Number(x.user_id === a.creator_id));
   const others = activePeople.filter(p => p.user_id !== uid);
-  const status = confirmed ? 'Together' : mine.checked_in_at ? 'Waiting for confirmation' : others.length ? 'Ready to meet' : 'Waiting for someone to join';
-  const statusTone = confirmed ? 'tone-green' : mine.checked_in_at ? 'tone-amber' : others.length ? 'tone-teal' : 'pill-neutral';
+  const { label: statusLabel, tone: statusTone } = getMeetupStatusMeta({
+    past,
+    confirmed,
+    checkedIn: Boolean(mine.checked_in_at),
+    hasOthers: others.length > 0,
+  });
   const flexMode = getFlexibleTimeMode(a);
   const tile = getActivityTimeTile(a);
   const startsSoon = !past && !flexMode ? (activityStart(a) <= Date.now() ? 'Happening now' : formatStartsSoon(a)) : '';
   const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'weekend' ? 'Any time this weekend' : flexMode === 'week' ? 'Any time this week' : flexMode === 'month' ? 'Any time this month' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
-  const next = past ? 'The scheduled time has passed. You can still finish or leave this meetup.' : confirmed ? 'Enjoy your time together. Tap complete when you’re done.' : !others.length ? 'Your activity is in Activities. Check back here for anyone who joins.' : mine.checked_in_at ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.' : 'When you’re together, both tap “We’ve met” to confirm.';
+  const next = past
+    ? confirmed
+      ? 'This meetup has ended. Tap Complete meetup when you’re done, or share an experience.'
+      : others.length
+        ? 'This activity has ended. You can still confirm you met, comment, or host it again.'
+        : 'This activity ended with no other participants. Tap Host again to try another time.'
+    : confirmed
+      ? 'Enjoy your time together. Tap complete when you’re done.'
+      : !others.length
+        ? 'Your activity is in Activities. Check back here for anyone who joins.'
+        : mine.checked_in_at
+          ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.'
+          : 'When you’re together, both tap “We’ve met” to confirm.';
   const showCheckIn = !confirmed && others.length > 0;
   const showComplete = a.status === 'active' && confirmed;
   const links = [renderOpenInMapsLink(a), !past ? renderAddToCalendarButton(a) : ''].filter(Boolean);
@@ -294,7 +310,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
         <div class="booking-title">${escapeHtml(a.title)}</div>
         <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}</div>
         <div class="meetup-badges-row">
-          <span class="pill pill-xs ${statusTone}">${past ? 'Past · ' : ''}${status}</span>
+          <span class="pill pill-xs ${statusTone}">${statusLabel}</span>
           ${!isNextUp && startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
         </div>
       </div>
