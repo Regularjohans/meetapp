@@ -1,3 +1,4 @@
+import { attachAddressAutocomplete } from '../address-search.js';
 import { requestLiveGPS } from '../safety.js';
 import { getAreaFilter } from '../distance-filter.js';
 
@@ -35,10 +36,15 @@ export async function chooseMeetingPoint({ initialPin, ctx, isCurrent = () => tr
   if (!isCurrent()) return undefined;
   return new Promise(resolve => {
     let selected = validMeetingPoint(initialPin) ? { ...initialPin } : null;
+    let selectedMeta = null;
     let closed = false, locating = false, marker;
+    const searchAbort = new AbortController();
     ctx.showModal(`<div id="meeting-map-picker" class="stack-sm">
       <h3 class="modal-title" id="meeting-map-title">Choose meeting point</h3>
-      <p class="hint compact-copy">Tap the map to place a pin.</p>
+      <p class="hint compact-copy">Search an address or tap the map to place a pin.</p>
+      <div class="address-input-wrap">
+        <input id="meeting-map-search" class="input" type="search" placeholder="Search address or place…" autocomplete="off" aria-label="Search address or place" />
+      </div>
       <div id="meeting-map-canvas" class="meeting-map-canvas" role="application" aria-label="Meeting point map. Use arrow keys to move, plus or minus to zoom, and Enter to place a pin."></div>
       <p id="meeting-map-error" class="hint comments-error hidden" role="alert"></p>
       <button type="button" id="meeting-map-locate" class="btn btn-outline btn-sm">Use my location</button>
@@ -68,24 +74,41 @@ export async function chooseMeetingPoint({ initialPin, ctx, isCurrent = () => tr
     }).addTo(map);
     const icon = L.divIcon({ className: 'meeting-map-marker', iconSize: [28, 38], iconAnchor: [14, 38],
       html: '<svg viewBox="0 0 28 38" aria-hidden="true"><path d="M14 1a13 13 0 0 0-13 13c0 10 13 23 13 23s13-13 13-23A13 13 0 0 0 14 1Z"/><circle cx="14" cy="14" r="5"/></svg>' });
-    function select(point) {
+    function select(point, meta = null) {
       if (closed || !validMeetingPoint(point)) return;
       selected = { lat: point.lat, lng: point.lng };
+      selectedMeta = meta;
       if (marker) marker.setLatLng(selected);
       else {
         marker = L.marker(selected, { icon, draggable: true, title: 'Meeting point', alt: 'Meeting point' }).addTo(map);
-        marker.on('dragend', () => select(marker.getLatLng().wrap()));
+        marker.on('dragend', () => select(marker.getLatLng().wrap(), null));
       }
       confirm.disabled = false;
     }
-    if (selected) select(selected);
-    map.on('click', event => select(event.latlng.wrap()));
+    const searchInput = picker.querySelector('#meeting-map-search');
+    if (searchInput) {
+      attachAddressAutocomplete(searchInput, {
+        mode: 'place',
+        getBias: () => {
+          const center = map.getCenter();
+          return { lat: center.lat, lng: center.lng };
+        },
+        signal: searchAbort.signal,
+        onSelect: (item) => {
+          searchInput.value = item.spotLabel;
+          select({ lat: item.lat, lng: item.lng }, { label: item.spotLabel, city: item.city });
+          map.setView([item.lat, item.lng], 16, { animate: false });
+        },
+      });
+    }
+    if (selected) select(selected, null);
+    map.on('click', event => select(event.latlng.wrap(), null));
     canvas.addEventListener('keydown', event => {
-      if (event.target === canvas && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); select(map.getCenter().wrap()); }
+      if (event.target === canvas && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); select(map.getCenter().wrap(), null); }
     });
     function finish(value, close = true) {
       if (closed) return;
-      closed = true; observer.disconnect(); document.removeEventListener('keydown', keyboard);
+      closed = true; searchAbort.abort(); observer.disconnect(); document.removeEventListener('keydown', keyboard);
       map.remove();
       if (close && picker.isConnected) ctx.closeModal();
       resolve(value);
@@ -93,7 +116,7 @@ export async function chooseMeetingPoint({ initialPin, ctx, isCurrent = () => tr
     function keyboard(event) {
       if (event.key === 'Escape') { event.preventDefault(); finish(undefined); }
       if (event.key !== 'Tab') return;
-      const focusable = [...dialog.querySelectorAll('button:not(:disabled), a[href], [tabindex="0"]')];
+      const focusable = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]')];
       const first = focusable[0], last = focusable[focusable.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -104,7 +127,7 @@ export async function chooseMeetingPoint({ initialPin, ctx, isCurrent = () => tr
     observer.observe(document.getElementById('modal-root'), { childList: true, subtree: true });
     document.addEventListener('keydown', keyboard);
     picker.querySelector('#meeting-map-cancel').onclick = () => finish(undefined);
-    confirm.onclick = () => { if (selected) finish({ ...selected }); };
+    confirm.onclick = () => { if (selected) finish({ ...selected, ...(selectedMeta || {}) }); };
     locate.onclick = async () => {
       if (locating) return;
       locating = true; locate.disabled = true; locate.textContent = 'Getting location…'; error.classList.add('hidden');
