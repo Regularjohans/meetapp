@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, defaultMeetupSlot, formatActivitySchedule, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
 import { buildActivityIcs } from '../public/js/ui/activity-actions.js';
 
 const now = new Date('2026-12-20T12:00:00');
@@ -105,30 +105,51 @@ test('formatStartsSoon highlights activities starting within two hours', () => {
   assert.equal(formatStartsSoon({ activity_date: '2026-12-20' }, now), '');
 });
 
-test('flexible time helpers handle Today, specific day, and This week cleanly', () => {
+test('flexible time helpers handle Today, specific day, This weekend, This week, and This month cleanly', () => {
   const todayISO = '2026-12-20';
   const flexToday = { id: 'ft', activity_date: '2026-12-20', start_time: FLEX_TODAY_TIMES.start, end_time: FLEX_TODAY_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
-  const flexTomorrow = { id: 'ftm', activity_date: '2026-12-21', start_time: FLEX_TODAY_TIMES.start, end_time: FLEX_TODAY_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
-  const flexWed = { id: 'fwd', activity_date: '2026-12-23', start_time: FLEX_TODAY_TIMES.start, end_time: FLEX_TODAY_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
+  const flexTomorrow = { id: 'ftm', activity_date: '2026-12-21', start_time: FLEX_DAY_TIMES.start, end_time: FLEX_DAY_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
+  const flexWed = { id: 'fwd', activity_date: '2026-12-23', start_time: FLEX_DAY_TIMES.start, end_time: FLEX_DAY_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
+  const flexWeekend = { id: 'fwe', activity_date: '2026-12-27', start_time: FLEX_WEEKEND_TIMES.start, end_time: FLEX_WEEKEND_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
   const flexWeek = { id: 'fw', activity_date: '2026-12-26', start_time: FLEX_WEEK_TIMES.start, end_time: FLEX_WEEK_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
+  const flexMonth = { id: 'fm', activity_date: '2026-12-31', start_time: FLEX_MONTH_TIMES.start, end_time: FLEX_MONTH_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
   const exact = { id: 'ex', activity_date: '2026-12-20', start_time: '18:00', end_time: '19:30', status: 'open', my_participation: { status: 'joined' } };
+
   assert.equal(getFlexibleTimeMode(flexToday, todayISO), 'today');
   assert.equal(getFlexibleTimeMode(flexTomorrow, todayISO), 'day');
   assert.equal(getFlexibleTimeMode(flexWed, todayISO), 'day');
+  assert.equal(getFlexibleTimeMode(flexWeekend, todayISO), 'weekend');
   assert.equal(getFlexibleTimeMode(flexWeek, todayISO), 'week');
+  assert.equal(getFlexibleTimeMode(flexMonth, todayISO), 'month');
   assert.equal(getFlexibleTimeMode(exact, todayISO), null);
+
   assert.deepEqual(getActivityTimeTile(flexToday, todayISO), { top: 'Flex', bottom: 'Today', isFlexible: true });
   assert.deepEqual(getActivityTimeTile(flexTomorrow, todayISO), { top: 'Flex', bottom: 'Tmrw', isFlexible: true });
   assert.deepEqual(getActivityTimeTile(flexWed, todayISO), { top: 'Flex', bottom: 'Wed', isFlexible: true });
+  assert.deepEqual(getActivityTimeTile(flexWeekend, todayISO), { top: 'Flex', bottom: 'Wknd', isFlexible: true });
   assert.deepEqual(getActivityTimeTile(flexWeek, todayISO), { top: 'Flex', bottom: 'Week', isFlexible: true });
+  assert.deepEqual(getActivityTimeTile(flexMonth, todayISO), { top: 'Flex', bottom: 'Month', isFlexible: true });
   assert.deepEqual(getActivityTimeTile(exact, todayISO), { top: '18:00', bottom: '19:30', isFlexible: false });
+
   assert.equal(formatActivitySchedule(flexToday, null, todayISO), 'Flexible · Any time today');
   assert.equal(formatActivitySchedule(flexTomorrow, () => 'Tomorrow', todayISO), 'Flexible · Any time tomorrow');
   assert.equal(formatActivitySchedule(flexWed, () => 'Wed, Dec 23', todayISO), 'Flexible · Any time on Wed, Dec 23');
+  assert.equal(formatActivitySchedule(flexWeekend, null, todayISO), 'Flexible · This weekend');
   assert.equal(formatActivitySchedule(flexWeek, null, todayISO), 'Flexible · Any time this week');
+  assert.equal(formatActivitySchedule(flexMonth, null, todayISO), 'Flexible · Any time this month');
+
+  assert.equal(getWeekendEndDateISO('2026-12-23'), '2026-12-27'); // Wed -> Sun
+  assert.equal(getWeekendEndDateISO('2026-12-26'), '2026-12-27'); // Sat -> Sun
+  assert.equal(getWeekendEndDateISO('2026-12-27'), '2026-12-27'); // Sun -> Sun
+  assert.equal(getMonthEndDateISO('2026-12-05'), '2026-12-31');   // Early month -> end of month
+  assert.equal(getMonthEndDateISO('2026-12-26'), '2026-12-31');   // 5 days left -> end of month
+  assert.equal(getMonthEndDateISO('2026-12-27'), '2027-01-25');   // <5 days left -> +29 days
+
   assert.equal(formatStartsSoon(flexToday, new Date('2026-12-20T22:30:00+01:00').getTime()), '');
   assert.equal(isPublicListing(flexToday, now), true);
   assert.equal(buildActivityIcs(flexToday), null);
   assert.equal(buildActivityIcs(flexWed), null);
+  assert.equal(buildActivityIcs(flexWeekend), null);
   assert.equal(buildActivityIcs(flexWeek), null);
+  assert.equal(buildActivityIcs(flexMonth), null);
 });

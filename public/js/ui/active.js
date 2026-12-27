@@ -272,7 +272,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
   const flexMode = getFlexibleTimeMode(a);
   const tile = getActivityTimeTile(a);
   const startsSoon = !past && !flexMode ? (activityStart(a) <= Date.now() ? 'Happening now' : formatStartsSoon(a)) : '';
-  const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'week' ? 'Any time this week' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
+  const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'weekend' ? 'Any time this weekend' : flexMode === 'week' ? 'Any time this week' : flexMode === 'month' ? 'Any time this month' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   const next = past ? 'The scheduled time has passed. You can still finish or leave this meetup.' : confirmed ? 'Enjoy your time together. Tap complete when you’re done.' : !others.length ? 'Your activity is in Activities. Check back here for anyone who joins.' : mine.checked_in_at ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.' : 'When you’re together, both tap “We’ve met” to confirm.';
   const showCheckIn = !confirmed && others.length > 0;
@@ -342,7 +342,7 @@ function historyCard(a, uid, canShare, post, expanded) {
   const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? 'Left' : 'Past';
   const flexMode = getFlexibleTimeMode(a);
   const tile = getActivityTimeTile(a);
-  const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'week' ? 'Any time this week' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
+  const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'weekend' ? 'Any time this weekend' : flexMode === 'week' ? 'Any time this week' : flexMode === 'month' ? 'Any time this month' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   const mapLink = renderOpenInMapsLink(a);
   const spotRow = mapLink

@@ -2,6 +2,14 @@
 export const FLEX_TODAY_TIMES = { start: '23:58', end: '23:59' };
 export const FLEX_DAY_TIMES = FLEX_TODAY_TIMES;
 export const FLEX_WEEK_TIMES = { start: '23:57', end: '23:59' };
+export const FLEX_WEEKEND_TIMES = { start: '23:56', end: '23:59' };
+export const FLEX_MONTH_TIMES = { start: '23:55', end: '23:59' };
+export const FLEX_START_TIMES = new Set([
+  FLEX_TODAY_TIMES.start,
+  FLEX_WEEK_TIMES.start,
+  FLEX_WEEKEND_TIMES.start,
+  FLEX_MONTH_TIMES.start,
+]);
 
 const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -10,9 +18,27 @@ function localTodayISO(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+export function getWeekendEndDateISO(todayISO = null) {
+  const today = todayISO || localTodayISO();
+  const [y, m, d] = String(today).split('-').map(Number);
+  const dayOfWeek = new Date(y, m - 1, d).getDay();
+  return offsetDateISO(today, (7 - dayOfWeek) % 7);
+}
+
+export function getMonthEndDateISO(todayISO = null) {
+  const today = todayISO || localTodayISO();
+  const [y, m, d] = String(today).split('-').map(Number);
+  const pad = n => String(n).padStart(2, '0');
+  const lastDay = new Date(y, m, 0).getDate();
+  if (lastDay - d < 5) return offsetDateISO(today, 29);
+  return `${y}-${pad(m)}-${pad(lastDay)}`;
+}
+
 export function getFlexibleTimeMode(activity, todayISO = null) {
   const start = String(activity?.start_time || '').slice(0, 5);
   const end = String(activity?.end_time || '').slice(0, 5);
+  if (start === FLEX_MONTH_TIMES.start && end === FLEX_MONTH_TIMES.end) return 'month';
+  if (start === FLEX_WEEKEND_TIMES.start && end === FLEX_WEEKEND_TIMES.end) return 'weekend';
   if (start === FLEX_WEEK_TIMES.start && end === FLEX_WEEK_TIMES.end) return 'week';
   if (start === FLEX_TODAY_TIMES.start && end === FLEX_TODAY_TIMES.end) {
     const today = todayISO || localTodayISO();
@@ -24,6 +50,8 @@ export function getFlexibleTimeMode(activity, todayISO = null) {
 export function getActivityTimeTile(activity, todayISO = null) {
   const today = todayISO || localTodayISO();
   const mode = getFlexibleTimeMode(activity, today);
+  if (mode === 'month') return { top: 'Flex', bottom: 'Month', isFlexible: true };
+  if (mode === 'weekend') return { top: 'Flex', bottom: 'Wknd', isFlexible: true };
   if (mode === 'week') return { top: 'Flex', bottom: 'Week', isFlexible: true };
   if (mode === 'today') return { top: 'Flex', bottom: 'Today', isFlexible: true };
   if (mode === 'day') {
@@ -48,6 +76,8 @@ export function getActivityTimeTile(activity, todayISO = null) {
 
 export function formatActivitySchedule(activity, formatFriendly, todayISO = null) {
   const mode = getFlexibleTimeMode(activity, todayISO);
+  if (mode === 'month') return 'Flexible · Any time this month';
+  if (mode === 'weekend') return 'Flexible · This weekend';
   if (mode === 'week') return 'Flexible · Any time this week';
   if (mode === 'today') return 'Flexible · Any time today';
   if (mode === 'day') {
