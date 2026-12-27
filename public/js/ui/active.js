@@ -12,6 +12,7 @@ let rendering = false;
 let busy = false;
 const dismissed = new Set();
 const errors = new Map();
+const collapsedSections = new Set();
 
 export function cleanupActiveResources() {
   activeGeneration++;
@@ -38,6 +39,10 @@ export async function renderActive(container, ctx) {
   const [activities, moments] = await Promise.all([store.listActivities(), store.listPublicMoments()]);
   if (!currentRender()) return;
   const { upcoming, history } = partitionMeetups(activities);
+  if (ctx.params?.activityId) {
+    if (upcoming.some(a => a.id === ctx.params.activityId)) collapsedSections.delete('upcoming');
+    if (history.some(a => a.id === ctx.params.activityId)) collapsedSections.delete('past');
+  }
   const current = [...upcoming, ...history].filter(a => ['open', 'active'].includes(a.status) &&
     !['left', 'walked_away'].includes(a.my_participation.status));
   const myPost = a => moments.find(m => m.activity_id === a.id && m.author_id === user.id);
@@ -48,14 +53,40 @@ export async function renderActive(container, ctx) {
   container.innerHTML = `<div><h1 class="section-heading">Meetups</h1>
     <p class="section-sub">Your next plans and the people you’ve met.</p></div>
     <div id="meetup-notices" class="stack-sm"></div>
-    <section class="stack-md" id="upcoming-meetups" aria-labelledby="upcoming-heading">
-      <h2 class="sub-heading" id="upcoming-heading">Upcoming · ${upcoming.length}</h2>
-      ${upcoming.length ? upcoming.map((a, index) => meetupCard(a, user.id, false, expanded.has(a.id) || errors.has(a.id), canShareUpcoming(a), myPost(a), index === 0)).join('') : `<div class="card empty-state stack-md"><p class="compact-copy">No upcoming plans yet.</p><button class="btn btn-primary" id="meetups-explore">Find an activity</button></div>`}
-    </section>
-    <section class="stack-md" id="meetup-history" aria-labelledby="history-heading">
-      <h2 class="sub-heading" id="history-heading">History · ${history.length}</h2>
-      ${history.length ? history.map(a => historyCard(a, user.id, canShare(a), myPost(a), expanded.has(a.id) || errors.has(a.id))).join('') : '<p class="hint compact-copy">Your past meetups will appear here.</p>'}
-    </section>`;
+    <details class="meetup-section meetup-section-upcoming" id="upcoming-meetups" ${collapsedSections.has('upcoming') ? '' : 'open'}>
+      <summary class="meetup-section-summary" id="upcoming-heading">
+        <span class="meetup-section-title-group">
+          <span class="meetup-section-dot" aria-hidden="true"></span>
+          <span class="meetup-section-title">Upcoming</span>
+          <span class="meetup-section-count">${upcoming.length}</span>
+        </span>
+      </summary>
+      <div class="meetup-section-body stack-md">
+        ${upcoming.length ? upcoming.map((a, index) => meetupCard(a, user.id, false, expanded.has(a.id) || errors.has(a.id), canShareUpcoming(a), myPost(a), index === 0)).join('') : `<div class="card empty-state stack-md"><p class="compact-copy">No upcoming plans yet.</p><button class="btn btn-primary" id="meetups-explore">Find an activity</button></div>`}
+      </div>
+    </details>
+    <details class="meetup-section meetup-section-past" id="meetup-history" ${collapsedSections.has('past') ? '' : 'open'}>
+      <summary class="meetup-section-summary" id="history-heading">
+        <span class="meetup-section-title-group">
+          <span class="meetup-section-dot" aria-hidden="true"></span>
+          <span class="meetup-section-title">Past</span>
+          <span class="meetup-section-count">${history.length}</span>
+        </span>
+      </summary>
+      <div class="meetup-section-body stack-md">
+        ${history.length ? history.map(a => historyCard(a, user.id, canShare(a), myPost(a), expanded.has(a.id) || errors.has(a.id))).join('') : '<p class="hint compact-copy">Your past meetups will appear here.</p>'}
+      </div>
+    </details>`;
+  const upcomingEl = container.querySelector('#upcoming-meetups');
+  upcomingEl?.addEventListener('toggle', () => {
+    if (upcomingEl.open) collapsedSections.delete('upcoming');
+    else collapsedSections.add('upcoming');
+  });
+  const historyEl = container.querySelector('#meetup-history');
+  historyEl?.addEventListener('toggle', () => {
+    if (historyEl.open) collapsedSections.delete('past');
+    else collapsedSections.add('past');
+  });
   const exploreBtn = container.querySelector('#meetups-explore');
   if (exploreBtn) exploreBtn.onclick = () => ctx.navigate('explore');
 
@@ -141,6 +172,7 @@ export async function renderActive(container, ctx) {
     perform('[data-demo-partner]', button => store.simulatePartnerCheckIn(button.dataset.demoPartner));
   }
   perform('[data-complete]', async button => {
+    collapsedSections.delete('past');
     await store.completeActivity(button.dataset.complete);
     ctx.showToast('Meetup completed.');
   }, button => {
@@ -218,7 +250,7 @@ export async function renderActive(container, ctx) {
   });
   if (current.length) refreshTimer = setInterval(async () => {
     if (rendering || busy || document.getElementById('modal-backdrop') ||
-      container.querySelector('details[open]') ||
+      container.querySelector('[data-meetup][open], [data-history-meetup][open]') ||
       container.querySelector('[data-checkin-error]:not(.hidden)') ||
       Array.from(container.querySelectorAll('[data-share-form] textarea')).some(input => input.value.trim()) ||
       document.hidden || !container.querySelector('[data-refresh]')) return;
