@@ -3,6 +3,8 @@ import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_START_TIMES, FLEX_TODAY_TIMES, F
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { getCardToneMeta, getCategoryTone, normalizeCategoryTag } from '../categories.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
+import { attachAddressAutocomplete } from '../address-search.js';
+import { cityCoordinates, getAreaFilter } from '../distance-filter.js';
 import { store } from '../store.js';
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
@@ -171,11 +173,15 @@ export async function renderPost(container, ctx) {
         <textarea id="post-description" class="textarea" name="description" maxlength="2000" rows="2" placeholder="Anything people should know?">${escapeHtml(existing?.description || ctx.params?.prefillDescription || '')}</textarea></div>
       <div id="in-person-fields" class="stack-sm post-form-section">
         <div class="field"><label class="label" for="post-city">City</label>
-          <input id="post-city" class="input" name="city" type="text" maxlength="120" required
-            value="${escapeHtml(existing?.city || ctx.params?.prefillCity || getLastCity() || profile?.home_city || '')}" placeholder="e.g. Oslo" /></div>
+          <div class="address-input-wrap">
+            <input id="post-city" class="input" name="city" type="text" maxlength="120" required
+              value="${escapeHtml(existing?.city || ctx.params?.prefillCity || getLastCity() || profile?.home_city || '')}" placeholder="e.g. Oslo" />
+          </div></div>
         <div class="field"><label class="label" for="post-spot">Meeting place</label>
-          <input id="post-spot" class="input" name="meeting_spot" type="text" maxlength="300" required
-            value="${escapeHtml(existing?.meeting_spot || ctx.params?.prefillSpot || '')}" placeholder="Address or meeting-place description" /></div>
+          <div class="address-input-wrap">
+            <input id="post-spot" class="input" name="meeting_spot" type="text" maxlength="300" required
+              value="${escapeHtml(existing?.meeting_spot || ctx.params?.prefillSpot || '')}" placeholder="Search address or meeting place…" />
+          </div></div>
         <div class="stack-sm">
           <div class="row-wrap"><button type="button" id="post-pin-location" class="btn btn-outline btn-sm inline-icon-btn">${MAP_PIN_ICON}<span>Choose on map</span></button><span id="post-pin-status" class="hint hidden">Pin selected</span><button type="button" id="post-remove-pin" class="btn-link hidden">Remove pin</button></div>
           <p id="post-pin-error" class="hint comments-error hidden" role="alert"></p>
@@ -505,14 +511,54 @@ export async function renderPost(container, ctx) {
   let locating = false;
   const pinButton = container.querySelector('#post-pin-location');
   const removePin = container.querySelector('#post-remove-pin');
+  const pinStatus = container.querySelector('#post-pin-status');
   const pinError = container.querySelector('#post-pin-error');
+  let pinSourceLabel = 'Pin selected';
+  let cityBias = null;
   const syncPin = () => {
     pinButton.innerHTML = `${MAP_PIN_ICON}<span>${meetingPin ? 'Change pin' : 'Choose on map'}</span>`;
     removePin.classList.toggle('hidden', !meetingPin);
-    container.querySelector('#post-pin-status').classList.toggle('hidden', !meetingPin);
+    pinStatus.textContent = pinSourceLabel;
+    pinStatus.classList.toggle('hidden', !meetingPin);
     spotInput.required = !meetingPin;
   };
   syncPin();
+  const getSearchBias = () => {
+    if (meetingPin) return meetingPin;
+    if (cityBias) return cityBias;
+    const knownCity = cityCoordinates(cityInput.value);
+    if (knownCity) return knownCity;
+    const savedArea = getAreaFilter();
+    if (savedArea?.lat != null && savedArea?.lng != null && Number.isFinite(Number(savedArea.lat)) && Number.isFinite(Number(savedArea.lng))) {
+      return { lat: Number(savedArea.lat), lng: Number(savedArea.lng) };
+    }
+    return { lat: 59.9139, lng: 10.7522 };
+  };
+  attachAddressAutocomplete(cityInput, {
+    mode: 'city',
+    getBias: getSearchBias,
+    signal: wheelSignal,
+    onSelect: (item) => {
+      cityInput.value = item.spotLabel;
+      cityBias = { lat: item.lat, lng: item.lng };
+    },
+  });
+  attachAddressAutocomplete(spotInput, {
+    mode: 'place',
+    getBias: getSearchBias,
+    signal: wheelSignal,
+    onSelect: (item) => {
+      spotInput.value = item.spotLabel;
+      if (item.city) {
+        cityInput.value = item.city;
+        cityBias = { lat: item.lat, lng: item.lng };
+      }
+      meetingPin = { lat: item.lat, lng: item.lng };
+      pinSourceLabel = 'Pin matched from address';
+      pinError.classList.add('hidden');
+      syncPin();
+    },
+  });
   pinButton.onclick = async () => {
     if (locating) return;
     locating = true; pinButton.disabled = true; removePin.disabled = true; submitBtn.disabled = true;
@@ -521,7 +567,12 @@ export async function renderPost(container, ctx) {
       const { chooseMeetingPoint } = await import('./meeting-map.js');
       if (!form.isConnected) return;
       const point = await chooseMeetingPoint({ initialPin: meetingPin, ctx, isCurrent: () => form.isConnected });
-      if (point && form.isConnected) meetingPin = point;
+      if (point && form.isConnected) {
+        meetingPin = { lat: point.lat, lng: point.lng };
+        pinSourceLabel = point.label ? 'Pin matched from address' : 'Pin selected';
+        if (point.label && !spotInput.value.trim()) spotInput.value = point.label;
+        if (point.city && !cityInput.value.trim()) cityInput.value = point.city;
+      }
     } catch (err) {
       pinError.textContent = err.message || 'Could not open the map. Please try again.';
       pinError.classList.remove('hidden');
@@ -530,7 +581,7 @@ export async function renderPost(container, ctx) {
       if (form.isConnected) pinButton.focus({ preventScroll: true });
     }
   };
-  removePin.onclick = () => { meetingPin = null; pinError.classList.add('hidden'); syncPin(); };
+  removePin.onclick = () => { meetingPin = null; pinSourceLabel = 'Pin selected'; pinError.classList.add('hidden'); syncPin(); };
 
   let updateSummary = () => {};
   const syncDuration = () => {
