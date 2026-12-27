@@ -1,10 +1,12 @@
 import { escapeHtml, formatFriendlyDate } from '../constants.js';
 import { store } from '../store.js';
-import { getCardToneMeta } from '../categories.js';
+import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
 import { bindPostComments } from './post-comments.js';
-import { renderAvatar } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, sharePost } from './activity-actions.js';
 import { getAreaFilter, matchesAreaFilter, describeAreaFilter } from '../distance-filter.js';
+
+const PEN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 
 export async function renderFeed(container, ctx) {
   // Capture the read cutoff before loading the posts; a later publication stays unread.
@@ -29,18 +31,21 @@ export async function renderFeed(container, ctx) {
       </p>
     </div>
 
-    <button type="button" id="share-experience" class="btn btn-outline">Share an experience</button>
+    <button type="button" id="share-experience" class="btn btn-primary btn-full inline-icon-btn">${PEN_ICON}<span>Share an experience</span></button>
     ${areaFilter.radiusKm ? `<div class="row-between"><span class="hint compact-copy">${escapeHtml(describeAreaFilter(areaFilter, profile?.home_city))}</span><button type="button" class="btn-link" id="feed-area-settings">Area settings</button></div>` : ''}
     ${focusedId && !published.some(m => m.id === focusedId) ? '<p class="card compact-copy">This post is no longer available.</p>' : ''}
 
     <div class="stack-md" id="published-posts">
       ${
         published.length === 0
-          ? `<div class="card empty-state">No posts yet. Join an activity, then share your experience.</div>`
+          ? `<div class="card empty-state stack-md"><p class="compact-copy">No posts yet. Join an activity, then share your experience.</p><button type="button" class="btn btn-primary" id="feed-empty-explore">Browse activities</button></div>`
           : published.map((m) => renderPublishedMoment(m, user?.id, m.id === focusedId)).join('')
       }
     </div>
   `;
+
+  const feedEmptyExplore = container.querySelector('#feed-empty-explore');
+  if (feedEmptyExplore) feedEmptyExplore.onclick = () => ctx.navigate('explore');
 
   container.querySelector('#share-experience').onclick = async () => {
     if (!user && !store.isDemoMode()) {
@@ -168,6 +173,19 @@ export async function renderFeed(container, ctx) {
     if (user) bindPostComments(card, post, user, ctx);
   }
 
+  container.querySelectorAll('[data-share-post]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const post = published.find(item => item.id === btn.dataset.sharePost);
+      if (post) sharePost(post, ctx);
+    });
+  });
+
+  container.querySelectorAll('[data-post-filter-cat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.postFilterCat) ctx.navigate('explore', { filterCategory: btn.dataset.postFilterCat });
+    });
+  });
+
   container.querySelectorAll('[data-mod-moment]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-mod-moment');
@@ -261,6 +279,7 @@ export async function renderFeed(container, ctx) {
 function renderPublishedMoment(m, currentUserId, expanded) {
   const isOwner = currentUserId && m.author_id === currentUserId;
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta({ category: m.category, categories: m.categories });
+  const cats = (Array.isArray(m.categories) && m.categories.length ? m.categories : [m.category || 'Other']).filter(Boolean);
   return `
     <details class="card compact-card card-tone-${primaryTone}" data-post-id="${escapeHtml(m.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
       <summary class="compact-card-summary">
@@ -269,8 +288,10 @@ function renderPublishedMoment(m, currentUserId, expanded) {
         <span class="pill pill-xs tone-${primaryTone}">${escapeHtml(m.category || 'Other')}</span>
       </summary>
       <div class="compact-card-body stack-sm">
+      ${cats.length ? `<div class="row-wrap card-tags">${cats.map(cat => `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(cat)}" data-post-filter-cat="${escapeHtml(cat)}" title="See ${escapeHtml(cat)} activities">${escapeHtml(cat)}</button>`).join('')}</div>` : ''}
       <div class="post-actions" data-post-actions>
         ${currentUserId ? `<button type="button" class="btn btn-outline btn-sm" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}">Comment${m.comment_count ? ` · ${m.comment_count}` : ''}</button>` : ''}
+        <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-post="${escapeHtml(m.id)}">${SHARE_ICON}<span>Share</span></button>
         ${isOwner ? renderAuthorActions(m) : currentUserId ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>` : ''}
       </div>
       ${isOwner ? `${renderPostEditor(m)}${renderPostError()}` : ''}

@@ -313,6 +313,14 @@ async function bootstrap() {
     window.history.replaceState({}, document.title, `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`);
     bootTarget = { tab: 'comments', params: { activityId: sharedActivityId, from: 'explore' } };
   }
+  const sharedPostId = !bootTarget && new URLSearchParams(window.location.search).get('post');
+  if (sharedPostId && (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sharedPostId) || /^demo-moment-[a-z0-9-]+$/i.test(sharedPostId))) {
+    const cleanParams = new URLSearchParams(window.location.search);
+    cleanParams.delete('post');
+    const cleanSearch = cleanParams.toString();
+    window.history.replaceState({}, document.title, `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`);
+    bootTarget = { tab: 'feed', params: { postId: sharedPostId } };
+  }
   if (!bootTarget) {
     const createPrefill = parseCreateLinkParams(window.location.search, localDateISO());
     if (createPrefill) {
