@@ -301,8 +301,10 @@ test('category picker groups 319 tags into color sections sorted A-Z and support
     if (section.categories.includes(main)) assert.equal(section.categories[0], main);
   }
   assert.equal(getCategoryTone('Food & Drink'), 'amber');
-  assert.equal(getCategoryTone('Challenge'), 'blue');
-  assert.equal(getCategoryTone('Friendly dare'), 'blue');
+  assert.equal(getCategoryTone('Challenge'), 'orange');
+  assert.equal(getCategoryTone('Dare'), 'magenta');
+  assert.equal(CATEGORIES.includes('Friendly dare'), false);
+  assert.equal(CATEGORIES.includes('Dare'), true);
   assert.equal(getCategoryTone('Bathing'), 'green');
   assert.equal(getCategoryTone('Cold plunge'), 'teal');
   assert.equal(getCategoryTone('Coffee crawl'), 'amber');
