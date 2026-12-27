@@ -1,4 +1,5 @@
 import { SAFETY_FLAG_REASONS, escapeHtml, formatFriendlyDate } from '../constants.js';
+import { formatDistanceKm, getAreaFilter, userDistanceKm } from '../distance-filter.js';
 import { requestLiveGPS, getDemoGPS } from '../safety.js';
 import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, partitionMeetups } from '../activity-order.js';
 import { store } from '../store.js';
@@ -278,6 +279,9 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
   const startsSoon = !past && !flexMode ? (activityStart(a) <= Date.now() ? 'Happening now' : formatStartsSoon(a)) : '';
   const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'weekend' ? 'Any time this weekend' : flexMode === 'week' ? 'Any time this week' : flexMode === 'month' ? 'Any time this month' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
+  const distKm = !past ? userDistanceKm(a, getAreaFilter()) : null;
+  const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
+  const placeWithDist = [place, distLabel ? `${distLabel} away` : ''].filter(Boolean).join(' · ');
   const next = past
     ? confirmed
       ? 'This meetup has ended. Tap Complete meetup when you’re done, or share an experience.'
@@ -294,8 +298,8 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
   const showCheckIn = !confirmed && others.length > 0;
   const showComplete = a.status === 'active' && confirmed;
   const links = [renderOpenInMapsLink(a), !past ? renderAddToCalendarButton(a) : ''].filter(Boolean);
-  const spotRow = place || links.length
-    ? `<div class="card-spot-row">${place ? `<p class="card-meta compact-copy">${escapeHtml(place)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
+  const spotRow = placeWithDist || links.length
+    ? `<div class="card-spot-row">${placeWithDist ? `<p class="card-meta compact-copy">${escapeHtml(placeWithDist)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
     : '';
   const joinedHeading = a.max_people ? `${activePeople.length}/${a.max_people} joined` : `Going · ${activePeople.length}`;
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
@@ -308,7 +312,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
       <div class="booking-body">
         ${isNextUp && !past ? `<div class="meetup-badges-row"><span class="meetup-next-badge">Next up</span>${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}</div>` : ''}
         <div class="booking-title">${escapeHtml(a.title)}</div>
-        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}</div>
+        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}${distLabel ? ` · <span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>
         <div class="meetup-badges-row">
           <span class="pill pill-xs ${statusTone}">${statusLabel}</span>
           ${!isNextUp && startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
@@ -360,6 +364,9 @@ function historyCard(a, uid, canShare, post, expanded) {
   const tile = getActivityTimeTile(a);
   const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'weekend' ? 'Any time this weekend' : flexMode === 'week' ? 'Any time this week' : flexMode === 'month' ? 'Any time this month' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
+  const distKm = !past ? userDistanceKm(a, getAreaFilter()) : null;
+  const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
+  const placeWithDist = [place, distLabel ? `${distLabel} away` : ''].filter(Boolean).join(' · ');
   const mapLink = renderOpenInMapsLink(a);
   const spotRow = mapLink
     ? `<div class="card-spot-row">${place ? `<p class="card-meta compact-copy">${escapeHtml(place)}</p>` : '<span></span>'}<div class="inline-action-links">${mapLink}</div></div>`
@@ -373,7 +380,7 @@ function historyCard(a, uid, canShare, post, expanded) {
       </div>
       <div class="booking-body">
         <div class="booking-title">${escapeHtml(a.title)}</div>
-        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}</div>
+        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}${distLabel ? ` · <span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>
         <span class="pill pill-xs pill-neutral">${label}${canShare ? ' · Share an experience' : ''}</span>
       </div>
     </summary>

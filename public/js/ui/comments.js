@@ -1,5 +1,6 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
 import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity } from '../activity-order.js';
+import { formatDistanceKm, getAreaFilter, userDistanceKm } from '../distance-filter.js';
 import { store } from '../store.js';
 import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
@@ -134,8 +135,11 @@ export async function renderComments(container, ctx) {
       .filter(p => !['left', 'walked_away'].includes(p.status))
       .sort((x, y) => Number(y.user_id === activity.creator_id) - Number(x.user_id === activity.creator_id));
     const links = [renderOpenInMapsLink(activity), currentActivity ? renderAddToCalendarButton(activity) : ''].filter(Boolean);
-    const spotRow = place || links.length
-      ? `<div class="card-spot-row">${place ? `<p class="card-meta compact-copy">${escapeHtml(place)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
+    const distKm = userDistanceKm(activity, getAreaFilter());
+    const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
+    const spotLine = [place, distLabel ? `${distLabel} away` : ''].filter(Boolean).join(' · ');
+    const spotRow = spotLine || links.length
+      ? `<div class="card-spot-row">${spotLine ? `<p class="card-meta compact-copy">${escapeHtml(spotLine)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
       : '';
     const cats = (activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean);
     const activityCard = container.querySelector('#comments-activity');

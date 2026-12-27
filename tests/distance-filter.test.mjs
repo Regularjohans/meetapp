@@ -13,6 +13,8 @@ import {
   describeAreaFilter,
   saveAreaFilter,
   getAreaFilter,
+  hasUserLocation,
+  userDistanceKm,
 } from '../public/js/distance-filter.js';
 
 function createMemoryStorage() {
@@ -117,5 +119,26 @@ test('city-center fallback enables instant slider filtering and distance readout
 
   assert.equal(inferDefaultCity([{ city: 'Bergen' }, { city: 'Oslo' }, { city: 'Oslo' }, { city: 'Nowhere' }]), 'Oslo');
   assert.equal(inferDefaultCity([{ city: 'Nowhere' }]), '');
+});
+
+test('hasUserLocation and userDistanceKm require explicit GPS or pin location', () => {
+  globalThis.localStorage = createMemoryStorage();
+  const osloItem = { city: 'Oslo', meeting_lat: 59.92, meeting_lng: 10.76 };
+  const noLocation = { radiusKm: 10, lat: null, lng: null };
+  assert.equal(hasUserLocation(noLocation), false);
+  assert.equal(userDistanceKm(osloItem, noLocation), null);
+
+  const gpsSaved = saveAreaFilter({ radiusKm: 5, lat: 59.9139, lng: 10.7522, source: 'gps' });
+  assert.deepEqual(gpsSaved, { radiusKm: 5, lat: 59.9139, lng: 10.7522, source: 'gps' });
+  assert.deepEqual(getAreaFilter(), gpsSaved);
+  assert.equal(hasUserLocation(gpsSaved), true);
+  assert.equal(describeAreaFilter(gpsSaved, 'Oslo'), 'Within 5 km of your location');
+  const km = userDistanceKm(osloItem, gpsSaved);
+  assert.ok(km != null && km > 0.5 && km < 1.5);
+  assert.equal(userDistanceKm({ city: 'Oslo', meeting_lat: null, meeting_lng: null }, gpsSaved), null);
+
+  const clearedPin = saveAreaFilter({ radiusKm: 5, lat: 59.91, lng: 10.75 });
+  assert.deepEqual(clearedPin, { radiusKm: 5, lat: 59.91, lng: 10.75 });
+  assert.equal(describeAreaFilter(clearedPin, 'Oslo'), 'Within 5 km of chosen pin');
 });
 

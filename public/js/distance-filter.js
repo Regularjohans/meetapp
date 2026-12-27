@@ -108,6 +108,25 @@ export function inferDefaultCity(items = []) {
   return bestCity;
 }
 
+export function hasUserLocation(filter) {
+  return Boolean(
+    filter &&
+    filter.lat != null &&
+    filter.lng != null &&
+    Number.isFinite(Number(filter.lat)) &&
+    Number.isFinite(Number(filter.lng))
+  );
+}
+
+export function userDistanceKm(item, filter) {
+  if (!item || !hasUserLocation(filter)) return null;
+  if (item.meeting_lat == null || item.meeting_lng == null) return null;
+  const lat2 = Number(item.meeting_lat);
+  const lng2 = Number(item.meeting_lng);
+  if (!Number.isFinite(lat2) || !Number.isFinite(lng2)) return null;
+  return haversineKm(Number(filter.lat), Number(filter.lng), lat2, lng2);
+}
+
 export function itemDistanceKm(item, filter, fallbackCity = '') {
   const origin = resolveAreaOrigin(filter, fallbackCity);
   if (!item || !origin) return null;
@@ -135,6 +154,9 @@ export function normalizeAreaFilter(raw) {
   const radiusKm = DISTANCE_OPTIONS.includes(radius) ? radius : null;
   const lat = raw.lat != null && Number.isFinite(Number(raw.lat)) ? Number(raw.lat) : null;
   const lng = raw.lng != null && Number.isFinite(Number(raw.lng)) ? Number(raw.lng) : null;
+  if (lat != null && lng != null && raw.source === 'gps') {
+    return { radiusKm, lat, lng, source: 'gps' };
+  }
   return { radiusKm, lat, lng };
 }
 
@@ -159,8 +181,8 @@ export function saveAreaFilter(next) {
 
 export function describeAreaFilter(filter, fallbackCity = '') {
   if (!filter?.radiusKm) return 'Any distance';
-  const where = filter.lat != null && filter.lng != null
-    ? 'chosen pin'
+  const where = hasUserLocation(filter)
+    ? (filter.source === 'gps' ? 'your location' : 'chosen pin')
     : (fallbackCity || '').trim() || 'your city';
   return `${formatDistanceRadius(filter.radiusKm)} of ${where}`;
 }

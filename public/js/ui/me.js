@@ -3,7 +3,8 @@ import { escapeHtml } from '../constants.js';
 import { store } from '../store.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { SHARE_ICON, renderAvatar, shareApp } from './activity-actions.js';
-import { DISTANCE_SLIDER_STOPS, distanceStopToIndex, formatDistanceRadius, getAreaFilter, saveAreaFilter, describeAreaFilter } from '../distance-filter.js';
+import { DISTANCE_SLIDER_STOPS, distanceStopToIndex, formatDistanceRadius, getAreaFilter, hasUserLocation, saveAreaFilter, describeAreaFilter } from '../distance-filter.js';
+import { requestLiveGPS } from '../safety.js';
 
 function formatNotifSummary(prefs) {
   if (!prefs) return 'Unavailable';
@@ -15,7 +16,9 @@ function formatNotifSummary(prefs) {
 }
 
 function formatAreaPill(filter, homeCity) {
-  const area = filter?.lat != null ? 'Chosen pin' : (String(homeCity || '').trim() || 'Your area');
+  const area = hasUserLocation(filter)
+    ? (filter.source === 'gps' ? 'My location' : 'Chosen pin')
+    : (String(homeCity || '').trim() || 'Your area');
   return `${area} · ${formatDistanceRadius(filter?.radiusKm)}`;
 }
 
@@ -155,9 +158,11 @@ export async function renderMe(container, ctx) {
             />
           </div>
           <div class="row-wrap">
-            <button type="button" id="me-area-map-btn" class="btn btn-outline btn-sm">${areaFilter.lat != null ? 'Change area pin' : 'Choose area on map'}</button>
-            ${areaFilter.lat != null ? '<button type="button" id="me-area-clear-pin" class="btn btn-outline btn-sm">Clear pin</button>' : ''}
+            <button type="button" id="me-area-gps-btn" class="btn btn-primary btn-sm">Use my location</button>
+            <button type="button" id="me-area-map-btn" class="btn btn-outline btn-sm">${areaFilter.lat != null && areaFilter.source !== 'gps' ? 'Change area pin' : 'Choose area on map'}</button>
+            ${hasUserLocation(areaFilter) ? `<button type="button" id="me-area-clear-pin" class="btn btn-outline btn-sm">${areaFilter.source === 'gps' ? 'Turn off location' : 'Clear pin'}</button>` : ''}
           </div>
+          <p id="me-area-gps-error" class="hint comments-error compact-copy hidden" role="alert"></p>
         </div>
       </details>
     `
@@ -368,6 +373,32 @@ export async function renderMe(container, ctx) {
     });
   }
 
+  const areaGpsBtn = container.querySelector('#me-area-gps-btn');
+  const areaGpsError = container.querySelector('#me-area-gps-error');
+  if (areaGpsBtn) {
+    areaGpsBtn.addEventListener('click', async () => {
+      if (areaGpsBtn.disabled) return;
+      areaGpsBtn.disabled = true;
+      areaGpsBtn.textContent = 'Locating…';
+      areaGpsError?.classList.add('hidden');
+      try {
+        const gps = await requestLiveGPS();
+        if (!areaGpsBtn.isConnected) return;
+        saveAreaFilter({ ...getAreaFilter(), lat: gps.lat, lng: gps.lng, source: 'gps' });
+        ctx.showToast('Location saved.');
+        renderMe(container, ctx);
+      } catch (err) {
+        if (!areaGpsBtn.isConnected) return;
+        if (areaGpsError) {
+          areaGpsError.textContent = [err?.title || err?.message || 'Could not get your location.', err?.recovery].filter(Boolean).join('. ');
+          areaGpsError.classList.remove('hidden');
+        }
+        areaGpsBtn.disabled = false;
+        areaGpsBtn.textContent = 'Use my location';
+      }
+    });
+  }
+
   const areaMapBtn = container.querySelector('#me-area-map-btn');
   if (areaMapBtn) {
     areaMapBtn.addEventListener('click', async () => {
@@ -397,7 +428,7 @@ export async function renderMe(container, ctx) {
     clearPinBtn.addEventListener('click', () => {
       const current = getAreaFilter();
       saveAreaFilter({ ...current, lat: null, lng: null });
-      ctx.showToast('Area pin cleared.');
+      ctx.showToast(current.source === 'gps' ? 'Location turned off.' : 'Area pin cleared.');
       renderMe(container, ctx);
     });
   }
