@@ -21,6 +21,7 @@ export function mountCategoryPicker(container, {
   const { signal } = controller;
   let open = false;
   let activeTone = '';
+  let customOpen = false;
   const excluded = new Set([...HIDDEN_CATEGORIES, ...exclude]);
   const predefinedLower = new Set(CATEGORIES.map(category => category.toLowerCase()));
   container.classList.add('category-picker');
@@ -316,15 +317,23 @@ export function mountCategoryPicker(container, {
         </label>`).join('')}
       </fieldset>`;
     }).join('');
-    const customMatched = extraPool
-      .filter(category => matches.has(category) && (!effectiveTone || getCategoryFilterTones(category).includes(effectiveTone)))
-      .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
-    const customHtml = customMatched.length
-      ? `<fieldset class="category-option-group"><legend class="category-group-banner tone-rainbow"><span class="category-option-label"><span class="category-option-dot tone-rainbow" aria-hidden="true"></span><span>Custom</span></span><span class="category-group-count">${customMatched.length}</span></legend>
-        ${customMatched.map((category, index) => `<label class="category-option option-tone-${getCategoryTone(category)}" for="${id}-custom-${index}">
-          <span class="category-option-label"><span class="category-option-dot tone-${getCategoryTone(category)}" aria-hidden="true"></span><span>${escapeHtml(category)}</span></span>
-          <input id="${id}-custom-${index}" type="checkbox" value="${escapeHtml(category)}" data-category-option="${escapeHtml(category)}" ${selected.has(category) ? 'checked' : ''} ${atLimit && !selected.has(category) ? 'disabled' : ''} />
-        </label>`).join('')}</fieldset>`
+    const customHtml = allowCustom && !effectiveTone && !rawQuery
+      ? (customOpen
+        ? `<div class="category-option-group category-custom-editor-wrap">
+            <div class="post-custom-pill-editor">
+              <span class="vibe-dot post-custom-dot" aria-hidden="true"></span>
+              <input type="text" class="post-custom-input" data-picker-custom-input maxlength="${MAX_CATEGORY_LENGTH}" placeholder="Type your custom category…" autocomplete="off" aria-label="Custom category name" />
+              <button type="button" class="post-custom-confirm" data-picker-custom-add>Add</button>
+              <button type="button" class="post-custom-cancel" data-picker-custom-cancel aria-label="Cancel custom category">×</button>
+            </div>
+            <p class="hint compact-copy hidden" data-picker-custom-error role="alert"></p>
+          </div>`
+        : `<div class="category-option-group">
+            <button type="button" class="category-group-banner category-group-pickable category-custom-banner tone-rainbow" data-picker-custom-open ${atLimit ? 'disabled' : ''}>
+              <span class="category-option-label"><span class="category-option-dot tone-rainbow" aria-hidden="true"></span><span>Custom</span></span>
+              <span class="category-group-count">+ Type your own</span>
+            </button>
+          </div>`)
       : '';
     options.innerHTML = `${addMarkup}${predefinedHtml}${customHtml}` || '<p class="hint category-no-options">No categories found.</p>';
     searchClear.classList.toggle('hidden', !input.value);
@@ -338,6 +347,7 @@ export function mountCategoryPicker(container, {
     open = value;
     if (!open) {
       activeTone = '';
+      customOpen = false;
       stopMomentum();
     }
     trigger.setAttribute('aria-expanded', String(open));
@@ -388,12 +398,77 @@ export function mountCategoryPicker(container, {
     if (event.target.matches('[data-category-option]')) change(event.target.value, event.target.checked);
   }, { signal });
   options.addEventListener('click', event => {
+    const openCustomBtn = event.target.closest('[data-picker-custom-open]');
+    if (openCustomBtn) {
+      customOpen = true;
+      renderOptions();
+      const customEl = options.querySelector('[data-picker-custom-input]');
+      customEl?.scrollIntoView({ block: 'nearest' });
+      customEl?.focus({ preventScroll: true });
+      return;
+    }
+    const cancelCustomBtn = event.target.closest('[data-picker-custom-cancel]');
+    if (cancelCustomBtn) {
+      customOpen = false;
+      renderOptions();
+      options.querySelector('[data-picker-custom-open]')?.focus({ preventScroll: true });
+      return;
+    }
+    const confirmCustomBtn = event.target.closest('[data-picker-custom-add]');
+    if (confirmCustomBtn) {
+      const customEl = options.querySelector('[data-picker-custom-input]');
+      const errEl = options.querySelector('[data-picker-custom-error]');
+      const stripped = String(customEl?.value || '').replace(/\s+/g, ' ').trim().replace(/^#+/, '').trim();
+      const tag = normalizeCategoryTag(stripped);
+      if (!tag) {
+        if (errEl) {
+          errEl.textContent = stripped.includes('#')
+            ? 'Leave out # in custom categories.'
+            : `Name your pill (max ${MAX_CATEGORY_LENGTH} characters).`;
+          errEl.classList.remove('hidden');
+        }
+        customEl?.focus({ preventScroll: true });
+        return;
+      }
+      if (selected.size >= limit()) {
+        customOpen = false;
+        renderOptions();
+        return;
+      }
+      const already = [...selected].some(c => c.toLowerCase() === tag.toLowerCase());
+      customOpen = false;
+      if (already) renderOptions();
+      else change(tag, true);
+      input.focus({ preventScroll: true });
+      return;
+    }
     const addBtn = event.target.closest('[data-category-add]');
     if (!addBtn) return;
     const tag = addBtn.dataset.categoryAdd;
     input.value = '';
     change(tag, true);
     input.focus({ preventScroll: true });
+  }, { signal });
+  options.addEventListener('input', event => {
+    if (event.target.matches('[data-picker-custom-input]')) {
+      const errEl = options.querySelector('[data-picker-custom-error]');
+      if (errEl && !errEl.classList.contains('hidden')) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+    }
+  }, { signal });
+  options.addEventListener('keydown', event => {
+    if (!event.target.matches('[data-picker-custom-input]')) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      options.querySelector('[data-picker-custom-add]')?.click();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      options.querySelector('[data-picker-custom-cancel]')?.click();
+    }
   }, { signal });
   selection.addEventListener('click', event => {
     const button = event.target.closest('[data-category-remove]');
@@ -406,6 +481,7 @@ export function mountCategoryPicker(container, {
   function clear() {
     selected.clear();
     activeTone = '';
+    customOpen = false;
     input.value = '';
     renderSelection();
     renderOptions();
@@ -420,6 +496,7 @@ export function mountCategoryPicker(container, {
       event.preventDefault(); setOpen(true); return;
     }
     if (!open) return;
+    if (event.target.matches?.('[data-picker-custom-input]')) return;
     const choices = [...options.querySelectorAll('input:not(:disabled)')];
     if (event.target === input && event.key === 'Enter') {
       event.preventDefault();
