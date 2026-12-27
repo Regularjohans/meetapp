@@ -182,6 +182,18 @@ export function formatDateFilterLabel(filter, formatFriendly) {
   return formatFriendly ? formatFriendly(filter) : filter;
 }
 
+export function getMeetupStatusMeta({ past = false, confirmed = false, checkedIn = false, hasOthers = false } = {}) {
+  if (past) {
+    if (confirmed) return { label: 'Ended · Met up', tone: 'tone-green' };
+    if (hasOthers) return { label: 'Ended', tone: 'pill-neutral' };
+    return { label: 'Ended · No one joined', tone: 'pill-neutral' };
+  }
+  if (confirmed) return { label: 'Together', tone: 'tone-green' };
+  if (checkedIn) return { label: 'Waiting for confirmation', tone: 'tone-amber' };
+  if (hasOthers) return { label: 'Ready to meet', tone: 'tone-teal' };
+  return { label: 'Waiting for someone to join', tone: 'pill-neutral' };
+}
+
 export function partitionMeetups(activities, now = Date.now()) {
   const mine = activities.filter(activity => activity.my_participation);
   const isUpcoming = activity => isCurrentActivity(activity, now) &&
