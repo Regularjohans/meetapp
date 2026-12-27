@@ -201,12 +201,6 @@ export async function renderFeed(container, ctx) {
     });
   });
 
-  container.querySelectorAll('[data-post-filter-cat]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (btn.dataset.postFilterCat) ctx.navigate('explore', { filterCategory: btn.dataset.postFilterCat });
-    });
-  });
-
   container.querySelectorAll('[data-mod-moment]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-mod-moment');
@@ -331,7 +325,7 @@ function renderPublishedMoment(m, currentUserId, expanded) {
         </div>` : ''}
       </summary>
       <div class="compact-card-body stack-sm">
-      ${cats.length ? `<div class="row-wrap card-tags">${cats.map(cat => `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(cat)}" data-post-filter-cat="${escapeHtml(cat)}" title="See ${escapeHtml(cat)} activities">${escapeHtml(cat)}</button>`).join('')}</div>` : ''}
+      ${cats.length ? `<div class="row-wrap card-tags">${cats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}</div>` : ''}
       <div class="post-actions" data-post-actions>
         ${currentUserId ? `<button type="button" class="btn btn-outline btn-sm" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}">Comment${commentCount ? ` · ${commentCount}` : ''}</button>` : ''}
         <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-post="${escapeHtml(m.id)}">${SHARE_ICON}<span>Share</span></button>
