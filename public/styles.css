@@ -2635,6 +2635,56 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 
 /* Activity likes stay separate from the card's open action. */
 .activity-booking-card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-sm); overflow: hidden; }
+.activity-booking-card.has-new-sign { position: relative; overflow: visible; margin-top: 6px; }
+.activity-booking-card.has-new-sign::before { border-radius: 17px 17px 0 0; }
+.activity-booking-card.has-new-sign > .booking-card { border-radius: 17px; }
+.new-road-sign {
+  position: absolute;
+  top: -10px;
+  right: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #FBC831;
+  color: #1D261F;
+  border: 1.5px solid #1D261F;
+  box-shadow: 0 0 0 2px #FBC831, 0 2px 6px rgba(20, 26, 22, 0.18);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  transform: rotate(2deg);
+  pointer-events: none;
+}
+.me-disclosure-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.me-row-preview {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(45, 90, 61, 0.06);
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  max-width: 58%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.me-row-preview.is-on {
+  background: rgba(45, 90, 61, 0.12);
+  color: var(--primary);
+}
+.me-account-group {
+  padding-top: 4px;
+}
 .activity-booking-card.is-joined { border-color: #9BB7A3; }
 .activity-booking-card > .booking-card { border: 0; box-shadow: none; border-radius: 0; }
 .activity-card-actions { display: flex; justify-content: flex-end; padding: 0 10px 4px; }

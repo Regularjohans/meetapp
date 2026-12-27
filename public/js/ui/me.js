@@ -5,6 +5,20 @@ import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.j
 import { SHARE_ICON, renderAvatar, shareApp } from './activity-actions.js';
 import { DISTANCE_SLIDER_STOPS, distanceStopToIndex, formatDistanceRadius, getAreaFilter, saveAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
+function formatNotifSummary(prefs) {
+  if (!prefs) return 'Unavailable';
+  if (!prefs.enabled) return 'Off';
+  if (prefs.new_activities && prefs.new_posts) return 'On · Activities & Posts';
+  if (prefs.new_activities) return 'On · Activities';
+  if (prefs.new_posts) return 'On · Posts';
+  return 'On · Your plans';
+}
+
+function formatAreaPill(filter, homeCity) {
+  const area = filter?.lat != null ? 'Chosen pin' : (String(homeCity || '').trim() || 'Your area');
+  return `${area} · ${formatDistanceRadius(filter?.radiusKm)}`;
+}
+
 export async function renderMe(container, ctx) {
   cleanupCategoryPickers();
   const user = await store.getSessionUser();
@@ -61,7 +75,7 @@ export async function renderMe(container, ctx) {
         </div>
       </div>
       <details class="disclosure card">
-        <summary>Edit profile <span class="hint">Optional</span></summary>
+        <summary class="me-disclosure-summary"><span>Edit profile</span><span class="me-row-preview">${escapeHtml(profile?.display_name || 'Set name')}</span></summary>
       <form id="me-profile-form" class="stack-md disclosure-body">
         <div class="field">
           <label class="label" for="me-display-name">Display name</label>
@@ -95,7 +109,7 @@ export async function renderMe(container, ctx) {
       </form>
       </details>
       <details class="disclosure card" id="me-notifications">
-        <summary>Notifications</summary>
+        <summary class="me-disclosure-summary"><span>Notifications</span><span class="me-row-preview${preferences?.enabled ? ' is-on' : ''}" id="me-notif-summary-pill">${escapeHtml(formatNotifSummary(preferences))}</span></summary>
         <div class="disclosure-body stack-md">
           ${preferences ? `<form id="me-notification-form" class="stack-md">
             <fieldset id="me-notification-fields" class="stack-md" style="border:0;padding:0;margin:0;min-width:0">
@@ -119,7 +133,7 @@ export async function renderMe(container, ctx) {
         </div>
       </details>
       <details class="disclosure card" id="me-area-filter" ${ctx.params?.openSection === 'area' ? 'open' : ''}>
-        <summary>Area &amp; distance</summary>
+        <summary class="me-disclosure-summary"><span>Area &amp; distance</span><span class="me-row-preview" id="me-area-summary-pill">${escapeHtml(formatAreaPill(areaFilter, profile?.home_city))}</span></summary>
         <div class="disclosure-body stack-md">
           <p class="hint compact-copy" id="me-area-summary">Applies to both Activities and Posts: ${escapeHtml(describeAreaFilter(areaFilter, profile?.home_city))}</p>
           <div class="field">
@@ -149,6 +163,7 @@ export async function renderMe(container, ctx) {
     `
     }
 
+    <div class="me-account-group stack-sm">
     ${
       isDemo
         ? `
@@ -229,6 +244,7 @@ export async function renderMe(container, ctx) {
       </details>`
         : ''
     }
+    </div>
     ${appInfo ? `<p class="hint">Version ${escapeHtml(appInfo.version)} (build ${escapeHtml(appInfo.build)})</p>` : ''}
   `;
 
@@ -267,8 +283,14 @@ export async function renderMe(container, ctx) {
       const error = container.querySelector('#me-notification-error');
       button.disabled = true; fields.disabled = true; error.classList.add('hidden');
       try {
-        await store.setNotificationPreferences({ enabled: enabled.checked, new_activities: activities.checked,
-          new_posts: posts.checked, activity_categories: [...categories] });
+        const nextPrefs = { enabled: enabled.checked, new_activities: activities.checked,
+          new_posts: posts.checked, activity_categories: [...categories] };
+        await store.setNotificationPreferences(nextPrefs);
+        const notifPill = container.querySelector('#me-notif-summary-pill');
+        if (notifPill) {
+          notifPill.textContent = formatNotifSummary(nextPrefs);
+          notifPill.classList.toggle('is-on', Boolean(nextPrefs.enabled));
+        }
         ctx.showToast('Notification preferences saved.');
       } catch (err) {
         error.textContent = err.message || 'Could not save notification preferences. Try again.';
@@ -341,6 +363,8 @@ export async function renderMe(container, ctx) {
       syncMeSlider(updated.radiusKm);
       const summary = container.querySelector('#me-area-summary');
       if (summary) summary.textContent = `Applies to both Activities and Posts: ${describeAreaFilter(updated, profile?.home_city)}`;
+      const areaPill = container.querySelector('#me-area-summary-pill');
+      if (areaPill) areaPill.textContent = formatAreaPill(updated, profile?.home_city);
     });
   }
 

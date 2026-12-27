@@ -1,5 +1,5 @@
 import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { isPublicListing, activityStart, formatActivitySchedule, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
+import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone, searchCategories } from '../categories.js';
@@ -923,9 +923,11 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   joinedPeople.sort((x, y) => Number(y.isHost) - Number(x.isHost));
 
   const tile = getActivityTimeTile(a);
+  const isFresh = isNewActivity(a);
   return `
-    <details class="activity-booking-card compact-card card-tone-${primaryTone} ${joined ? 'is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
+    <details class="activity-booking-card compact-card card-tone-${primaryTone} ${joined ? 'is-joined' : ''}${isFresh ? ' has-new-sign' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
     <summary class="booking-card ${joined ? 'is-joined' : ''}">
+      ${isFresh ? '<span class="new-road-sign" aria-label="New activity">NEW</span>' : ''}
       <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
         <span class="booking-time-start">${escapeHtml(tile.top)}</span>
         <span class="booking-time-end">${escapeHtml(tile.bottom)}</span>
