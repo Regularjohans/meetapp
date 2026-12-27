@@ -2,7 +2,7 @@ import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../con
 import { isPublicListing, activityStart, formatActivitySchedule, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
-import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone } from '../categories.js';
+import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone, searchCategories } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { CALENDAR_PLUS_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
@@ -26,6 +26,7 @@ const CHEVRON_LEFT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 const CHEVRON_RIGHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const CHAT_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+const HEART_ICON = '<svg class="icon-svg icon-sm saved-filter-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>';
 
 const DATE_PRESETS = [
   { key: 'ALL', label: 'All activities' },
@@ -63,6 +64,7 @@ const exploreState = {
   selectedDate: 'ALL', // 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'YYYY-MM-DD'
   selectedTones: new Set(),
   categories: new Set(),
+  savedOnly: false,
 };
 
 function formatTimeShort(t) {
@@ -86,6 +88,7 @@ export async function renderExplore(container, ctx) {
     exploreState.search = '';
     exploreState.selectedTones.clear();
     exploreState.categories.clear();
+    exploreState.savedOnly = false;
   }
   if (ctx.params?.filterCategory) {
     exploreState.categories.clear();
@@ -95,6 +98,7 @@ export async function renderExplore(container, ctx) {
     else exploreState.categories.add(ctx.params.filterCategory);
     exploreState.search = '';
     exploreState.selectedDate = 'ALL';
+    exploreState.savedOnly = false;
   }
 
   const [activities, user, profile] = await Promise.all([
@@ -180,6 +184,9 @@ export async function renderExplore(container, ctx) {
         </div>
       </div>
       <div id="explore-category-picker"></div>
+      <button type="button" id="explore-saved-toggle" class="saved-filter-btn ${exploreState.savedOnly ? 'is-active' : ''}" aria-pressed="${exploreState.savedOnly}">
+        ${HEART_ICON}<span>Saved</span><span class="saved-filter-count hidden" id="explore-saved-count">0</span>
+      </button>
     </div>
     <div id="explore-active-chips" class="category-selection explore-active-chips hidden" aria-label="Active category filters"></div>
     <div class="distance-bar" id="explore-distance-bar">
@@ -462,11 +469,17 @@ export async function renderExplore(container, ctx) {
   const specificDateInput = container.querySelector('#explore-specific-date');
   const activeChipsBar = container.querySelector('#explore-active-chips');
   const activeFiltersBar = container.querySelector('#explore-active-filters');
+  const savedToggle = container.querySelector('#explore-saved-toggle');
+  const savedCountEl = container.querySelector('#explore-saved-count');
   const resultsEl = container.querySelector('#explore-results');
   const categoryPicker = mountCategoryPicker(container.querySelector('#explore-category-picker'), {
     id: 'explore-categories', selected: exploreState.categories,
     label: 'Categories', clearable: true, showSelection: false, onChange: updateResults,
   });
+  savedToggle?.addEventListener('click', () => {
+    exploreState.savedOnly = !exploreState.savedOnly;
+    updateResults();
+  }, { signal });
 
   function setDatePanelOpen(open) {
     dateToggle.setAttribute('aria-expanded', String(open));
@@ -512,6 +525,7 @@ export async function renderExplore(container, ctx) {
     exploreState.categories.clear();
     categoryPicker.refresh();
     exploreState.selectedDate = 'ALL';
+    exploreState.savedOnly = false;
     setDatePanelOpen(false);
     areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: null });
     distanceSlider.value = String(distanceStopToIndex(null));
@@ -529,9 +543,23 @@ export async function renderExplore(container, ctx) {
     clearBtn.classList.toggle('hidden', !exploreState.search);
 
     const today = localDateISO(0);
+    const savedCount = allUpcoming.filter(a => Boolean(a.liked_by_me)).length;
+    if (savedToggle) {
+      savedToggle.classList.toggle('is-active', exploreState.savedOnly);
+      savedToggle.setAttribute('aria-pressed', String(exploreState.savedOnly));
+    }
+    if (savedCountEl) {
+      savedCountEl.textContent = String(savedCount);
+      savedCountEl.classList.toggle('hidden', savedCount === 0);
+    }
     const upcoming = allUpcoming.filter(a => matchesAreaFilter(a, areaFilter, effectiveCity));
     const toneMatched = a => exploreState.selectedTones.size === 0 || [...exploreState.selectedTones].some(tone => matchesActivityTone(a, tone));
-    const searchMatched = upcoming.filter(a => matchesSearch(a, exploreState.search) && matchesActivityCategories(a, exploreState.categories) && toneMatched(a));
+    const searchMatched = upcoming.filter(a =>
+      (!exploreState.savedOnly || Boolean(a.liked_by_me)) &&
+      matchesSearch(a, exploreState.search) &&
+      matchesActivityCategories(a, exploreState.categories) &&
+      toneMatched(a)
+    );
     const visible = searchMatched.filter(a => matchesDateFilter(a.activity_date, exploreState.selectedDate, today));
     const isSpecificDate = !DATE_PRESETS.some(p => p.key === exploreState.selectedDate);
     const activeLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
@@ -572,6 +600,7 @@ export async function renderExplore(container, ctx) {
       exploreState.selectedTones.size > 0 ||
       exploreState.categories.size > 0 ||
       exploreState.selectedDate !== 'ALL' ||
+      exploreState.savedOnly ||
       areaFilter.radiusKm != null
     );
     activeFiltersBar.classList.toggle('hidden', !hasAnyFilter);
@@ -608,11 +637,14 @@ export async function renderExplore(container, ctx) {
     });
 
     const groupByDate = ['ALL', 'WEEK', 'MONTH'].includes(exploreState.selectedDate);
+    const similarInfo = visible.length === 0 && !exploreState.savedOnly
+      ? findSimilarActivities(allUpcoming, areaFilter, effectiveCity)
+      : null;
     resultsEl.innerHTML = `
       <div class="stack-sm">
         ${
           visible.length === 0
-            ? renderSmartEmptyState(searchMatched.length, Boolean(areaFilter.radiusKm && allUpcoming.length > upcoming.length))
+            ? renderSmartEmptyState(searchMatched.length, Boolean(areaFilter.radiusKm && allUpcoming.length > upcoming.length), similarInfo, user?.id, expandedIds, areaFilter, effectiveCity)
             : groupByDate
               ? renderGroupedByDate(visible, user?.id, expandedIds, areaFilter, effectiveCity)
               : visible.map(activity => renderBookingCard(activity, user?.id, expandedIds.has(activity.id), areaFilter, effectiveCity)).join('')
@@ -622,7 +654,7 @@ export async function renderExplore(container, ctx) {
 
     resultsEl.querySelectorAll('[data-open-activity]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const act = upcoming.find((x) => x.id === btn.dataset.openActivity);
+        const act = allUpcoming.find((x) => x.id === btn.dataset.openActivity);
         if (act) ctx.navigate('comments', { activityId: act.id, from: 'explore' });
       });
     });
@@ -657,7 +689,7 @@ export async function renderExplore(container, ctx) {
           return;
         }
         const id = btn.dataset.joinActivity;
-        const joinedActivity = upcoming.find((x) => x.id === id);
+        const joinedActivity = allUpcoming.find((x) => x.id === id);
         btn.disabled = true;
         try {
           const scrollY = window.scrollY;
@@ -718,20 +750,20 @@ export async function renderExplore(container, ctx) {
       });
     });
 
-    bindActivityOwnerActions(resultsEl, upcoming, user, ctx, { onDeleted: id => {
+    bindActivityOwnerActions(resultsEl, allUpcoming, user, ctx, { onDeleted: id => {
       const index = allUpcoming.findIndex(activity => activity.id === id);
       if (index >= 0) allUpcoming.splice(index, 1);
       updateResults();
     } });
 
     resultsEl.querySelectorAll('[data-like-activity]').forEach(button => {
-      const activity = upcoming.find(item => item.id === button.dataset.likeActivity);
-      if (activity) bindActivityLike(button, activity, user, ctx);
+      const activity = allUpcoming.find(item => item.id === button.dataset.likeActivity);
+      if (activity) bindActivityLike(button, activity, user, ctx, { onChange: () => updateResults() });
     });
 
     resultsEl.querySelectorAll('[data-share-activity]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const act = upcoming.find((x) => x.id === btn.dataset.shareActivity);
+        const act = allUpcoming.find((x) => x.id === btn.dataset.shareActivity);
         if (act) shareActivity(act, ctx);
       });
     });
@@ -739,12 +771,34 @@ export async function renderExplore(container, ctx) {
     const postPrefillBtn = resultsEl.querySelector('#btn-post-prefill');
     if (postPrefillBtn) {
       postPrefillBtn.addEventListener('click', () => {
-        const params = { prefillTitle: exploreState.search.trim() };
+        const q = exploreState.search.trim();
+        const exactCat = q ? CATEGORIES.find(c => c.toLowerCase() === q.toLowerCase()) : null;
+        const prefillCategories = exploreState.categories.size > 0
+          ? [...exploreState.categories]
+          : exploreState.selectedTones.size > 0
+            ? [...exploreState.selectedTones]
+                .map(tone => Object.entries(MAIN_CATEGORY_TONE).find(([, t]) => t === tone)?.[0])
+                .filter(Boolean)
+            : exactCat
+              ? [exactCat]
+              : [];
+        const params = {
+          ...(q && !exactCat ? { prefillTitle: q } : {}),
+          ...(prefillCategories.length ? { prefillCategories } : {}),
+        };
         if (!user && !store.isDemoMode()) {
           ctx.requireAuth('post', params);
           return;
         }
         ctx.navigate('post', params);
+      });
+    }
+
+    const clearSavedBtn = resultsEl.querySelector('#btn-clear-saved-filter');
+    if (clearSavedBtn) {
+      clearSavedBtn.addEventListener('click', () => {
+        exploreState.savedOnly = false;
+        updateResults();
       });
     }
 
@@ -940,29 +994,96 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   `;
 }
 
-function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false) {
+function findSimilarActivities(allUpcoming, areaFilter, effectiveCity) {
+  if (!allUpcoming.length) return { items: [], hasDirectSimilarity: false };
+  const targetTones = new Set(exploreState.selectedTones);
+  for (const cat of exploreState.categories) {
+    for (const tone of getCategoryFilterTones(cat)) targetTones.add(tone);
+  }
+  const q = exploreState.search.trim();
+  if (q) {
+    for (const cat of searchCategories(q).slice(0, 6)) {
+      for (const tone of getCategoryFilterTones(cat)) targetTones.add(tone);
+    }
+  }
+  const scored = allUpcoming.map(a => {
+    let score = 0;
+    if (targetTones.size > 0) {
+      const cats = getActivityCategories(a);
+      if (cats.some(c => getCategoryFilterTones(c).some(t => targetTones.has(t)))) score += 3;
+    }
+    if (matchesAreaFilter(a, areaFilter, effectiveCity)) score += 1;
+    return { activity: a, score };
+  });
+  scored.sort((x, y) => y.score - x.score || activityStart(x.activity) - activityStart(y.activity));
+  const top = scored.slice(0, 3);
+  return {
+    items: top.map(x => x.activity),
+    hasDirectSimilarity: top.some(x => x.score >= 3),
+  };
+}
+
+function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false, similarInfo = null, userId = null, expandedIds = new Set(), areaFilter = null, effectiveCity = '') {
+  if (exploreState.savedOnly) {
+    return `
+      <div class="card empty-state stack-md">
+        <div>No saved activities yet. Tap the heart on any plan to save it here.</div>
+        <div class="stack-sm">
+          <button type="button" id="btn-clear-saved-filter" class="btn btn-outline btn-full">Show all activities</button>
+        </div>
+      </div>
+    `;
+  }
   const q = exploreState.search.trim();
   const hasCategoryFilters = exploreState.categories.size > 0;
+  const firstCat = hasCategoryFilters ? [...exploreState.categories][0] : '';
   const hasToneFilter = exploreState.selectedTones.size > 0;
+  const firstVibe = hasToneFilter
+    ? [...exploreState.selectedTones].map(k => QUICK_VIBE_FILTERS.find(v => v.key === k)?.label).filter(Boolean)[0] || ''
+    : '';
   const vibeLabel = [...exploreState.selectedTones].map(k => QUICK_VIBE_FILTERS.find(v => v.key === k)?.label).filter(Boolean).join(' / ');
   const hasDateFilter = exploreState.selectedDate !== 'ALL';
   const dateLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
   const hasOtherDays = hasDateFilter && totalSearchMatches > 0;
+  const createLabel = firstCat
+    ? `+ Create a ${firstCat} activity`
+    : q
+      ? `+ Create “${q}”`
+      : firstVibe
+        ? `+ Create a ${firstVibe} activity`
+        : '+ Create activity';
+
+  const similarHtml = similarInfo?.items?.length
+    ? `<div class="similar-activities-block stack-sm">
+        <h2 class="date-group-heading">${similarInfo.hasDirectSimilarity ? 'Similar activities you might like' : 'Happening nearby instead'}</h2>
+        ${similarInfo.items.map(a => renderBookingCard(a, userId, expandedIds.has(a.id), areaFilter, effectiveCity)).join('')}
+      </div>`
+    : '';
 
   return `
     <div class="card empty-state stack-md">
       <div>
         ${
           hasCategoryFilters
-            ? `No activities match these categories${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''}.`
+            ? `No matching activities right now${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} — you should create one!`
             : hasToneFilter && !q
-            ? `No ${escapeHtml(vibeLabel.toLowerCase())} activities right now${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''}.`
+            ? `No ${escapeHtml(vibeLabel.toLowerCase())} activities right now${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} — you should create one!`
             : q
-            ? `No activities found for <strong>“${escapeHtml(q)}”</strong>${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''}.`
+            ? `No activities found for <strong>“${escapeHtml(q)}”</strong>${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} — you should create one!`
             : filteredByDistance
-            ? 'No activities within this distance.'
-            : `No activities scheduled${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet. Be the first in your area — most meetups start with one quick 30-second post.`
+            ? 'No activities within this distance — you should create one!'
+            : `No activities scheduled${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet — you should create one!`
         }
+      </div>
+      <div class="stack-sm">
+        <button type="button" id="btn-post-prefill" class="btn btn-primary btn-full">${escapeHtml(createLabel)}</button>
+        <div class="empty-create-guide" aria-label="How to create an activity">
+          <span><strong>1</strong> Pick a vibe</span>
+          <span class="empty-guide-sep" aria-hidden="true">›</span>
+          <span><strong>2</strong> Set time or Flexible</span>
+          <span class="empty-guide-sep" aria-hidden="true">›</span>
+          <span><strong>3</strong> Others join &amp; chat</span>
+        </div>
       </div>
       ${
         !hasCategoryFilters && !hasToneFilter && !q
@@ -974,16 +1095,6 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false) {
           : ''
       }
       <div class="stack-sm">
-        ${hasToneFilter ? '<button type="button" id="btn-clear-vibe-filter" class="btn btn-outline btn-full">Show all activities</button>' : ''}
-        ${filteredByDistance ? '<button type="button" id="btn-clear-distance-filter" class="btn btn-outline btn-full">Show any distance</button>' : ''}
-        ${hasCategoryFilters ? '<button type="button" id="btn-clear-category-filters" class="btn btn-outline btn-full">Clear category filters</button>' : ''}
-        ${
-          q
-            ? `<button type="button" id="btn-post-prefill" class="btn btn-primary btn-full">
-                + Post "${escapeHtml(q)}"
-              </button>`
-            : `<button type="button" id="btn-post-prefill" class="btn btn-primary btn-full">Create activity</button>`
-        }
         ${
           hasOtherDays
             ? `<button type="button" id="btn-show-all-days" class="btn btn-secondary btn-full">
@@ -991,7 +1102,11 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false) {
               </button>`
             : ''
         }
+        ${hasToneFilter ? '<button type="button" id="btn-clear-vibe-filter" class="btn btn-outline btn-full">Show all activities</button>' : ''}
+        ${filteredByDistance ? '<button type="button" id="btn-clear-distance-filter" class="btn btn-outline btn-full">Show any distance</button>' : ''}
+        ${hasCategoryFilters ? '<button type="button" id="btn-clear-category-filters" class="btn btn-outline btn-full">Clear category filters</button>' : ''}
       </div>
     </div>
+    ${similarHtml}
   `;
 }
