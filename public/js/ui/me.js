@@ -2,7 +2,7 @@ import { unregisterNativeNotifications, getNativeNotificationStatus, registerPus
 import { escapeHtml } from '../constants.js';
 import { store } from '../store.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { renderAvatar } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, shareApp } from './activity-actions.js';
 import { DISTANCE_SLIDER_STOPS, distanceStopToIndex, formatDistanceRadius, getAreaFilter, saveAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 export async function renderMe(container, ctx) {
@@ -55,7 +55,10 @@ export async function renderMe(container, ctx) {
           <button type="button" class="profile-stat-tile" data-me-stat="active"><strong>${joinedCount}</strong><span>Joined</span></button>
           <button type="button" class="profile-stat-tile" data-me-stat="feed"><strong>${postsCount}</strong><span>Posts</span></button>
         </div>
-        <button type="button" id="me-meetups" class="btn btn-primary btn-full">My meetups</button>
+        <div class="profile-hero-actions">
+          <button type="button" id="me-meetups" class="btn btn-primary">My meetups</button>
+          <button type="button" id="me-share-app" class="btn btn-outline inline-icon-btn">${SHARE_ICON}<span>Share app</span></button>
+        </div>
       </div>
       <details class="disclosure card">
         <summary>Edit profile <span class="hint">Optional</span></summary>
@@ -231,6 +234,8 @@ export async function renderMe(container, ctx) {
 
   const meetupsBtn = container.querySelector('#me-meetups');
   if (meetupsBtn) meetupsBtn.onclick = () => ctx.navigate('active');
+  const shareAppBtn = container.querySelector('#me-share-app');
+  if (shareAppBtn) shareAppBtn.onclick = () => shareApp(ctx);
   container.querySelectorAll('[data-me-stat]').forEach((btn) => {
     btn.onclick = () => ctx.navigate(btn.dataset.meStat);
   });

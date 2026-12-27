@@ -202,6 +202,48 @@ export async function shareActivity(activity, ctx) {
   }
 }
 
+export async function sharePost(post, ctx) {
+  if (!post?.id) return;
+  const shareUrl = window.Capacitor?.isNativePlatform?.()
+    ? `https://regularjohans.github.io/wannajoin/?post=${encodeURIComponent(post.id)}`
+    : `${window.location.origin}${window.location.pathname}?post=${encodeURIComponent(post.id)}`;
+  const snippet = String(post.reflection || post.activity_title || 'Shared an experience').trim().slice(0, 120);
+  const shareText = `${[`“${snippet}”`, post.activity_title, post.city].filter(Boolean).join(' · ')} — Wanna Join?`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: post.activity_title || 'Wanna Join?', text: shareText, url: shareUrl });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+    ctx.showToast('Post link copied!');
+  } catch {
+    ctx.showToast('Could not copy link.', true);
+  }
+}
+
+export async function shareApp(ctx) {
+  const shareUrl = 'https://regularjohans.github.io/wannajoin/';
+  const shareText = 'Find everyday activities nearby or post your own — Wanna join?';
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Wanna Join?', text: shareText, url: shareUrl });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+    ctx.showToast('App link copied!');
+  } catch {
+    ctx.showToast('Could not copy link.', true);
+  }
+}
+
 export function renderActivityOwnerActions(activity, userId) {
   if (!userId || activity.creator_id !== userId) return '';
   return `<button type="button" class="btn btn-outline btn-sm" data-edit-activity="${escapeHtml(activity.id)}">Edit</button>
