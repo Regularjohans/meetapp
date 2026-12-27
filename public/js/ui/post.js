@@ -1,5 +1,5 @@
 import { MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { defaultMeetupSlot } from '../activity-order.js';
+import { FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, defaultMeetupSlot, formatActivitySchedule, getFlexibleTimeMode } from '../activity-order.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { getCardToneMeta, getCategoryTone, normalizeCategoryTag } from '../categories.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
@@ -117,6 +117,7 @@ export async function renderPost(container, ctx) {
   const duration = Math.max(15, minutes(end) - minutes(start));
   const maxPeople = existing?.max_people || ctx.params?.prefillMaxPeople || 2;
   const expectedUpdatedAt = existing?.updated_at;
+  let timeMode = existing ? (getFlexibleTimeMode(existing) || 'exact') : 'exact';
   let meetingPin = existing?.meeting_lat != null && existing?.meeting_lng != null
     ? { lat: Number(existing.meeting_lat), lng: Number(existing.meeting_lng) }
     : (ctx.params?.prefillPin && Number.isFinite(ctx.params.prefillPin.lat) && Number.isFinite(ctx.params.prefillPin.lng)
@@ -177,7 +178,17 @@ export async function renderPost(container, ctx) {
           <p id="post-pin-error" class="hint comments-error hidden" role="alert"></p>
         </div>
       </div>
-      <div class="field post-form-section"><label class="label" for="post-date">Day</label>
+      <div class="field post-form-section">
+        <span class="label">When</span>
+        <div class="row-wrap" id="post-time-mode" role="group" aria-label="Schedule flexibility">
+          <button type="button" class="chip ${timeMode === 'exact' ? 'is-active' : ''}" data-time-mode="exact" aria-pressed="${timeMode === 'exact'}">Exact time</button>
+          <button type="button" class="chip ${timeMode === 'today' ? 'is-active' : ''}" data-time-mode="today" aria-pressed="${timeMode === 'today'}">Any time today</button>
+          <button type="button" class="chip ${timeMode === 'week' ? 'is-active' : ''}" data-time-mode="week" aria-pressed="${timeMode === 'week'}">Any time this week</button>
+        </div>
+      </div>
+      <div id="post-flex-note" class="post-flex-note ${timeMode === 'exact' ? 'hidden' : ''}"></div>
+      <div id="post-exact-time-fields" class="stack-md ${timeMode === 'exact' ? '' : 'hidden'}">
+      <div class="field"><label class="label" for="post-date">Day</label>
         <div class="row-wrap">
           <button type="button" class="chip ${date === today ? 'is-active' : ''}" data-quick-date="${today}" aria-pressed="${date === today}">Today</button>
           <button type="button" class="chip ${date === tomorrow ? 'is-active' : ''}" data-quick-date="${tomorrow}" aria-pressed="${date === tomorrow}">Tomorrow</button>
@@ -203,6 +214,7 @@ export async function renderPost(container, ctx) {
       </div>
       <input id="post-end" name="end_time" type="hidden" value="${escapeHtml(end)}" />
       <p id="post-end-label" class="hint compact-copy" aria-live="polite">Ends at ${escapeHtml(end)}</p>
+      </div>
       <div class="field">
         <span class="label">Group size <span class="hint">including you</span></span>
         <div class="row-wrap" role="group" aria-label="Quick group size">
@@ -546,14 +558,57 @@ export async function renderPost(container, ctx) {
     });
   };
   updateSummary = () => {
-    const dayPart = dateInput.value ? formatFriendlyDate(dateInput.value) : '';
-    const timePart = startInput.value && endInput.value ? `${startInput.value.slice(0, 5)}–${endInput.value.slice(0, 5)}` : '';
     const peoplePart = `${maxInput.value || '2'} people (including you)`;
     const summaryEl = container.querySelector('#post-summary');
-    if (summaryEl) summaryEl.textContent = [dayPart, timePart, peoplePart].filter(Boolean).join(' · ');
+    if (timeMode === 'today') {
+      if (summaryEl) summaryEl.textContent = `Flexible · Any time today · ${peoplePart}`;
+    } else if (timeMode === 'week') {
+      if (summaryEl) summaryEl.textContent = `Flexible · Any time this week · ${peoplePart}`;
+    } else {
+      const dayPart = dateInput.value ? formatFriendlyDate(dateInput.value) : '';
+      const timePart = startInput.value && endInput.value ? `${startInput.value.slice(0, 5)}–${endInput.value.slice(0, 5)}` : '';
+      if (summaryEl) summaryEl.textContent = [dayPart, timePart, peoplePart].filter(Boolean).join(' · ');
+    }
     syncPeopleChips();
   };
+  const exactTimeFields = container.querySelector('#post-exact-time-fields');
+  const flexNoteEl = container.querySelector('#post-flex-note');
+  const syncTimeMode = () => {
+    const isExact = timeMode === 'exact';
+    container.querySelectorAll('[data-time-mode]').forEach(btn => {
+      const active = btn.dataset.timeMode === timeMode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    exactTimeFields?.classList.toggle('hidden', !isExact);
+    flexNoteEl?.classList.toggle('hidden', isExact);
+    if (!isExact && flexNoteEl) {
+      flexNoteEl.textContent = timeMode === 'today'
+        ? 'Flexible — any time today. Joiners can settle the exact time with you in comments, and you can tap Edit anytime to lock it in.'
+        : 'Flexible — any time this week (open for 7 days). Agree on the best day & time in comments, then tap Edit to lock it in.';
+    }
+    dateInput.required = isExact;
+    startInput.required = isExact;
+    if (!isExact) {
+      durationMinutesInput.setCustomValidity('');
+    } else if (startInput.value === FLEX_TODAY_TIMES.start || startInput.value === FLEX_WEEK_TIMES.start) {
+      const freshSlot = defaultMeetupSlot();
+      dateInput.value = freshSlot.date;
+      startInput.value = freshSlot.start;
+      durationHoursInput.value = '1';
+      durationMinutesInput.value = '0';
+      syncDuration();
+    }
+    updateSummary();
+  };
+  container.querySelectorAll('[data-time-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      timeMode = btn.dataset.timeMode;
+      syncTimeMode();
+    }, { signal: wheelSignal });
+  });
   syncDuration();
+  syncTimeMode();
   container.querySelectorAll('[data-quick-people]').forEach(button => {
     button.onclick = () => {
       maxInput.value = button.dataset.quickPeople;
@@ -580,19 +635,22 @@ export async function renderPost(container, ctx) {
   };
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (saving || locating || !syncDuration() || !form.checkValidity()) return;
+    if (saving || locating || (timeMode === 'exact' && !syncDuration()) || !form.checkValidity()) return;
     const fields = form.elements;
     const people = Number(maxInput.value);
     if (!Number.isInteger(people) || people < 2 || people > 12) { options.open = true; ctx.showToast('Choose between 2 and 12 people, including you.', true); return; }
     const categories = [...selectedCategories];
     if (!categories.length) categories.push('Other');
+    const actDate = timeMode === 'today' ? localDateISO(0) : timeMode === 'week' ? localDateISO(6) : dateInput.value;
+    const actStart = timeMode === 'today' ? FLEX_TODAY_TIMES.start : timeMode === 'week' ? FLEX_WEEK_TIMES.start : startInput.value;
+    const actEnd = timeMode === 'today' ? FLEX_TODAY_TIMES.end : timeMode === 'week' ? FLEX_WEEK_TIMES.end : endInput.value;
     const payload = {
       title: fields.title.value, description: fields.description.value,
       category: categories[0], categories, is_phone_call: false,
       city: cityInput.value, meeting_spot: spotInput.value,
       meeting_lat: meetingPin ? meetingPin.lat : null,
       meeting_lng: meetingPin ? meetingPin.lng : null,
-      activity_date: dateInput.value, start_time: startInput.value, end_time: endInput.value, max_people: people,
+      activity_date: actDate, start_time: actStart, end_time: actEnd, max_people: people,
     };
     saving = true; submitBtn.disabled = true;
     submitBtn.textContent = editing ? 'Saving…' : 'Posting…';
@@ -606,9 +664,7 @@ export async function renderPost(container, ctx) {
       } else {
         const createdActivity = { ...payload, ...(activity || {}) };
         const toneMeta = getCardToneMeta(createdActivity);
-        const startHM = String(createdActivity.start_time || '').slice(0, 5);
-        const endHM = String(createdActivity.end_time || '').slice(0, 5);
-        const whenLine = `${formatFriendlyDate(createdActivity.activity_date)} · ${startHM}–${endHM}`;
+        const whenLine = formatActivitySchedule(createdActivity, formatFriendlyDate);
         const whereLine = [createdActivity.meeting_spot, createdActivity.city].filter(Boolean).join(' · ');
         const canCal = Boolean(buildActivityIcs(createdActivity));
         Promise.resolve(ctx.onJoined?.()).catch(() => {});

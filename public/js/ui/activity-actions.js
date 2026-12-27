@@ -1,4 +1,5 @@
 import { escapeHtml, formatFriendlyDate } from '../constants.js';
+import { formatActivitySchedule, getFlexibleTimeMode } from '../activity-order.js';
 import { store } from '../store.js';
 
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
@@ -45,6 +46,7 @@ function addMinutesHM(hm, minutes) {
 
 export function buildActivityIcs(activity, now = new Date()) {
   if (!activity?.activity_date || !/^\d{4}-\d{2}-\d{2}$/.test(activity.activity_date)) return null;
+  if (getFlexibleTimeMode(activity)) return null;
   const rawStart = String(activity.start_time || '').trim();
   if (!/^([01]\d|2[0-3]):[0-5]\d/.test(rawStart)) return null;
   const dateCompact = activity.activity_date.replace(/-/g, '');
@@ -184,7 +186,7 @@ export async function shareActivity(activity, ctx) {
     ? `https://regularjohans.github.io/wannajoin/?activity=${encodeURIComponent(activity.id)}`
     : `${window.location.origin}${window.location.pathname}?activity=${encodeURIComponent(activity.id)}`;
   const place = [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
-  const when = [formatFriendlyDate(activity.activity_date), String(activity.start_time || '').slice(0, 5)].filter(Boolean).join(' ');
+  const when = formatActivitySchedule(activity, formatFriendlyDate);
   const shareText = `${[activity.title, when, place].filter(Boolean).join(' · ')} — Wanna join?`;
   if (navigator.share) {
     try {

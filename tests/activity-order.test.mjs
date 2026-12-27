@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultMeetupSlot, formatDateFilterLabel, formatStartsSoon, isCurrentActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, defaultMeetupSlot, formatActivitySchedule, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { buildActivityIcs } from '../public/js/ui/activity-actions.js';
 
 const now = new Date('2026-12-20T12:00:00');
 const activity = (id, date, start, status = 'open', participation = 'joined') => ({
@@ -102,4 +103,22 @@ test('formatStartsSoon highlights activities starting within two hours', () => {
   assert.equal(formatStartsSoon(activity('twohours', '2026-12-20', '14:00'), now), 'Starts in 2h');
   assert.equal(formatStartsSoon(activity('later', '2026-12-20', '14:01'), now), '');
   assert.equal(formatStartsSoon({ activity_date: '2026-12-20' }, now), '');
+});
+
+test('flexible time helpers handle Any time today and Any time this week cleanly', () => {
+  const flexToday = { id: 'ft', activity_date: '2026-12-20', start_time: FLEX_TODAY_TIMES.start, end_time: FLEX_TODAY_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
+  const flexWeek = { id: 'fw', activity_date: '2026-12-26', start_time: FLEX_WEEK_TIMES.start, end_time: FLEX_WEEK_TIMES.end, status: 'open', my_participation: { status: 'joined' } };
+  const exact = { id: 'ex', activity_date: '2026-12-20', start_time: '18:00', end_time: '19:30', status: 'open', my_participation: { status: 'joined' } };
+  assert.equal(getFlexibleTimeMode(flexToday), 'today');
+  assert.equal(getFlexibleTimeMode(flexWeek), 'week');
+  assert.equal(getFlexibleTimeMode(exact), null);
+  assert.deepEqual(getActivityTimeTile(flexToday), { top: 'Flex', bottom: 'Today', isFlexible: true });
+  assert.deepEqual(getActivityTimeTile(flexWeek), { top: 'Flex', bottom: 'Week', isFlexible: true });
+  assert.deepEqual(getActivityTimeTile(exact), { top: '18:00', bottom: '19:30', isFlexible: false });
+  assert.equal(formatActivitySchedule(flexToday), 'Flexible · Any time today');
+  assert.equal(formatActivitySchedule(flexWeek), 'Flexible · Any time this week');
+  assert.equal(formatStartsSoon(flexToday, new Date('2026-12-20T22:30:00+01:00').getTime()), '');
+  assert.equal(isPublicListing(flexToday, now), true);
+  assert.equal(buildActivityIcs(flexToday), null);
+  assert.equal(buildActivityIcs(flexWeek), null);
 });

@@ -1768,6 +1768,25 @@ details.compact-card[open] .post-headline {
   font-weight: 600;
   color: var(--primary);
 }
+.post-flex-note {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(45, 90, 61, 0.07);
+  border: 1px solid rgba(45, 90, 61, 0.16);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--primary);
+}
+.flex-time-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+.booking-time.is-flexible .booking-time-start {
+  font-size: 0.84rem;
+  letter-spacing: 0.01em;
+}
 .activity-booking-card[class*="card-tone-"]:hover,
 .card.compact-card[class*="card-tone-"]:hover {
   transform: translateY(-1px);

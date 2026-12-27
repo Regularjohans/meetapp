@@ -1,5 +1,5 @@
 import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { isPublicListing, activityStart, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
+import { isPublicListing, activityStart, formatActivitySchedule, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone } from '../categories.js';
@@ -667,7 +667,7 @@ export async function renderExplore(container, ctx) {
           window.scrollTo(0, scrollY);
           const canCal = Boolean(joinedActivity && buildActivityIcs(joinedActivity));
           const toneMeta = joinedActivity ? getCardToneMeta(joinedActivity) : { primaryTone: 'green', stripeTones: ['green'], stripeStyle: '--stripe-1:var(--accent-green)' };
-          const whenLine = joinedActivity ? `${formatFriendlyDate(joinedActivity.activity_date)} · ${formatTimeShort(joinedActivity.start_time)}–${formatTimeShort(joinedActivity.end_time)}` : '';
+          const whenLine = joinedActivity ? formatActivitySchedule(joinedActivity, formatFriendlyDate) : '';
           const whereLine = joinedActivity ? [joinedActivity.meeting_spot, joinedActivity.city].filter(Boolean).join(' · ') : '';
           ctx.showModal(`<div class="joined-modal" id="joined-prompt-dialog">
             <div class="joined-modal-badge booking-time tone-${toneMeta.primaryTone}" aria-hidden="true">${CHECK_ICON}</div>
@@ -822,14 +822,17 @@ export async function renderExplore(container, ctx) {
 }
 
 function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter = null, fallbackCity = '') {
-  let lastDate = '';
+  let lastKey = '';
   return list
     .map((a) => {
+      const flexMode = getFlexibleTimeMode(a);
+      const groupKey = flexMode === 'week' ? 'FLEX_WEEK' : a.activity_date;
+      const groupTitle = flexMode === 'week' ? 'Flexible · This week' : formatFriendlyDate(a.activity_date);
       const heading =
-        a.activity_date !== lastDate
-          ? `<h2 class="date-group-heading">${escapeHtml(formatFriendlyDate(a.activity_date))}</h2>`
+        groupKey !== lastKey
+          ? `<h2 class="date-group-heading">${escapeHtml(groupTitle)}</h2>`
           : '';
-      lastDate = a.activity_date;
+      lastKey = groupKey;
       return heading + renderBookingCard(a, userId, expandedIds.has(a.id), areaFilter, fallbackCity);
     })
     .join('');
@@ -859,12 +862,13 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   }
   joinedPeople.sort((x, y) => Number(y.isHost) - Number(x.isHost));
 
+  const tile = getActivityTimeTile(a);
   return `
     <details class="activity-booking-card compact-card card-tone-${primaryTone} ${joined ? 'is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
     <summary class="booking-card ${joined ? 'is-joined' : ''}">
-      <div class="booking-time tone-${primaryTone}">
-        <span class="booking-time-start">${escapeHtml(formatTimeShort(a.start_time))}</span>
-        <span class="booking-time-end">${escapeHtml(formatTimeShort(a.end_time))}</span>
+      <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
+        <span class="booking-time-start">${escapeHtml(tile.top)}</span>
+        <span class="booking-time-end">${escapeHtml(tile.bottom)}</span>
       </div>
 
       <div class="booking-body">
@@ -895,6 +899,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
     </summary>
     <div class="compact-card-body stack-sm">
       ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
+      ${tile.isFlexible ? '<p class="flex-time-hint">Flexible time — agree on the exact time in comments.</p>' : ''}
       ${joinedPeople.length
         ? `<div class="card-joined-block">
             <div class="card-joined-heading">${a.participant_count}/${a.max_people} joined</div>

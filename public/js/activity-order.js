@@ -1,4 +1,36 @@
 // Activity dates/times use the device's local calendar, like the posting form.
+export const FLEX_TODAY_TIMES = { start: '23:58', end: '23:59' };
+export const FLEX_WEEK_TIMES = { start: '23:57', end: '23:59' };
+
+export function getFlexibleTimeMode(activity) {
+  const start = String(activity?.start_time || '').slice(0, 5);
+  const end = String(activity?.end_time || '').slice(0, 5);
+  if (start === FLEX_TODAY_TIMES.start && end === FLEX_TODAY_TIMES.end) return 'today';
+  if (start === FLEX_WEEK_TIMES.start && end === FLEX_WEEK_TIMES.end) return 'week';
+  return null;
+}
+
+export function getActivityTimeTile(activity) {
+  const mode = getFlexibleTimeMode(activity);
+  if (mode === 'today') return { top: 'Flex', bottom: 'Today', isFlexible: true };
+  if (mode === 'week') return { top: 'Flex', bottom: 'Week', isFlexible: true };
+  return {
+    top: String(activity?.start_time || '').slice(0, 5),
+    bottom: String(activity?.end_time || '').slice(0, 5),
+    isFlexible: false,
+  };
+}
+
+export function formatActivitySchedule(activity, formatFriendly) {
+  const mode = getFlexibleTimeMode(activity);
+  if (mode === 'today') return 'Flexible · Any time today';
+  if (mode === 'week') return 'Flexible · Any time this week';
+  const day = formatFriendly ? formatFriendly(activity?.activity_date) : (activity?.activity_date || '');
+  const start = String(activity?.start_time || '').slice(0, 5);
+  const end = String(activity?.end_time || '').slice(0, 5);
+  return [day, start && end ? `${start}–${end}` : start].filter(Boolean).join(' · ');
+}
+
 export function activityStart(activity) {
   const value = new Date(`${activity.activity_date}T${activity.start_time || '00:00:00'}`).getTime();
   return Number.isFinite(value) ? value : 0;
@@ -20,7 +52,7 @@ export function isPublicListing(activity, now = Date.now()) {
 }
 
 export function formatStartsSoon(activity, now = Date.now()) {
-  if (!activity?.activity_date || !activity?.start_time) return '';
+  if (!activity?.activity_date || !activity?.start_time || getFlexibleTimeMode(activity)) return '';
   const start = activityStart(activity);
   if (!start) return '';
   const diffMs = start - Number(now);
