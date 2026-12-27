@@ -74,6 +74,17 @@ export function getActivityTimeTile(activity, todayISO = null) {
   };
 }
 
+export function formatCardDateLabel(activity, formatFriendly, todayISO = null) {
+  const mode = getFlexibleTimeMode(activity, todayISO);
+  if (mode === 'today') return 'Any time today';
+  if (mode === 'weekend') return 'This weekend';
+  if (mode === 'week') return 'Any time this week';
+  if (mode === 'month') return 'Any time this month';
+  const day = formatFriendly ? formatFriendly(activity?.activity_date) : (activity?.activity_date || '');
+  if (mode === 'day') return day ? `Any time · ${day}` : 'Any time';
+  return day;
+}
+
 export function formatActivitySchedule(activity, formatFriendly, todayISO = null) {
   const mode = getFlexibleTimeMode(activity, todayISO);
   if (mode === 'month') return 'Flexible · Any time this month';

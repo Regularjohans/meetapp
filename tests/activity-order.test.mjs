@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatCardDateLabel, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { formatFriendlyDate } from '../public/js/constants.js';
 import { buildActivityIcs } from '../public/js/ui/activity-actions.js';
 
 const now = new Date('2026-12-20T12:00:00');
@@ -161,4 +162,17 @@ test('isNewActivity flags plans created within the last 6 hours only', () => {
   assert.equal(isNewActivity({ created_at: '2026-12-27T11:59:00Z' }, ref), false);  // 6h01m ago
   assert.equal(isNewActivity({ created_at: 'bad-date' }, ref), false);
   assert.equal(isNewActivity({}, ref), false);
+});
+
+test('formatCardDateLabel and formatFriendlyDate keep weekdays and fallback dates consistent', () => {
+  const todayISO = '2026-12-20';
+  assert.equal(formatFriendlyDate('2027-01-02'), 'Sat, Jan 2');
+  assert.equal(formatFriendlyDate('2027-01-03'), 'Sun, Jan 3');
+  assert.equal(formatFriendlyDate('2027-01-10'), 'Sun, Jan 10');
+  assert.equal(formatCardDateLabel({ activity_date: '2027-01-02', start_time: '12:00', end_time: '13:30' }, formatFriendlyDate, todayISO), 'Sat, Jan 2');
+  assert.equal(formatCardDateLabel({ activity_date: '2026-12-20', start_time: FLEX_TODAY_TIMES.start, end_time: FLEX_TODAY_TIMES.end }, formatFriendlyDate, todayISO), 'Any time today');
+  assert.equal(formatCardDateLabel({ activity_date: '2026-12-23', start_time: FLEX_DAY_TIMES.start, end_time: FLEX_DAY_TIMES.end }, formatFriendlyDate, todayISO), 'Any time · Wed, Dec 23');
+  assert.equal(formatCardDateLabel({ activity_date: '2026-12-27', start_time: FLEX_WEEKEND_TIMES.start, end_time: FLEX_WEEKEND_TIMES.end }, formatFriendlyDate, todayISO), 'This weekend');
+  assert.equal(formatCardDateLabel({ activity_date: '2026-12-26', start_time: FLEX_WEEK_TIMES.start, end_time: FLEX_WEEK_TIMES.end }, formatFriendlyDate, todayISO), 'Any time this week');
+  assert.equal(formatCardDateLabel({ activity_date: '2026-12-31', start_time: FLEX_MONTH_TIMES.start, end_time: FLEX_MONTH_TIMES.end }, formatFriendlyDate, todayISO), 'Any time this month');
 });
