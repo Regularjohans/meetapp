@@ -11,11 +11,14 @@ import {
   formatDistanceKm,
   formatDistanceRadius,
   getAreaFilter,
+  hasUserLocation,
+  haversineKm,
   inferDefaultCity,
-  itemDistanceKm,
   matchesAreaFilter,
   saveAreaFilter,
+  userDistanceKm,
 } from '../distance-filter.js';
+import { requestLiveGPS } from '../safety.js';
 
 const PLUS_ICON = '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const SEARCH_ICON = '<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
@@ -65,6 +68,7 @@ const exploreState = {
   selectedTones: new Set(),
   categories: new Set(),
   savedOnly: false,
+  sortBy: 'soonest', // 'soonest' | 'nearest'
 };
 
 function formatTimeShort(t) {
@@ -196,10 +200,16 @@ export async function renderExplore(container, ctx) {
           <strong id="explore-distance-value">${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}</strong>
           <span class="distance-live-count" id="explore-distance-count"></span>
         </label>
-        <button type="button" class="distance-pin-btn" id="explore-area-pin">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-          <span id="explore-area-pin-label">${escapeHtml(areaFilter.lat != null && areaFilter.lng != null ? 'Chosen pin' : (effectiveCity || 'Set pin'))}</span>
-        </button>
+        <div class="distance-bar-actions">
+          <button type="button" class="distance-gps-btn${areaFilter.source === 'gps' ? ' is-active' : ''}" id="explore-use-location">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            <span id="explore-gps-label">${areaFilter.source === 'gps' ? 'My location' : 'Use my location'}</span>
+          </button>
+          <button type="button" class="distance-pin-btn" id="explore-area-pin">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span id="explore-area-pin-label">${escapeHtml(hasUserLocation(areaFilter) && areaFilter.source !== 'gps' ? 'Chosen pin' : 'Map pin')}</span>
+          </button>
+        </div>
       </div>
       <input
         id="explore-distance-slider"
@@ -211,6 +221,17 @@ export async function renderExplore(container, ctx) {
         value="${distanceStopToIndex(areaFilter.radiusKm)}"
         aria-valuetext="${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}"
       />
+      <div class="distance-bar-footer" id="explore-distance-footer">
+        <span class="hint compact-copy${hasUserLocation(areaFilter) ? ' hidden' : ''}" id="explore-location-hint">Turn on location to see exact distances from you.</span>
+        <div class="distance-sort-row${hasUserLocation(areaFilter) ? '' : ' hidden'}" id="explore-location-controls">
+          <div class="distance-sort-group" role="group" aria-label="Sort activities">
+            <button type="button" class="distance-sort-btn${exploreState.sortBy === 'soonest' ? ' is-active' : ''}" data-explore-sort="soonest" aria-pressed="${exploreState.sortBy === 'soonest'}">Soonest</button>
+            <button type="button" class="distance-sort-btn${exploreState.sortBy === 'nearest' ? ' is-active' : ''}" data-explore-sort="nearest" aria-pressed="${exploreState.sortBy === 'nearest'}">Nearest</button>
+          </div>
+          <button type="button" class="btn-link distance-clear-link" id="explore-clear-location">Turn off</button>
+        </div>
+      </div>
+      <p id="explore-location-error" class="hint comments-error compact-copy hidden" role="alert"></p>
     </div>
     <div id="explore-active-filters" class="active-filters-bar hidden" aria-live="polite"></div>
     <div id="explore-results" class="stack-md"></div>
@@ -226,19 +247,34 @@ export async function renderExplore(container, ctx) {
   const distanceSlider = container.querySelector('#explore-distance-slider');
   const distanceValue = container.querySelector('#explore-distance-value');
   const distanceCount = container.querySelector('#explore-distance-count');
+  const useLocationBtn = container.querySelector('#explore-use-location');
+  const gpsLabel = container.querySelector('#explore-gps-label');
   const areaPinBtn = container.querySelector('#explore-area-pin');
   const areaPinLabel = container.querySelector('#explore-area-pin-label');
+  const locationHint = container.querySelector('#explore-location-hint');
+  const locationControls = container.querySelector('#explore-location-controls');
+  const clearLocationBtn = container.querySelector('#explore-clear-location');
+  const locationError = container.querySelector('#explore-location-error');
 
   function syncSliderVisual() {
     const maxIndex = DISTANCE_SLIDER_STOPS.length - 1;
     const pct = (Number(distanceSlider.value) / maxIndex) * 100;
     const label = formatDistanceRadius(areaFilter.radiusKm);
+    const hasLoc = hasUserLocation(areaFilter);
+    const isGps = hasLoc && areaFilter.source === 'gps';
     distanceSlider.style.setProperty('--slider-pct', `${pct}%`);
     distanceSlider.setAttribute('aria-valuetext', label);
     distanceValue.textContent = label;
-    areaPinLabel.textContent = areaFilter.lat != null && areaFilter.lng != null
-      ? 'Chosen pin'
-      : (effectiveCity || 'Set pin');
+    useLocationBtn?.classList.toggle('is-active', isGps);
+    if (gpsLabel) gpsLabel.textContent = isGps ? 'My location' : 'Use my location';
+    areaPinLabel.textContent = hasLoc && !isGps ? 'Chosen pin' : 'Map pin';
+    locationHint?.classList.toggle('hidden', hasLoc);
+    locationControls?.classList.toggle('hidden', !hasLoc);
+    container.querySelectorAll('[data-explore-sort]').forEach(btn => {
+      const active = btn.dataset.exploreSort === exploreState.sortBy;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
   }
   syncSliderVisual();
 
@@ -249,18 +285,62 @@ export async function renderExplore(container, ctx) {
     updateResults();
   });
 
+  useLocationBtn?.addEventListener('click', async () => {
+    if (useLocationBtn.disabled) return;
+    useLocationBtn.disabled = true;
+    if (gpsLabel) gpsLabel.textContent = 'Locating…';
+    locationError?.classList.add('hidden');
+    try {
+      const gps = await requestLiveGPS();
+      if (!useLocationBtn.isConnected || signal.aborted) return;
+      areaFilter = saveAreaFilter({ ...areaFilter, lat: gps.lat, lng: gps.lng, source: 'gps' });
+      syncSliderVisual();
+      updateResults();
+      ctx.showToast('Location updated — showing distances from you.');
+    } catch (err) {
+      if (!useLocationBtn.isConnected || signal.aborted) return;
+      if (locationError) {
+        locationError.textContent = [err?.title || err?.message || 'Could not get your location.', err?.recovery].filter(Boolean).join('. ');
+        locationError.classList.remove('hidden');
+      }
+    } finally {
+      if (useLocationBtn.isConnected) {
+        useLocationBtn.disabled = false;
+        syncSliderVisual();
+      }
+    }
+  }, { signal });
+
+  container.querySelectorAll('[data-explore-sort]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      exploreState.sortBy = btn.dataset.exploreSort === 'nearest' ? 'nearest' : 'soonest';
+      syncSliderVisual();
+      updateResults();
+    }, { signal });
+  });
+
+  clearLocationBtn?.addEventListener('click', () => {
+    areaFilter = saveAreaFilter({ ...areaFilter, lat: null, lng: null });
+    exploreState.sortBy = 'soonest';
+    locationError?.classList.add('hidden');
+    syncSliderVisual();
+    updateResults();
+    ctx.showToast('Location turned off.');
+  }, { signal });
+
   areaPinBtn.addEventListener('click', async () => {
     if (areaPinBtn.disabled) return;
     areaPinBtn.disabled = true;
+    locationError?.classList.add('hidden');
     try {
       const { chooseMeetingPoint } = await import('./meeting-map.js');
       if (!areaPinBtn.isConnected) return;
-      const initialPin = areaFilter.lat != null && areaFilter.lng != null
+      const initialPin = hasUserLocation(areaFilter)
         ? { lat: areaFilter.lat, lng: areaFilter.lng }
         : null;
       const pin = await chooseMeetingPoint({ initialPin, ctx, isCurrent: () => areaPinBtn.isConnected });
       if (pin && areaPinBtn.isConnected) {
-        areaFilter = saveAreaFilter({ ...areaFilter, lat: pin.lat, lng: pin.lng });
+        areaFilter = saveAreaFilter({ radiusKm: areaFilter.radiusKm, lat: pin.lat, lng: pin.lng });
         distanceSlider.value = String(distanceStopToIndex(areaFilter.radiusKm));
         syncSliderVisual();
         updateResults();
@@ -272,6 +352,24 @@ export async function renderExplore(container, ctx) {
       if (areaPinBtn.isConnected) areaPinBtn.disabled = false;
     }
   });
+
+  if (areaFilter.source === 'gps' && hasUserLocation(areaFilter) && navigator.permissions?.query) {
+    navigator.permissions.query({ name: 'geolocation' }).then(async (status) => {
+      if (status?.state !== 'granted' || signal.aborted || !container.isConnected) return;
+      try {
+        const gps = await requestLiveGPS();
+        if (signal.aborted || !container.isConnected || areaFilter.source !== 'gps') return;
+        const movedKm = haversineKm(Number(areaFilter.lat), Number(areaFilter.lng), gps.lat, gps.lng);
+        if (movedKm > 0.05) {
+          areaFilter = saveAreaFilter({ ...areaFilter, lat: gps.lat, lng: gps.lng, source: 'gps' });
+          syncSliderVisual();
+          updateResults();
+        }
+      } catch {
+        // Silently keep cached GPS position if a background refresh fails.
+      }
+    }).catch(() => {});
+  }
 
   const searchInput = container.querySelector('#explore-search-input');
   const clearBtn = container.querySelector('#explore-search-clear');
@@ -526,6 +624,7 @@ export async function renderExplore(container, ctx) {
     categoryPicker.refresh();
     exploreState.selectedDate = 'ALL';
     exploreState.savedOnly = false;
+    exploreState.sortBy = 'soonest';
     setDatePanelOpen(false);
     areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: null });
     distanceSlider.value = String(distanceStopToIndex(null));
@@ -636,6 +735,14 @@ export async function renderExplore(container, ctx) {
       });
     });
 
+    const sortingNearest = hasUserLocation(areaFilter) && exploreState.sortBy === 'nearest';
+    const sortedVisible = sortingNearest
+      ? [...visible].sort((a, b) => {
+          const da = userDistanceKm(a, areaFilter) ?? Infinity;
+          const db = userDistanceKm(b, areaFilter) ?? Infinity;
+          return da - db || activityStart(a) - activityStart(b);
+        })
+      : visible;
     const similarInfo = visible.length === 0 && !exploreState.savedOnly
       ? findSimilarActivities(allUpcoming, areaFilter, effectiveCity)
       : null;
@@ -644,7 +751,9 @@ export async function renderExplore(container, ctx) {
         ${
           visible.length === 0
             ? renderSmartEmptyState(searchMatched.length, Boolean(areaFilter.radiusKm && allUpcoming.length > upcoming.length), similarInfo, user?.id, expandedIds, areaFilter, effectiveCity)
-            : renderGroupedByDate(visible, user?.id, expandedIds, areaFilter, effectiveCity)
+            : sortingNearest
+              ? sortedVisible.map(a => renderBookingCard(a, user?.id, expandedIds.has(a.id), areaFilter, effectiveCity, { showDate: true })).join('')
+              : renderGroupedByDate(sortedVisible, user?.id, expandedIds, areaFilter, effectiveCity)
         }
       </div>
     `;
@@ -903,7 +1012,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   const cats = getActivityCategories(a);
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
-  const distKm = itemDistanceKm(a, areaFilter, fallbackCity);
+  const distKm = userDistanceKm(a, areaFilter);
   const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
   const startsSoon = formatStartsSoon(a);
   const activeParticipants = (a.participants || []).filter(p => !['left', 'walked_away'].includes(p.status));
