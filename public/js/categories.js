@@ -218,6 +218,25 @@ const ALIASES = {
   Tutoring: ['homework help', 'teaching', 'study help', 'mentor'],
   'Jump start car': ['dead battery', 'car battery', 'startkabler', 'roadside'],
   'Lost item search': ['lost keys', 'lost phone', 'missing', 'help find'],
+  Challenge: ['challenges', 'utfordring', 'utmaning', 'dare', 'mission'],
+  'Friendly dare': ['dare', 'dares', 'harmless dare', 'playful dare', 'utfordring', 'utmaning'],
+  'Bucket list': ['dream', 'goals', 'once in a lifetime', 'wish list'],
+  'Try something new': ['first time', 'new experience', 'try new', 'rookie', 'prøve noe nytt', 'testa något nytt'],
+  'Comfort zone': ['out of comfort zone', 'push yourself', 'brave', 'komfortsone'],
+  'Scavenger hunt': ['treasure hunt', 'clues', 'skattejakt', 'skattjakt'],
+  'Photo challenge': ['photo walk', 'camera challenge', 'fotoutfordring'],
+  'Mystery plan': ['surprise', 'spontaneous', 'overraskelse', 'överraskning'],
+  Bathing: ['bade', 'bading', 'bada', 'swim', 'fjord', 'lake swim', 'dip'],
+  'Cold plunge': ['ice bath', 'cold swim', 'isbading', 'kaldbad', 'vinterbad'],
+  'Step challenge': ['steps', 'walking goal', 'skritt', 'stegutmaning'],
+  'Sunrise swim': ['morning swim', 'morgenbad', 'morgondopp', 'early swim'],
+  'Food challenge': ['spicy food', 'taste test', 'matutfordring'],
+  'Coffee crawl': ['cafe hopping', 'coffee tour', 'kaffetur', 'fika'],
+  'Thrift challenge': ['second hand', 'vintage', 'loppis', 'gjenbruk'],
+  'Skill swap': ['teach', 'learn', 'exchange skills', 'bytte kunnskap'],
+  'Blind book swap': ['book exchange', 'books', 'bokbytte', 'bokbyte'],
+  Playful: ['fun', 'silly', 'lighthearted', 'leken', 'lekfull'],
+  Friendly: ['welcoming', 'kind', 'warm', 'vennlig', 'vänlig'],
 };
 
 const TEAL_CATEGORIES = new Set([
@@ -232,7 +251,7 @@ const TEAL_CATEGORIES = new Set([
   'Jiu-jitsu', 'Wrestling', 'Rugby', 'Floorball', 'Ice hockey', 'Kitesurfing',
   'Kayaking', 'Surfing', 'Paddleboarding', 'Rowing', 'Orienteering',
   'Wild swimming', 'Snorkeling', 'Scuba diving', 'Canoeing', 'Rafting',
-  'Snowshoeing', 'Dancing',
+  'Snowshoeing', 'Dancing', 'Cold plunge', 'Step challenge',
 ]);
 
 const AMBER_CATEGORIES = new Set([
@@ -242,6 +261,7 @@ const AMBER_CATEGORIES = new Set([
   'Craft beer', 'Potluck', 'Farmers market', 'Hot chocolate',
   'Matcha', 'Bubble tea', 'Smoothies', 'Mocktails', 'Cocktails', 'Burger', 'Pasta',
   'Dumplings', 'Kebab', 'Dessert', 'Cheese tasting', 'Food truck',
+  'Food challenge', 'Coffee crawl',
 ]);
 
 const BLUE_CATEGORIES = new Set([
@@ -253,6 +273,8 @@ const BLUE_CATEGORIES = new Set([
   'Rave', 'Party', 'Lottery', 'Clubbing', 'Festival', 'DJ set', 'House party', 'Pregame',
   'Afterparty', 'Rooftop hangout', 'Pub quiz', 'Quiz', 'Mini golf', 'Laser tag',
   'New in town', 'Car meet',
+  'Challenge', 'Friendly dare', 'Bucket list', 'Try something new', 'Comfort zone',
+  'Mystery plan', 'Thrift challenge',
 ]);
 
 const GOLD_CATEGORIES = new Set([
@@ -260,7 +282,7 @@ const GOLD_CATEGORIES = new Set([
   'Woodworking', 'Sewing', 'Origami', 'Embroidery', 'Crochet', 'Calligraphy', '3D printing',
   'Writing', 'Journaling', 'Poetry', 'Brainstorming', 'Music', 'Singing', 'Jam session',
   'Choir', 'Music production', 'Podcasting', 'Photography', 'Street photography',
-  'Filmmaking', 'Improv', 'Art gallery',
+  'Filmmaking', 'Improv', 'Art gallery', 'Photo challenge', 'Skill swap',
 ]);
 
 const PLUM_CATEGORIES = new Set([
@@ -271,7 +293,7 @@ const PLUM_CATEGORIES = new Set([
   'Museum', 'Theater',
   'Bingo', 'Poker', 'Dungeons & Dragons', 'Puzzles', 'Lego', 'Movie marathon', 'Anime', 'Comics / Manga',
   'Mahjong', 'Backgammon', 'Catan / Strategy games', 'VR gaming',
-  'LAN party', 'Spa / Wellness', 'Breathwork',
+  'LAN party', 'Spa / Wellness', 'Breathwork', 'Blind book swap',
 ]);
 
 const BROWN_CATEGORIES = new Set([
@@ -323,11 +345,16 @@ const EXTRA_TONES = {
   'Mocktails': ['blue'], 'Cocktails': ['blue'], 'Cheese tasting': ['blue'], 'Food truck': ['green'],
   'Cat cafe': ['amber'], 'Shelter volunteering': ['pink'], 'Zoo visit': ['green'],
   'Jump start car': ['pink'], 'Lost item search': ['pink'],
+  'Scavenger hunt': ['blue'], 'Photo challenge': ['green'],
+  'Bathing': ['teal'], 'Cold plunge': ['green'], 'Step challenge': ['green'], 'Sunrise swim': ['teal'],
+  'Food challenge': ['blue'], 'Coffee crawl': ['blue'],
+  'Thrift challenge': ['gold'], 'Skill swap': ['blue'], 'Blind book swap': ['blue'],
 };
 
 const STONE_CATEGORIES = new Set([
   'Other', 'Companion', 'Group activity', 'One on one', 'Pair', '2 on 2', 'Small group',
   'Beginner', 'Intermediate', 'Advanced', 'All levels', 'Free', 'Fee', 'Spontaneous', 'Fun',
+  'Playful', 'Friendly',
 ]);
 
 const PREDEFINED_MAP = new Map(CATEGORIES.map(category => [category.toLowerCase(), category]));
