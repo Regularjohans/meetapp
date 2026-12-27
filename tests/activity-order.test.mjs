@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
 import { buildActivityIcs } from '../public/js/ui/activity-actions.js';
 
 const now = new Date('2026-12-20T12:00:00');
@@ -152,4 +152,13 @@ test('flexible time helpers handle Today, specific day, This weekend, This week,
   assert.equal(buildActivityIcs(flexWeekend), null);
   assert.equal(buildActivityIcs(flexWeek), null);
   assert.equal(buildActivityIcs(flexMonth), null);
+});
+
+test('isNewActivity flags plans created within the last 6 hours only', () => {
+  const ref = Date.parse('2026-12-27T18:00:00Z');
+  assert.equal(isNewActivity({ created_at: '2026-12-27T17:40:00Z' }, ref), true);   // 20m ago
+  assert.equal(isNewActivity({ created_at: '2026-12-27T12:01:00Z' }, ref), true);   // 5h59m ago
+  assert.equal(isNewActivity({ created_at: '2026-12-27T11:59:00Z' }, ref), false);  // 6h01m ago
+  assert.equal(isNewActivity({ created_at: 'bad-date' }, ref), false);
+  assert.equal(isNewActivity({}, ref), false);
 });

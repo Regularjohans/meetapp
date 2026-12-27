@@ -110,6 +110,14 @@ export function isPublicListing(activity, now = Date.now()) {
   return cutoff > Number(now);
 }
 
+export function isNewActivity(activity, now = Date.now(), windowHours = 6) {
+  if (!activity?.created_at) return false;
+  const createdMs = Date.parse(activity.created_at);
+  if (!Number.isFinite(createdMs)) return false;
+  const ageMs = Number(now) - createdMs;
+  return ageMs >= -60_000 && ageMs <= windowHours * 3_600_000;
+}
+
 export function formatStartsSoon(activity, now = Date.now()) {
   if (!activity?.activity_date || !activity?.start_time || getFlexibleTimeMode(activity)) return '';
   const start = activityStart(activity);
