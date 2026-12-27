@@ -1,6 +1,6 @@
 import { SAFETY_FLAG_REASONS, escapeHtml, formatFriendlyDate } from '../constants.js';
 import { requestLiveGPS, getDemoGPS } from '../safety.js';
-import { activityStart, formatStartsSoon, partitionMeetups } from '../activity-order.js';
+import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, partitionMeetups } from '../activity-order.js';
 import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
@@ -269,10 +269,10 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
   const others = activePeople.filter(p => p.user_id !== uid);
   const status = confirmed ? 'Together' : mine.checked_in_at ? 'Waiting for confirmation' : others.length ? 'Ready to meet' : 'Waiting for someone to join';
   const statusTone = confirmed ? 'tone-green' : mine.checked_in_at ? 'tone-amber' : others.length ? 'tone-teal' : 'pill-neutral';
-  const startsSoon = !past ? (activityStart(a) <= Date.now() ? 'Happening now' : formatStartsSoon(a)) : '';
-  const startHM = String(a.start_time || '').slice(0, 5);
-  const endHM = String(a.end_time || '').slice(0, 5);
-  const dateLabel = formatFriendlyDate(a.activity_date);
+  const flexMode = getFlexibleTimeMode(a);
+  const tile = getActivityTimeTile(a);
+  const startsSoon = !past && !flexMode ? (activityStart(a) <= Date.now() ? 'Happening now' : formatStartsSoon(a)) : '';
+  const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'week' ? 'Any time this week' : formatFriendlyDate(a.activity_date);
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   const next = past ? 'The scheduled time has passed. You can still finish or leave this meetup.' : confirmed ? 'Enjoy your time together. Tap complete when you’re done.' : !others.length ? 'Your activity is in Activities. Check back here for anyone who joins.' : mine.checked_in_at ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.' : 'When you’re together, both tap “We’ve met” to confirm.';
   const showCheckIn = !confirmed && others.length > 0;
@@ -285,9 +285,9 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   return `<details class="card compact-card card-tone-${primaryTone}${isNextUp && !past ? ' meetup-next-up' : ''}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
     <summary class="booking-card">
-      <div class="booking-time tone-${primaryTone}">
-        <span class="booking-time-start">${escapeHtml(startHM)}</span>
-        <span class="booking-time-end">${escapeHtml(endHM)}</span>
+      <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
+        <span class="booking-time-start">${escapeHtml(tile.top)}</span>
+        <span class="booking-time-end">${escapeHtml(tile.bottom)}</span>
       </div>
       <div class="booking-body">
         ${isNextUp && !past ? `<div class="meetup-badges-row"><span class="meetup-next-badge">Next up</span>${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}</div>` : ''}
@@ -340,9 +340,9 @@ function historyCard(a, uid, canShare, post, expanded) {
   const manageable = ['open', 'active'].includes(a.status) && !left;
   if (manageable) return meetupCard(a, uid, true, expanded, canShare, post);
   const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? 'Left' : 'Past';
-  const startHM = String(a.start_time || '').slice(0, 5);
-  const endHM = String(a.end_time || '').slice(0, 5);
-  const dateLabel = formatFriendlyDate(a.activity_date);
+  const flexMode = getFlexibleTimeMode(a);
+  const tile = getActivityTimeTile(a);
+  const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'week' ? 'Any time this week' : formatFriendlyDate(a.activity_date);
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
   const mapLink = renderOpenInMapsLink(a);
   const spotRow = mapLink
@@ -351,9 +351,9 @@ function historyCard(a, uid, canShare, post, expanded) {
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   return `<details class="card compact-card history-entry card-tone-${primaryTone}" data-history-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
     <summary class="booking-card">
-      <div class="booking-time tone-${primaryTone}">
-        <span class="booking-time-start">${escapeHtml(startHM)}</span>
-        <span class="booking-time-end">${escapeHtml(endHM)}</span>
+      <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
+        <span class="booking-time-start">${escapeHtml(tile.top)}</span>
+        <span class="booking-time-end">${escapeHtml(tile.bottom)}</span>
       </div>
       <div class="booking-body">
         <div class="booking-title">${escapeHtml(a.title)}</div>

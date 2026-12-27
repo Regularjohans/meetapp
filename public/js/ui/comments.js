@@ -1,5 +1,5 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
-import { activityStart, formatStartsSoon, isCurrentActivity } from '../activity-order.js';
+import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity } from '../activity-order.js';
 import { store } from '../store.js';
 import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
@@ -99,15 +99,20 @@ export async function renderComments(container, ctx) {
   function renderActivity() {
     if (!current()) return;
     const place = [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
-    const startHM = String(activity.start_time || '').slice(0, 5);
-    const endHM = String(activity.end_time || '').slice(0, 5);
+    const flexMode = getFlexibleTimeMode(activity);
+    const tile = getActivityTimeTile(activity);
     const isHost = Boolean(user && activity.creator_id === user.id);
     const isJoined = Boolean(joined());
     const currentActivity = isCurrentActivity(activity);
     const canJoin = currentActivity && !isJoined;
     const full = activity.participant_count >= activity.max_people;
     const spotsLeft = Math.max(0, (activity.max_people || 0) - (activity.participant_count || 0));
-    const startsSoon = currentActivity ? (activityStart(activity) <= Date.now() ? 'Happening now' : formatStartsSoon(activity)) : '';
+    const startsSoon = currentActivity && !flexMode ? (activityStart(activity) <= Date.now() ? 'Happening now' : formatStartsSoon(activity)) : '';
+    const dateSubLine = flexMode === 'today'
+      ? 'Any time today · settle time in comments'
+      : flexMode === 'week'
+        ? 'Any time this week · settle time in comments'
+        : formatFriendlyDate(activity.activity_date);
     const statusPill = isHost
       ? '<span class="card-status-pill card-status-hosting">Hosting</span>'
       : isJoined
@@ -134,14 +139,14 @@ export async function renderComments(container, ctx) {
     activityCard.setAttribute('style', stripeStyle);
     activityCard.innerHTML = `
       <div class="activity-detail-hero">
-        <div class="booking-time tone-${primaryTone}">
-          <span class="booking-time-start">${escapeHtml(startHM)}</span>
-          <span class="booking-time-end">${escapeHtml(endHM)}</span>
+        <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
+          <span class="booking-time-start">${escapeHtml(tile.top)}</span>
+          <span class="booking-time-end">${escapeHtml(tile.bottom)}</span>
         </div>
         <div class="activity-detail-head-copy">
           <div class="meetup-badges-row">${statusPill}${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}</div>
           <h1 class="activity-detail-title">${escapeHtml(activity.title)}</h1>
-          <p class="card-meta compact-copy">${escapeHtml(formatFriendlyDate(activity.activity_date))}</p>
+          <p class="card-meta compact-copy">${escapeHtml(dateSubLine)}</p>
         </div>
         ${user ? `<details class="comment-menu"><summary aria-label="Activity options">${MORE_ICON}</summary>
           <div class="comment-actions">
