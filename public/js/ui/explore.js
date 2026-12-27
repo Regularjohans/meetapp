@@ -48,6 +48,16 @@ const MAIN_CATEGORY_TONE = {
   Urgent: 'red',
 };
 
+function shuffleArray(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+const SHUFFLED_SCROLL_VIBES = shuffleArray(QUICK_VIBE_FILTERS.slice(1));
+
 const exploreState = {
   search: '',
   selectedDate: 'ALL', // 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'YYYY-MM-DD'
@@ -127,7 +137,8 @@ export async function renderExplore(container, ctx) {
     </div>
     <div class="quick-vibe-bar" id="explore-vibe-strip" role="group" aria-label="Quick category filters">
       ${(() => {
-        const [allVibe, ...scrollVibes] = QUICK_VIBE_FILTERS;
+        const allVibe = QUICK_VIBE_FILTERS[0];
+        const scrollVibes = SHUFFLED_SCROLL_VIBES;
         const allActive = exploreState.selectedTones.size === 0;
         return `<button type="button" class="vibe-chip vibe-tone-all vibe-pinned-all ${allActive ? 'is-active' : ''}" data-vibe-tone="${allVibe.key}" aria-pressed="${allActive}"><span>${escapeHtml(allVibe.label)}</span></button>
           <div class="quick-vibe-scroll-wrap" id="explore-vibe-scroll-wrap">

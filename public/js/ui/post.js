@@ -7,9 +7,27 @@ import { store } from '../store.js';
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const CHEVRON_LEFT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+const CHEVRON_RIGHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+let postWheelAbort = null;
 const LAST_CITY_STORAGE_KEY = 'wannajoin_last_city_v1';
 const QUICK_GROUP_SIZES = [2, 4, 6, 8, 12];
-const QUICK_STARTER_CATS = ['Coffee walk', 'Walk', 'Cold plunge', 'Board games', 'Challenge', 'Photo challenge'];
+const QUICK_STARTER_CATS = [
+  'Coffee walk', 'Walk', 'Cold plunge', 'Bathing', 'Sauna', 'Hiking', 'Sunset watching', 'Bonfire',
+  'Scavenger hunt', 'Sunrise swim', 'Padel', 'Badminton', 'Climbing', 'Bouldering', 'Running', 'Yoga',
+  'Ice skating', 'Kayaking', 'Step challenge', 'Board games', 'Book club', 'Study', 'Blind book swap', 'Bowling',
+  'Coffee crawl', 'Food challenge', 'Cooking', 'Waffles', 'Picnic', 'Challenge', 'Friendly dare', 'Bucket list',
+  'Try something new', 'Thrift challenge', 'Pub quiz', 'Live music', 'Language exchange', 'Photo challenge',
+  'Skill swap', 'Pottery', 'Dog walk', 'Horse care', 'Moving help', 'Bike repair',
+];
+function shuffleArray(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 const TITLE_PLACEHOLDERS = {
   Walk: 'e.g. Evening walk by the river',
   'Drink / Coffee': 'e.g. Coffee and a quick chat',
@@ -64,6 +82,10 @@ function durationOptions(count, selected) {
 
 export async function renderPost(container, ctx) {
   cleanupCategoryPickers();
+  postWheelAbort?.abort();
+  postWheelAbort = new AbortController();
+  const wheelSignal = postWheelAbort.signal;
+  const shuffledStarters = shuffleArray(QUICK_STARTER_CATS);
   const user = await store.getSessionUser();
   const activityId = ctx.params?.activityId;
   const editing = Boolean(activityId);
@@ -110,7 +132,21 @@ export async function renderPost(container, ctx) {
       <div class="field post-category-section">
         <span class="label">Category</span>
         <div id="post-category-picker"></div>
-        ${!editing ? `<div class="post-quick-starters${selectedCategories.size ? ' hidden' : ''}" id="post-quick-starters" aria-label="Quick ideas"><span class="post-quick-label">Quick pick:</span>${QUICK_STARTER_CATS.map(cat => `<button type="button" class="pill pill-xs post-starter-pill tone-${getCategoryTone(cat)}" data-starter-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`).join('')}</div>` : ''}
+        ${!editing ? `<div class="post-quick-wrap" id="post-quick-starters" aria-label="Quick pick categories">
+          <span class="post-quick-label">Quick pick</span>
+          <div class="quick-vibe-scroll-wrap" id="post-quick-scroll-wrap">
+            <button type="button" class="vibe-nav-btn vibe-nav-left" id="post-quick-left" aria-label="Scroll quick picks left">${CHEVRON_LEFT_ICON}</button>
+            <div class="quick-vibe-strip" id="post-quick-scroll">
+              ${[0, 1, 2].map((copyIdx) => shuffledStarters.map((cat) => {
+                const tone = getCategoryTone(cat);
+                const active = selectedCategories.has(cat);
+                const tabAttr = copyIdx === 1 ? '' : ' tabindex="-1"';
+                return `<button type="button" class="vibe-chip vibe-tone-${tone}${active ? ' is-active' : ''}" data-starter-cat="${escapeHtml(cat)}" aria-pressed="${active}"${tabAttr}><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(cat)}</span></button>`;
+              }).join('')).join('')}
+            </div>
+            <button type="button" class="vibe-nav-btn vibe-nav-right" id="post-quick-right" aria-label="Scroll quick picks right">${CHEVRON_RIGHT_ICON}</button>
+          </div>
+        </div>` : ''}
       </div>
       <div class="field"><label class="label" for="post-title">Activity</label>
         <input id="post-title" class="input" name="title" type="text" maxlength="90" required
@@ -182,6 +218,13 @@ export async function renderPost(container, ctx) {
     else titleInput.placeholder = TITLE_PLACEHOLDERS[firstCat] || `e.g. ${firstCat} together`;
   };
   const quickStartersEl = container.querySelector('#post-quick-starters');
+  const syncStarterChips = () => {
+    quickStartersEl?.querySelectorAll('[data-starter-cat]').forEach(chip => {
+      const active = selectedCategories.has(chip.dataset.starterCat);
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    });
+  };
   const syncFormTone = () => {
     if (selectedCategories.size > 0) {
       const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta({ categories: [...selectedCategories] });
@@ -193,17 +236,138 @@ export async function renderPost(container, ctx) {
       delete form.dataset.stripeCount;
       form.removeAttribute('style');
     }
-    quickStartersEl?.classList.toggle('hidden', selectedCategories.size > 0);
+    syncStarterChips();
     syncTitlePlaceholder();
   };
   const categoryPicker = mountCategoryPicker(container.querySelector('#post-category-picker'), {
     id: 'post-categories', selected: selectedCategories,
     label: 'Choose or add a category', limit: () => MAX_ACTIVITY_CATEGORIES, allowCustom: true, onChange: syncFormTone,
   });
-  quickStartersEl?.querySelectorAll('[data-starter-cat]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      categoryPicker.toggle(btn.dataset.starterCat);
+  const quickScrollWrap = container.querySelector('#post-quick-scroll-wrap');
+  const quickScroll = container.querySelector('#post-quick-scroll');
+  let suppressStarterClick = false;
+  if (quickScroll && quickScrollWrap) {
+    const leftBtn = container.querySelector('#post-quick-left');
+    const rightBtn = container.querySelector('#post-quick-right');
+    const litTimers = new WeakMap();
+    const pulseBtn = (btn) => {
+      if (!btn) return;
+      btn.classList.add('is-lit');
+      clearTimeout(litTimers.get(btn));
+      litTimers.set(btn, setTimeout(() => { btn.classList.remove('is-lit'); }, 260));
+    };
+    const getSetWidth = () => quickScroll.scrollWidth / 3;
+    let lastScrollLeft = 0;
+    let momentumRaf = null;
+    let velocity = 0;
+    let startScroll = 0;
+    let dragging = false;
+    let startX = 0;
+    let lastX = 0;
+    let lastTime = 0;
+    let dragVelocity = 0;
+    let moved = false;
+    const stopMomentum = () => {
+      if (momentumRaf !== null) { cancelAnimationFrame(momentumRaf); momentumRaf = null; }
+      velocity = 0;
+    };
+    const wrapLoop = () => {
+      const w = getSetWidth();
+      if (!w) return;
+      if (quickScroll.scrollLeft < w * 0.5) {
+        quickScroll.scrollLeft += w;
+        lastScrollLeft += w;
+        if (dragging) startScroll += w;
+      } else if (quickScroll.scrollLeft >= w * 1.5) {
+        quickScroll.scrollLeft -= w;
+        lastScrollLeft -= w;
+        if (dragging) startScroll -= w;
+      }
+    };
+    const syncScrollFades = (fromScroll = false) => {
+      const overflows = quickScroll.scrollWidth > quickScroll.clientWidth + 4;
+      quickScrollWrap.classList.toggle('can-scroll-left', overflows);
+      quickScrollWrap.classList.toggle('can-scroll-right', overflows);
+      if (leftBtn) leftBtn.disabled = !overflows;
+      if (rightBtn) rightBtn.disabled = !overflows;
+      if (fromScroll) {
+        wrapLoop();
+        if (quickScroll.scrollLeft < lastScrollLeft - 2) pulseBtn(leftBtn);
+        else if (quickScroll.scrollLeft > lastScrollLeft + 2) pulseBtn(rightBtn);
+      }
+      lastScrollLeft = quickScroll.scrollLeft;
+    };
+    const startMomentum = (initialVelocity) => {
+      stopMomentum();
+      velocity = Math.max(-3.2, Math.min(3.2, initialVelocity));
+      let prevTime = performance.now();
+      const step = (now) => {
+        if (wheelSignal.aborted || !quickScroll.isConnected) { momentumRaf = null; return; }
+        const dt = Math.min(32, Math.max(1, now - prevTime));
+        prevTime = now;
+        quickScroll.scrollLeft += velocity * dt;
+        wrapLoop();
+        velocity *= Math.pow(0.94, dt / 16.67);
+        if (Math.abs(velocity) < 0.025) { momentumRaf = null; velocity = 0; return; }
+        momentumRaf = requestAnimationFrame(step);
+      };
+      momentumRaf = requestAnimationFrame(step);
+    };
+    requestAnimationFrame(() => {
+      const w = getSetWidth();
+      if (w) { quickScroll.scrollLeft = w; lastScrollLeft = w; }
+      syncScrollFades(false);
     });
+    syncScrollFades(false);
+    quickScroll.addEventListener('scroll', () => syncScrollFades(true), { signal: wheelSignal, passive: true });
+    quickScroll.addEventListener('touchstart', stopMomentum, { signal: wheelSignal, passive: true });
+    window.addEventListener('resize', () => { if (quickScroll.isConnected) syncScrollFades(false); }, { signal: wheelSignal, passive: true });
+    wheelSignal.addEventListener('abort', stopMomentum);
+    leftBtn?.addEventListener('click', () => { pulseBtn(leftBtn); startMomentum(Math.min(-1.05, velocity - 0.65)); }, { signal: wheelSignal });
+    rightBtn?.addEventListener('click', () => { pulseBtn(rightBtn); startMomentum(Math.max(1.05, velocity + 0.65)); }, { signal: wheelSignal });
+    quickScroll.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      stopMomentum(); dragging = true; moved = false;
+      startX = e.clientX; lastX = e.clientX; lastTime = performance.now();
+      dragVelocity = 0; startScroll = quickScroll.scrollLeft;
+    }, { signal: wheelSignal });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const now = performance.now();
+      const dt = Math.max(1, now - lastTime);
+      dragVelocity = dragVelocity * 0.4 + ((lastX - e.clientX) / dt) * 0.6;
+      lastX = e.clientX; lastTime = now;
+      const dx = e.clientX - startX;
+      if (!moved && Math.abs(dx) > 6) { moved = true; quickScroll.classList.add('is-dragging'); }
+      if (moved) { quickScroll.scrollLeft = startScroll - dx; wrapLoop(); }
+    }, { signal: wheelSignal });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false; quickScroll.classList.remove('is-dragging');
+      if (moved) {
+        suppressStarterClick = true;
+        setTimeout(() => { suppressStarterClick = false; }, 0);
+        if (Math.abs(dragVelocity) > 0.08) startMomentum(dragVelocity);
+      }
+    };
+    window.addEventListener('pointerup', endDrag, { signal: wheelSignal });
+    window.addEventListener('pointercancel', endDrag, { signal: wheelSignal });
+    quickScroll.addEventListener('wheel', (e) => {
+      if (quickScroll.scrollWidth > quickScroll.clientWidth) {
+        stopMomentum();
+        const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        e.preventDefault();
+        quickScroll.scrollLeft += delta;
+        wrapLoop();
+      }
+    }, { signal: wheelSignal, passive: false });
+  }
+  quickStartersEl?.querySelectorAll('[data-starter-cat]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      if (suppressStarterClick) { e.preventDefault(); e.stopPropagation(); return; }
+      categoryPicker.toggle(btn.dataset.starterCat);
+      if (quickScroll?.contains(btn)) btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }, { signal: wheelSignal });
   });
   syncFormTone();
   const cityInput = container.querySelector('#post-city');

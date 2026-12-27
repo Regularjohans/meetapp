@@ -32,6 +32,14 @@ export function bindPostComments(card, post, user, ctx) {
   const send = form.querySelector('[type="submit"]');
   const sendError = panel.querySelector('[data-comment-send-error]');
   const current = () => card.isConnected && panel.isConnected;
+  const syncToggleLabel = () => {
+    const count = rows.length;
+    toggle.textContent = count ? `Comment · ${count}` : 'Comment';
+  };
+  const syncComposerHeight = () => {
+    composer.style.height = 'auto';
+    composer.style.height = `${Math.min(composer.scrollHeight, 110)}px`;
+  };
   const merge = incoming => [...new Map([...rows, ...incoming].map(row => [row.id, row])).values()]
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
 
@@ -40,11 +48,13 @@ export function bindPostComments(card, post, user, ctx) {
       const time = new Date(row.created_at);
       const label = Number.isFinite(time.getTime()) ? time.toLocaleString(undefined,
         { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-      return `<article class="post-comment-entry stack-sm" data-comment-id="${escapeHtml(row.id)}">
-        <div class="comments-header"><div class="comment-meta">${renderAvatar(row.display_name || 'Member', 'sm')}<strong>${escapeHtml(row.display_name || 'Member')}</strong>
+      const isOwn = row.author_id === user.id;
+      const isAuthor = Boolean(post.author_id && row.author_id === post.author_id);
+      return `<article class="post-comment-entry stack-sm${isOwn ? ' post-comment-own' : ''}" data-comment-id="${escapeHtml(row.id)}">
+        <div class="comments-header"><div class="comment-meta">${renderAvatar(row.display_name || 'Member', 'sm')}<strong>${escapeHtml(row.display_name || 'Member')}</strong>${isAuthor ? '<span class="joined-host-tag">Author</span>' : ''}
           <time class="hint" datetime="${escapeHtml(row.created_at)}">${escapeHtml(label)}</time></div>
           <details class="comment-menu"><summary aria-label="Comment options for ${escapeHtml(row.display_name || 'Member')}">${MORE_ICON}</summary>
-            <div class="comment-actions">${row.author_id === user.id
+            <div class="comment-actions">${isOwn
               ? `<button type="button" class="btn-link" data-comment-remove="${escapeHtml(row.id)}">Remove</button>`
               : `<button type="button" class="btn-link" data-comment-report="${escapeHtml(row.id)}">Report / Block</button>`}</div>
           </details></div><p class="comment-body">${escapeHtml(row.body)}</p></article>`;
@@ -74,7 +84,7 @@ export function bindPostComments(card, post, user, ctx) {
             await store.deletePostComment(id);
             if (dialog.isConnected) ctx.closeModal();
             if (!current()) return;
-            rows = rows.filter(row => row.id !== id); renderRows();
+            rows = rows.filter(row => row.id !== id); renderRows(); syncToggleLabel();
           } catch (error) {
             if (!dialog.isConnected) return;
             const message = dialog.querySelector('[role="alert"]');
@@ -96,7 +106,7 @@ export function bindPostComments(card, post, user, ctx) {
       const incoming = await store.listPostComments(post.id, { before, limit: PAGE_SIZE });
       if (!current()) return;
       if (!older) rows = [];
-      rows = merge(incoming); renderRows();
+      rows = merge(incoming); renderRows(); syncToggleLabel();
       earlier.classList.toggle('hidden', incoming.length < PAGE_SIZE);
     } catch (error) {
       if (!current()) return;
@@ -115,7 +125,7 @@ export function bindPostComments(card, post, user, ctx) {
     toggle.setAttribute('aria-expanded', String(open)); panel.classList.toggle('hidden', !open);
     if (open) loadComments();
   };
-  composer.oninput = () => { clientId = uuid(); sendError.classList.add('hidden'); };
+  composer.oninput = () => { clientId = uuid(); syncComposerHeight(); sendError.classList.add('hidden'); };
   form.onsubmit = async event => {
     event.preventDefault();
     const body = composer.value.trim();
@@ -124,8 +134,8 @@ export function bindPostComments(card, post, user, ctx) {
     try {
       const added = await store.addPostComment(post.id, body, clientId);
       if (!current()) return;
-      rows = merge([added]); renderRows();
-      if (composer.value.trim() === body) { composer.value = ''; clientId = uuid(); }
+      rows = merge([added]); renderRows(); syncToggleLabel();
+      if (composer.value.trim() === body) { composer.value = ''; syncComposerHeight(); clientId = uuid(); }
     } catch (error) {
       if (!current()) return;
       sendError.textContent = error.message || 'Could not send. Try again.'; sendError.classList.remove('hidden');

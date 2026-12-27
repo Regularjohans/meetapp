@@ -11,6 +11,22 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
     : navigate('comments', { activityId: note.activity_id, from: 'active', focusComments: !note.kind || note.kind === 'comment' });
   const engagement = note => note.kind === 'activity_liked' ? 'liked' : note.kind === 'activity_joined' ? 'joined' : null;
   const body = note => note.kind === 'activity_updated' ? (note.summary || note.body || 'Activity details updated') : (note.body || 'New comment');
+  const AVATAR_TONES = ['green', 'teal', 'amber', 'blue', 'plum', 'brown'];
+  const renderNoticeAvatar = (name) => {
+    const label = String(name || 'W').trim();
+    const initial = label ? label.charAt(0).toUpperCase() : 'W';
+    let hash = 0;
+    for (let i = 0; i < label.length; i++) hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
+    const tone = AVATAR_TONES[hash % AVATAR_TONES.length];
+    return `<span class="mini-avatar mini-avatar-sm avatar-tone-${tone}" aria-hidden="true">${escapeHtml(initial)}</span>`;
+  };
+  const noticeLabel = (note) => engagement(note)
+    ? (note.kind === 'activity_liked' ? 'Liked' : 'Joined')
+    : note.kind === 'activity_updated' ? 'Updated'
+      : note.kind === 'activity_created' ? 'New activity'
+        : note.kind === 'post_published' ? 'New post'
+          : note.kind === 'post_approval_requested' ? 'Approval'
+            : 'Comment';
   const line = note => engagement(note)
     ? `${note.actor_name || 'Someone'} ${engagement(note)} your activity.`
     : note.kind === 'activity_created' ? `${note.actor_name || 'Someone'} posted a new activity.`
@@ -42,8 +58,15 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
     if (list) {
       list.innerHTML = [...byActivity].map(([id, { latest, count }]) => `
         <button type="button" class="card-soft notification-row" data-notification-activity="${escapeHtml(id)}">
-          <strong>${escapeHtml(latest.activity_title || 'Activity')} · ${count} new</strong>
-          <span>${escapeHtml(line(latest))}</span>
+          ${renderNoticeAvatar(latest.actor_name || latest.activity_title || 'W')}
+          <span class="notification-row-body">
+            <span class="notification-row-head">
+              <strong>${escapeHtml(latest.activity_title || 'Activity')}</strong>
+              <span class="notification-new-badge">${count > 1 ? `${count} new` : escapeHtml(noticeLabel(latest))}</span>
+            </span>
+            <span class="notification-row-text">${escapeHtml(line(latest))}</span>
+          </span>
+          <span class="notification-row-chevron" aria-hidden="true">›</span>
         </button>`).join('');
       list.querySelectorAll('[data-notification-activity]').forEach(button => {
         button.onclick = () => open(byActivity.get(button.dataset.notificationActivity).latest);
