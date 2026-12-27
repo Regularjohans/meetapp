@@ -40,6 +40,7 @@ const MAIN_CATEGORY_TONE = {
   Outdoors: 'green',
   'Physical activity': 'teal',
   Indoors: 'plum',
+  'Food & Drink': 'amber',
   Social: 'blue',
   Creative: 'gold',
   'Animals / Pets': 'brown',

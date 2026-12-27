@@ -7,8 +7,8 @@ const ALIASES = {
   Sport: ['sports', 'exercise', 'idrett', 'trening', 'deporte', 'رياضة', 'ciyaaro', 'isboorti', 'کھیل'],
   Music: ['musikk', 'musik', 'música', 'موسيقى', 'muusig', 'موسیقی'],
   'Humane Help': ['helping', 'help others', 'community help'],
-  'Drink / Coffee': ['coffee', 'cafe', 'café', 'tea', 'drinks', 'kaffe', 'kafe', 'fika', 'قهوة', 'qaxwo', 'bun', 'کافی'],
-  Food: ['eat', 'eating', 'meal', 'restaurant', 'mat', 'spise', 'äta', 'comida', 'comer', 'طعام', 'أكل', 'cunto', 'کھانا'],
+  'Drink / Coffee': ['coffee', 'cafe', 'café', 'tea', 'drinks', 'kaffe', 'kafe', 'fika', 'قهوة', 'qaxwo', 'bun', 'کافی', 'food and drink'],
+  Food: ['eat', 'eating', 'meal', 'restaurant', 'mat', 'spise', 'äta', 'comida', 'comer', 'طعام', 'أكل', 'cunto', 'کھانا', 'food and drink'],
   Tea: ['te', 'té', 'شاي', 'shaah', 'چائے'],
   Dinner: ['middag', 'cena', 'عشاء', 'casho', 'رات کا کھانا'],
   Lunch: ['lunsj', 'almuerzo', 'غداء', 'qado', 'دوپہر کا کھانا'],
@@ -236,7 +236,7 @@ const TEAL_CATEGORIES = new Set([
 ]);
 
 const AMBER_CATEGORIES = new Set([
-  'Drink / Coffee', 'Food', 'Breakfast', 'Lunch', 'Dinner', 'Brunch', 'Cooking', 'Baking',
+  'Food & Drink', 'Drink / Coffee', 'Food', 'Breakfast', 'Lunch', 'Dinner', 'Brunch', 'Cooking', 'Baking',
   'Picnic', 'Barbecue', 'Tea', 'Ice cream', 'Bakery', 'Street food', 'Pub / Bar',
   'Coffee walk', 'Waffles', 'Pizza', 'Sushi', 'Tacos', 'Ramen', 'Tapas', 'Wine tasting',
   'Craft beer', 'Potluck', 'Farmers market', 'Hot chocolate',
@@ -440,7 +440,7 @@ export const QUICK_VIBE_FILTERS = [
 export const PICKER_TONE_TABS = [
   { key: '', tone: '', label: 'All' },
   { key: 'green', tone: 'green', label: 'Outdoors' },
-  { key: 'teal', tone: 'teal', label: 'Physical' },
+  { key: 'teal', tone: 'teal', label: 'Physical activity' },
   { key: 'plum', tone: 'plum', label: 'Indoors' },
   { key: 'amber', tone: 'amber', label: 'Food & Drink' },
   { key: 'blue', tone: 'blue', label: 'Social' },
@@ -454,14 +454,18 @@ const ACTIVITY_TONE_SECTIONS = [
   { tone: 'green', label: 'Outdoors', mainCategory: 'Outdoors' },
   { tone: 'teal', label: 'Physical activity', mainCategory: 'Physical activity' },
   { tone: 'plum', label: 'Indoors', mainCategory: 'Indoors' },
-  { tone: 'amber', label: 'Food & Drink', mainCategory: null, pinned: ['Drink / Coffee', 'Food'] },
+  { tone: 'amber', label: 'Food & Drink', mainCategory: 'Food & Drink', pinned: ['Drink / Coffee', 'Food'] },
   { tone: 'blue', label: 'Social', mainCategory: 'Social' },
   { tone: 'gold', label: 'Creative', mainCategory: 'Creative' },
   { tone: 'brown', label: 'Animals / Pets', mainCategory: 'Animals / Pets' },
   { tone: 'pink', label: 'Help', mainCategory: 'Help' },
   { tone: 'red', label: 'Urgent', mainCategory: 'Urgent' },
-  { tone: 'stone', label: 'Other', mainCategory: null },
+  { tone: 'stone', label: 'Other', mainCategory: 'Other' },
 ];
+
+export const MAIN_PICKER_CATEGORIES = new Set(
+  ACTIVITY_TONE_SECTIONS.map(s => s.mainCategory).filter(Boolean).map(c => c.toLowerCase())
+);
 
 const PROMOTED_VIBE_MAIN = new Set(['Outdoors', 'Indoors', 'Social', 'Creative']);
 
@@ -498,7 +502,7 @@ export function buildCategoryPickerSections(matchedCategories, activeTone = '') 
       }
     }
     const ordered = orderSectionCategories(categories, meta);
-    const mainCategory = meta.mainCategory && ordered.includes(meta.mainCategory) ? meta.mainCategory : null;
+    const mainCategory = meta.mainCategory || null;
     return ordered.length ? [{ key: activeTone, tone: activeTone, label: meta.label, mainCategory, categories: ordered }] : [];
   }
   const buckets = new Map(ACTIVITY_TONE_SECTIONS.map(s => [s.tone, []]));
@@ -515,7 +519,7 @@ export function buildCategoryPickerSections(matchedCategories, activeTone = '') 
     const bucket = buckets.get(section.tone);
     if (!bucket.length) continue;
     const ordered = orderSectionCategories(bucket, section);
-    const mainCategory = section.mainCategory && ordered.includes(section.mainCategory) ? section.mainCategory : null;
+    const mainCategory = section.mainCategory || null;
     sections.push({ key: section.tone, tone: section.tone, label: section.label, mainCategory, categories: ordered });
   }
   for (const group of metaGroups) {
