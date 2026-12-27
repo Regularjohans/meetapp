@@ -481,12 +481,18 @@ function bindLiveSignIn(container, ctx) {
 
 export function renderLiveSignInCard() {
   return `
-    <div id="live-signin-card" class="card stack-md">
-      <div>
-        <h2 class="activity-title">Welcome to Wanna Join?</h2>
-        <p class="hint" style="margin:4px 0 0;">Make a plan. Meet people.</p>
+    <div id="live-signin-card" class="card signin-hero-card stack-md">
+      <div class="signin-hero-head">
+        <img class="signin-brand-mark" src="./icons/icon-192.png" alt="" width="56" height="56" />
+        <h2 class="signin-hero-title">Welcome to Wanna Join?</h2>
+        <p class="signin-hero-sub">Make a plan. Meet people.</p>
+        <div class="signin-vibe-pills" aria-hidden="true">
+          <span class="pill pill-xs tone-green">Walk</span>
+          <span class="pill pill-xs tone-amber">Coffee</span>
+          <span class="pill pill-xs tone-plum">Board games</span>
+        </div>
       </div>
-      <label class="row-wrap" style="font-size:0.84rem;">
+      <label class="row-wrap signin-terms-box">
         <input type="checkbox" id="live-terms-agree" />
         <span>
           I am 18 or older and agree to the <a href="./legal/terms.html" target="_blank" rel="noopener">Terms &amp; Community Guidelines</a> and <a href="./legal/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.

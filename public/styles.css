@@ -1707,6 +1707,64 @@ details.compact-card[open] .post-headline {
 .oauth-google img { position: absolute; left: 16px; width: 20px; height: 20px; }
 .oauth-apple { background: #000; color: #fff; border: 1px solid #000; }
 .oauth-apple img { position: absolute; left: 8px; height: 44px; width: auto; }
+.signin-hero-card {
+  position: relative;
+  overflow: hidden;
+  padding: 24px 18px 20px;
+  background: linear-gradient(155deg, #E8F3EB 0%, #FAFBF9 46%, #FFFFFF 100%);
+  border-color: rgba(45, 90, 61, 0.22);
+  box-shadow: 0 10px 26px -14px rgba(36, 75, 50, 0.30);
+}
+.signin-hero-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--primary) 0%, var(--accent-teal) 52%, var(--accent-amber) 100%);
+}
+.signin-hero-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+.signin-brand-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  box-shadow: 0 6px 16px -4px rgba(31, 41, 35, 0.28);
+  margin-bottom: 4px;
+}
+.signin-hero-title {
+  margin: 0;
+  font-size: 1.24rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.signin-hero-sub {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+.signin-vibe-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.signin-terms-box {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(45, 90, 61, 0.14);
+  font-size: 0.83rem;
+  line-height: 1.42;
+  color: var(--text-muted);
+  cursor: pointer;
+}
 #live-signin-card .row-wrap { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
 #live-signin-card input[type="checkbox"] { flex: 0 0 auto; margin-top: 3px; }
 
