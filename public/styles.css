@@ -1776,6 +1776,92 @@ details.compact-card[open] .post-headline {
   font-weight: 600;
   color: var(--primary);
 }
+.saved-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.saved-filter-heart {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.saved-filter-btn:hover {
+  border-color: rgba(196, 36, 102, 0.35);
+  color: #C42466;
+}
+.saved-filter-btn.is-active {
+  background: #FFF1F5;
+  border-color: rgba(196, 36, 102, 0.42);
+  color: #C42466;
+}
+.saved-filter-btn.is-active .saved-filter-heart {
+  fill: #C42466;
+  stroke: #C42466;
+}
+.saved-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(196, 36, 102, 0.12);
+  color: #C42466;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.empty-create-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(45, 90, 61, 0.05);
+  border: 1px dashed rgba(45, 90, 61, 0.18);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.empty-create-guide strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 3px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 0.66rem;
+  font-weight: 700;
+  vertical-align: -1px;
+}
+.empty-guide-sep {
+  opacity: 0.45;
+  font-weight: 700;
+}
+.similar-activities-block {
+  margin-top: 6px;
+}
 .post-when-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;

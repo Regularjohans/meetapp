@@ -180,14 +180,33 @@ export function renderAvatar(name, size = 'sm') {
   return `<span class="mini-avatar mini-avatar-${size} avatar-tone-${tone}" aria-hidden="true">${escapeHtml(initial)}</span>`;
 }
 
+export function buildShareActivityMessage(activity, formatFriendly = formatFriendlyDate) {
+  const title = String(activity?.title || 'Wanna Join? activity').trim();
+  const when = formatActivitySchedule(activity, formatFriendly);
+  const place = [activity?.meeting_spot, activity?.city].filter(Boolean).join(' · ');
+  const maxPeople = Number(activity?.max_people);
+  let spotsLine = '';
+  if (Number.isFinite(maxPeople) && maxPeople > 0) {
+    const spotsLeft = Math.max(0, maxPeople - Number(activity?.participant_count || 0));
+    spotsLine = spotsLeft > 0
+      ? `👥 ${spotsLeft === 1 ? '1 spot left' : `${spotsLeft} spots left`}`
+      : '👥 Currently full';
+  }
+  return [
+    title,
+    when ? `📅 ${when}` : '',
+    place ? `📍 ${place}` : '',
+    spotsLine,
+    'Wanna join?',
+  ].filter(Boolean).join('\n');
+}
+
 export async function shareActivity(activity, ctx) {
   if (!activity?.id) return;
   const shareUrl = window.Capacitor?.isNativePlatform?.()
     ? `https://regularjohans.github.io/wannajoin/?activity=${encodeURIComponent(activity.id)}`
     : `${window.location.origin}${window.location.pathname}?activity=${encodeURIComponent(activity.id)}`;
-  const place = [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
-  const when = formatActivitySchedule(activity, formatFriendlyDate);
-  const shareText = `${[activity.title, when, place].filter(Boolean).join(' · ')} — Wanna join?`;
+  const shareText = buildShareActivityMessage(activity, formatFriendlyDate);
   if (navigator.share) {
     try {
       await navigator.share({ title: activity.title, text: shareText, url: shareUrl });
