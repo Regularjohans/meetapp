@@ -1,6 +1,7 @@
 import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, formatCardDateLabel, formatGroupCapacityLabel, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
+import { openModerationModal } from './moderation-modal.js';
 import { store } from '../store.js';
 import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone, searchCategories } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
@@ -925,6 +926,25 @@ export async function renderExplore(container, ctx) {
       });
     });
 
+    resultsEl.querySelectorAll('[data-report-activity]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = allUpcoming.find((x) => x.id === btn.dataset.reportActivity);
+        if (!act) return;
+        if (!user && !store.isDemoMode()) {
+          ctx.requireAuth('comments', { activityId: act.id, from: 'explore' });
+          return;
+        }
+        openModerationModal(ctx, {
+          targetType: 'activity',
+          targetId: act.id,
+          targetLabel: 'activity',
+          authorId: act.creator_id,
+          authorName: act.host_name,
+          onDone: () => renderExplore(container, ctx),
+        });
+      });
+    });
+
     const postPrefillBtn = resultsEl.querySelector('#btn-post-prefill');
     if (postPrefillBtn) {
       postPrefillBtn.addEventListener('click', () => {
@@ -1156,6 +1176,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
         <button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">Comment${a.comment_count ? ` · ${a.comment_count}` : ''}</button>
         <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-activity="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share</span></button>
         ${renderActivityOwnerActions(a, userId)}
+        ${!isHost ? `<button type="button" class="btn-link report-action-link" data-report-activity="${escapeHtml(a.id)}">Report / Block</button>` : ''}
       </div>
     </div>
     </details>
