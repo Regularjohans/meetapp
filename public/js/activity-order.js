@@ -215,3 +215,39 @@ export function partitionMeetups(activities, now = Date.now()) {
     history: mine.filter(activity => !isUpcoming(activity)).sort((a, b) => activityStart(b) - activityStart(a)),
   };
 }
+
+const COST_TAGS = new Set(['Free', 'Fee']);
+const LEVEL_TAGS = new Set(['Beginner', 'All levels', 'Intermediate', 'Advanced']);
+
+export function getActivityPracticalMeta(categories = []) {
+  const list = Array.isArray(categories) ? categories.filter(Boolean) : [];
+  let cost = '';
+  let level = '';
+  const displayCategories = [];
+  for (const tag of list) {
+    if (!cost && COST_TAGS.has(tag)) {
+      cost = tag;
+    } else if (!level && LEVEL_TAGS.has(tag)) {
+      level = tag;
+    } else {
+      displayCategories.push(tag);
+    }
+  }
+  const summaryParts = [cost, level].filter(Boolean);
+  return {
+    cost,
+    level,
+    displayCategories: displayCategories.length ? displayCategories : list,
+    summaryParts,
+    hasDistinctSummary: displayCategories.length > 0 && summaryParts.length > 0,
+  };
+}
+
+export function formatGroupCapacityLabel({ count = 0, max = 0 } = {}) {
+  const c = Math.max(0, Number(count) || 0);
+  const m = Math.max(0, Number(max) || 0);
+  if (m > 0 && c >= m) return `Full · ${c}/${m}`;
+  if (m > 0 && m - c === 1) return `${c}/${m} · 1 spot left`;
+  if (m > 0) return `${c}/${m} going`;
+  return `${c} going`;
+}
