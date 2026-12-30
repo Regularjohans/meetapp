@@ -3140,6 +3140,8 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .compact-card .booking-footer .pill { max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .compact-card-body .host-line { flex-wrap: wrap; }
 .post-actions, .content-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-action-link { font-size: 0.82rem; color: var(--text-muted); }
+.report-action-link:hover, .report-action-link:focus-visible { color: var(--danger); }
 .post-comments { padding-top: 12px; border-top: 1px solid var(--border); }
 .post-comment-entry { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .86rem; }
 .post-comment-own { background: rgba(45, 90, 61, 0.045); border-radius: 10px; padding: 8px 10px; }
