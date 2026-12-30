@@ -1,4 +1,5 @@
 import { cleanOAuthQueryAndHash } from './activity-links.js';
+import { uuid } from './constants.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { authRedirectUrl, isAuthCallback, isNativeApp } from './auth.js';
 import { activityChanges, normalizeNewActivity } from './activity-data.js';
@@ -868,15 +869,42 @@ export class LiveStore {
     return true;
   }
 
-  async reportContent({ targetType, targetId, reason, details = '' }) {
+  async reportContent({ targetType, targetId, reason, details = '', reportedUserId = null, screenshotFile = null }) {
     if (!this.user) throw new Error('Please sign in first.');
     await this.#prepareProfile();
+    let screenshotPath = null;
+    if (screenshotFile) {
+      if (screenshotFile.size > 5 * 1024 * 1024) {
+        throw new Error('Screenshot must be 5 MB or smaller.');
+      }
+      const extMap = {
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'image/heic': 'heic',
+        'image/heif': 'heif',
+        'image/jpeg': 'jpg',
+      };
+      const ext = extMap[screenshotFile.type] || 'jpg';
+      const path = `${this.user.id}/${uuid()}.${ext}`;
+      const { error: uploadError } = await this.supabase.storage
+        .from('report-evidence')
+        .upload(path, screenshotFile, {
+          contentType: screenshotFile.type || 'image/jpeg',
+          upsert: false,
+        });
+      if (uploadError) {
+        throw new Error('Could not upload screenshot. Please try a smaller image or submit without one.');
+      }
+      screenshotPath = path;
+    }
     const { error } = await this.supabase.from('content_reports').insert({
       reporter_id: this.user.id,
       target_type: targetType,
       target_id: String(targetId),
       reason,
       details: String(details || '').trim(),
+      reported_user_id: reportedUserId || null,
+      screenshot_path: screenshotPath,
     });
     if (error) throw error;
     return true;

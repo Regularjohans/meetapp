@@ -966,7 +966,7 @@ export class DemoStore {
     return true;
   }
 
-  async reportContent({ targetType, targetId, reason, details = '' }) {
+  async reportContent({ targetType, targetId, reason, details = '', reportedUserId = null, screenshotFile = null }) {
     if (!Array.isArray(this.state.content_reports)) this.state.content_reports = [];
     this.state.content_reports.push({
       id: uuid(),
@@ -975,6 +975,8 @@ export class DemoStore {
       target_id: targetId,
       reason,
       details: String(details || '').trim(),
+      reported_user_id: reportedUserId || null,
+      screenshot_name: screenshotFile?.name || null,
       created_at: new Date().toISOString(),
     });
     this.save();

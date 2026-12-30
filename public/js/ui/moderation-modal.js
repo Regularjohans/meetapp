@@ -33,6 +33,18 @@ export function openModerationModal(ctx, { targetType, targetId, targetLabel, au
         ></textarea>
       </div>
 
+      <div class="field">
+        <label class="label" for="report-screenshot">Optional screenshot</label>
+        <input
+          id="report-screenshot"
+          class="input"
+          name="screenshot"
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/heic,image/heif,image/*"
+        />
+        <span class="hint compact-copy">PNG, JPG, or WebP up to 5 MB.</span>
+      </div>
+
       <div class="row-between">
         <button type="button" class="btn btn-outline btn-sm" id="mod-cancel">Cancel</button>
         <button type="submit" class="btn btn-primary btn-sm">Submit Report</button>
@@ -62,12 +74,27 @@ export function openModerationModal(ctx, { targetType, targetId, targetLabel, au
     const form = e.target;
     const submitBtn = form.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
+    const screenshotFile = form.screenshot?.files?.[0] || null;
+    if (screenshotFile) {
+      if (screenshotFile.type && !screenshotFile.type.startsWith('image/')) {
+        ctx.showToast('Please choose an image file (PNG, JPG, or WebP).', true);
+        submitBtn.disabled = false;
+        return;
+      }
+      if (screenshotFile.size > 5 * 1024 * 1024) {
+        ctx.showToast('Screenshot must be 5 MB or smaller.', true);
+        submitBtn.disabled = false;
+        return;
+      }
+    }
     try {
       await store.reportContent({
         targetType,
         targetId,
         reason: form.reason.value,
         details: form.details.value,
+        reportedUserId: authorId || null,
+        screenshotFile,
       });
       ctx.closeModal();
       ctx.showToast('Report submitted. Thank you for keeping Wanna Join? safe.');
