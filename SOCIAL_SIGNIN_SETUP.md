@@ -1,8 +1,14 @@
-# Google and Apple sign-in — build 10 delivered to testers
+# Google and Apple sign-in
 
 The app now offers only **Continue with Google** and **Continue with Apple**. The same button creates an account on first use and signs in on later use. There are no app passwords, magic links, email codes, or app confirmation emails. Google and Apple may still require their normal account authentication. The existing 18+ / Terms agreement remains. The button logos are official provider artwork; the bundled Google button font is a 4.2 KB subset.
 
-## Release status — 20 December 2026
+## Current reviewer check — 30 December 2026
+
+A fresh sign-in to the authorized Google review account and the public Wanna Join web app's OAuth return, Activities and Profile were verified. Both private Google Play app-access entries and Apple's private review-access fields were updated and saved. Keep review sign-in details only in the stores' private fields; do not copy them into source, logs or public metadata. Gmail's Send mail as display name is **Wanna Join Support**.
+
+Current release state: Apple **1.0 (24) was submitted and is Waiting for Review**, verified 30 December at 22:12 Europe/Oslo. It adds an SDK-required location purpose string after Apple's processing check of build 23; it does not enable background location. The saved review notes and private access fields are current, the prior build-18 walkthrough remains accurately labeled, and automatic release after approval is preserved. Android **1.0.22 (23)**, Data Safety and private access are saved with pre-review checks complete, but **Google has not been submitted**: its combined pending package includes the old Friends draft, which Johan instructed us to leave untouched. Read `STORE_LAUNCH_GUIDE.md` for exact submission state and evidence. The successful web OAuth check does not establish current native cold-launch/return, deletion or physical notification delivery.
+
+## Historical release status — 20 December 2026
 
 The delivered internal-test build 10 releases are Android **1.0.9 (10)** (`app.meetapp.mobile`) and iOS **1.0 (10)** (`app.wannajoin.mobile`, App Store Connect app `6849314407`). Both providers are configured. The candidate includes Activities / Posts / Meetups navigation, profile at the top, public activity comments, likes, editable activities, optional visible meetup pins and activity notifications. It keeps the same Google/Apple login flow.
 
@@ -10,7 +16,7 @@ Android 1.0.9 (10) is available to Google Play internal testers as release 5, ve
 
 The owner reported successful Google sign-in and posting on Android build 7; Julie reported successful Apple sign-in, seeing that post and joining on iPhone build 7 on 20 December. That is completed testing evidence for those flows. It does not establish build 10 physical-device testing, meetup completion, disposable-account deletion, cancellation/cold-launch variants or background notification delivery.
 
-A tested dedicated Google reviewer account is still needed. The Antigravity CLI inquiry failed before reaching its agent, so it did not verify a Google account; its old app email/password handoff is unsuitable. The old app email/password credentials do not work in the current social-login interface. Apple’s physical-iPhone recording request remains outstanding. No replacement recording has been supplied in the local handoff.
+Historical limitation, superseded by the verified 30 December Google/web OAuth check above: a tested dedicated Google reviewer account was still needed. The Antigravity CLI inquiry failed before reaching its agent, so it did not verify a Google account; its old app email/password handoff was unsuitable for the social-login interface. The historical physical-iPhone recording request must be checked against the current Apple review conversation; this document does not claim a replacement recording was supplied.
 
 ## Provider configuration
 
