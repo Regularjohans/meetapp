@@ -263,6 +263,7 @@ export async function renderActive(container, ctx) {
 
 function meetupCard(a, uid, past = false, expanded = false, canShare = false, post = null, isNextUp = false) {
   const mine = a.my_participation;
+  const isHost = Boolean(uid && a.creator_id === uid);
   const confirmed = Boolean(mine.met_confirmed_at);
   const activePeople = (a.participants || [])
     .filter(p => !['left', 'walked_away'].includes(p.status))
@@ -316,11 +317,14 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
         <div class="meetup-badges-row">
           <span class="pill pill-xs ${statusTone}">${statusLabel}</span>
           ${!isNextUp && startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
+          <span class="meetup-updates-badge hidden" data-comment-badge="${escapeHtml(a.id)}"></span>
         </div>
       </div>
     </summary>
     <div class="compact-card-body stack-sm">
     ${spotRow}
+    ${a.description ? `<div class="meetup-instructions"><span class="meetup-instructions-label">Meeting details</span><p class="card-description">${escapeHtml(a.description)}</p></div>` : ''}
+    ${tile.isFlexible ? '<p class="flex-time-hint">Flexible time — agree on the exact time in comments.</p>' : ''}
     ${activePeople.length ? `<div class="card-joined-block">
       <div class="card-joined-heading">${escapeHtml(joinedHeading)}</div>
       <div class="card-joined-list">
@@ -348,7 +352,11 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
       </div>
     </details>
     <div class="row-between">
-      ${a.status === 'open' ? `<button class="btn-link" data-leave="${escapeHtml(a.id)}">Leave activity</button>` : `<button class="btn-link" data-end="${escapeHtml(a.id)}">End meetup early</button>`}
+      ${a.status === 'open'
+        ? (isHost
+            ? `<button type="button" class="btn-link report-action-link" data-delete-activity="${escapeHtml(a.id)}">Cancel activity</button>`
+            : `<button type="button" class="btn-link" data-leave="${escapeHtml(a.id)}">Leave meetup</button>`)
+        : `<button type="button" class="btn-link" data-end="${escapeHtml(a.id)}">End meetup early</button>`}
       <button class="btn-link" data-report="${escapeHtml(a.id)}">Report a problem</button>
     </div>
     </div>
@@ -364,9 +372,6 @@ function historyCard(a, uid, canShare, post, expanded) {
   const tile = getActivityTimeTile(a);
   const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'weekend' ? 'Any time this weekend' : flexMode === 'week' ? 'Any time this week' : flexMode === 'month' ? 'Any time this month' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
-  const distKm = !past ? userDistanceKm(a, getAreaFilter()) : null;
-  const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
-  const placeWithDist = [place, distLabel ? `${distLabel} away` : ''].filter(Boolean).join(' · ');
   const mapLink = renderOpenInMapsLink(a);
   const spotRow = mapLink
     ? `<div class="card-spot-row">${place ? `<p class="card-meta compact-copy">${escapeHtml(place)}</p>` : '<span></span>'}<div class="inline-action-links">${mapLink}</div></div>`
@@ -380,12 +385,16 @@ function historyCard(a, uid, canShare, post, expanded) {
       </div>
       <div class="booking-body">
         <div class="booking-title">${escapeHtml(a.title)}</div>
-        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}${distLabel ? ` · <span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>
-        <span class="pill pill-xs pill-neutral">${label}${canShare ? ' · Share an experience' : ''}</span>
+        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}</div>
+        <div class="meetup-badges-row">
+          <span class="pill pill-xs pill-neutral">${label}${canShare ? ' · Share an experience' : ''}</span>
+          <span class="meetup-updates-badge hidden" data-comment-badge="${escapeHtml(a.id)}"></span>
+        </div>
       </div>
     </summary>
     <div class="compact-card-body stack-sm">
     ${spotRow}
+    ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
     <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button><button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-host-again="${escapeHtml(a.id)}">${REPEAT_ICON}<span>Host again</span></button>${renderActivityOwnerActions(a, uid)}</div>
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}

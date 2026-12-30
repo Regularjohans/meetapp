@@ -54,6 +54,12 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
       el.textContent = count > 99 ? '99+' : String(count);
       el.classList.toggle('hidden', !count);
     });
+    document.querySelectorAll('[data-comment-badge]').forEach(el => {
+      if (!el.dataset?.commentBadge) return;
+      const count = byActivity.get(el.dataset.commentBadge)?.count || 0;
+      el.textContent = count === 1 ? '1 update' : `${count > 99 ? '99+' : count} updates`;
+      el.classList.toggle('hidden', !count);
+    });
     const list = document.getElementById('meetup-notices');
     if (list) {
       list.innerHTML = [...byActivity].map(([id, { latest, count }]) => `
