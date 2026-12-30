@@ -7,6 +7,13 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+function isOwnedReportEvidencePath(path, uid) {
+  if (typeof path !== 'string' || path.includes('\\')) return false;
+  const parts = path.split('/');
+  return parts.length === 2 && parts[0] === uid
+    && parts[1] !== '' && parts[1] !== '.' && parts[1] !== '..';
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -74,7 +81,11 @@ Deno.serve(async (req) => {
       .not('screenshot_path', 'is', null);
     if (userReportsError) throw userReportsError;
     for (const row of userReports || []) {
-      if (row?.screenshot_path) evidencePaths.add(row.screenshot_path);
+      // Report fields are client supplied. Never let them authorize service-role
+      // deletion of another account's object, including legacy invalid rows.
+      if (isOwnedReportEvidencePath(row?.screenshot_path, uid)) {
+        evidencePaths.add(row.screenshot_path);
+      }
     }
     let evidenceOffset = 0;
     while (true) {
@@ -83,7 +94,10 @@ Deno.serve(async (req) => {
         .list(uid, { limit: 100, offset: evidenceOffset });
       if (listError) throw listError;
       const items = (listed || []).filter((item) => item?.name);
-      for (const item of items) evidencePaths.add(`${uid}/${item.name}`);
+      for (const item of items) {
+        const path = `${uid}/${item.name}`;
+        if (isOwnedReportEvidencePath(path, uid)) evidencePaths.add(path);
+      }
       if (items.length < 100) break;
       evidenceOffset += 100;
     }

@@ -6,9 +6,10 @@ import vm from 'node:vm';
 const source = (await readFile(new URL('../supabase/functions/delete-account/index.ts', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/gm, '');
 
-function fixture({ partsError = null, flagsError = null, storageError = null, reportsError = null, evidenceListError = null, evidenceRows = [], evidenceFiles = [], authorized = true, revokeError = null, signOutError = null, manualRevocation = false, googleRevocationError = null, googleManualRevocation = false } = {}) {
+function fixture({ partsError = null, flagsError = null, storageError = null, reportsError = null, evidenceListError = null, evidenceRemoveError = null, evidenceRows = [], evidenceFiles = [], authorized = true, revokeError = null, signOutError = null, manualRevocation = false, googleRevocationError = null, googleManualRevocation = false } = {}) {
   let handler, deleted = false;
   const removed = [];
+  const evidenceListOffsets = [];
   const admin = {
     from(table) {
       const query = {
@@ -29,8 +30,16 @@ function fixture({ partsError = null, flagsError = null, storageError = null, re
     },
     storage: {
       from: (bucket) => ({
-        list: async () => bucket === 'report-evidence' ? { data: evidenceFiles, error: evidenceListError } : { data: [], error: null },
-        remove: async (paths) => { removed.push(...paths); return { error: storageError }; },
+        list: async (prefix, { limit, offset }) => {
+          if (bucket !== 'report-evidence') return { data: [], error: null };
+          assert.equal(prefix, 'test-user');
+          evidenceListOffsets.push(offset);
+          return { data: evidenceFiles.slice(offset, offset + limit), error: evidenceListError };
+        },
+        remove: async (paths) => {
+          removed.push(...paths);
+          return { error: bucket === 'report-evidence' ? evidenceRemoveError : storageError };
+        },
       }),
     },
     auth: { admin: { signOut: async () => ({ error: signOutError }), deleteUser: async () => { deleted = true; return { error: null }; } } },
@@ -43,7 +52,7 @@ function fixture({ partsError = null, flagsError = null, storageError = null, re
     revokeAppleSignIn: async () => { if (revokeError) throw revokeError; return { manualRevocation }; },
     Response, Set, JSON,
   });
-  return { handler, removed, wasDeleted: () => deleted };
+  return { handler, removed, evidenceListOffsets, wasDeleted: () => deleted };
 }
 
 for (const failure of ['partsError', 'flagsError', 'storageError']) {
@@ -104,6 +113,49 @@ test('successful account deletion removes private report-evidence screenshots to
   assert.equal(f.wasDeleted(), true);
   assert.deepEqual(f.removed, ['normal.jpg', 'test-user/report-1.png', 'test-user/orphan.jpg']);
 });
+
+test('account deletion ignores foreign and malformed report screenshot paths', async () => {
+  const unownedPaths = [
+    'different-user/private-evidence.png',
+    'test-user-extra/private-evidence.png',
+    'test-user/../different-user/private-evidence.png',
+    'test-user/nested/evidence.png',
+    'test-user/..',
+    'test-user/.',
+    'test-user/',
+    'test-user/..\\different-user\\evidence.png',
+  ];
+  const f = fixture({
+    evidenceRows: [
+      ...unownedPaths.map((screenshot_path) => ({ screenshot_path })),
+      { screenshot_path: 'test-user/owned.png' },
+    ],
+    evidenceFiles: [{ name: 'orphan.jpg' }, { name: '../different-user/evidence.png' }],
+  });
+  const response = await f.handler(new Request('https://example.com/delete-account', { method: 'POST' }));
+  assert.equal(response.status, 200);
+  assert.equal(f.wasDeleted(), true);
+  assert.deepEqual(f.removed, ['normal.jpg', 'test-user/owned.png', 'test-user/orphan.jpg']);
+});
+
+test('account deletion removes owned orphan screenshots across storage list pages', async () => {
+  const evidenceFiles = Array.from({ length: 205 }, (_, i) => ({ name: `orphan-${i}.png` }));
+  const f = fixture({ evidenceFiles });
+  const response = await f.handler(new Request('https://example.com/delete-account', { method: 'POST' }));
+  assert.equal(response.status, 200);
+  assert.equal(f.wasDeleted(), true);
+  assert.deepEqual(f.evidenceListOffsets, [0, 100, 200]);
+  assert.deepEqual(f.removed, ['normal.jpg', ...evidenceFiles.map((item) => `test-user/${item.name}`)]);
+});
+
+for (const failure of ['reportsError', 'evidenceListError', 'evidenceRemoveError']) {
+  test(`account deletion stops before auth deletion when ${failure} occurs`, async () => {
+    const f = fixture({ [failure]: new Error('Unavailable'), evidenceFiles: [{ name: 'orphan.jpg' }] });
+    const response = await f.handler(new Request('https://example.com/delete-account', { method: 'POST' }));
+    assert.equal(response.status, 500);
+    assert.equal(f.wasDeleted(), false);
+  });
+}
 
 test('missing Google token does not block deleting the actual account', async () => {
   const f=fixture({googleManualRevocation:true});
