@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatCardDateLabel, formatDateFilterLabel, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatCardDateLabel, formatDateFilterLabel, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
 import { formatFriendlyDate } from '../public/js/constants.js';
 import { buildActivityIcs } from '../public/js/ui/activity-actions.js';
 
@@ -208,4 +208,41 @@ test('getMeetupStatusMeta gives expired meetups clear final statuses', () => {
   for (const state of [endedConfirmed, endedWithOthers, endedCheckedIn, endedSolo]) {
     assert.doesNotMatch(state.label, /Waiting for someone to join|Ready to meet|Waiting for confirmation/i);
   }
+});
+
+test('formatGroupCapacityLabel uses explicit going/left/full wording instead of bare ratios', () => {
+  assert.equal(formatGroupCapacityLabel({ count: 2, max: 4 }), '2/4 going');
+  assert.equal(formatGroupCapacityLabel({ count: 3, max: 4 }), '3/4 · 1 spot left');
+  assert.equal(formatGroupCapacityLabel({ count: 1, max: 2 }), '1/2 · 1 spot left');
+  assert.equal(formatGroupCapacityLabel({ count: 4, max: 4 }), 'Full · 4/4');
+  assert.equal(formatGroupCapacityLabel({ count: 2, max: 0 }), '2 going');
+});
+
+test('getActivityPracticalMeta separates cost and level tags from main activity pills', () => {
+  const mixed = getActivityPracticalMeta(['Walking', 'Free', 'Beginner', 'Coffee']);
+  assert.deepEqual(mixed, {
+    cost: 'Free',
+    level: 'Beginner',
+    displayCategories: ['Walking', 'Coffee'],
+    summaryParts: ['Free', 'Beginner'],
+    hasDistinctSummary: true,
+  });
+
+  const onlyCostAndLevel = getActivityPracticalMeta(['Fee', 'Intermediate']);
+  assert.deepEqual(onlyCostAndLevel, {
+    cost: 'Fee',
+    level: 'Intermediate',
+    displayCategories: ['Fee', 'Intermediate'],
+    summaryParts: ['Fee', 'Intermediate'],
+    hasDistinctSummary: false,
+  });
+
+  const none = getActivityPracticalMeta(['Board games', 'Coffee']);
+  assert.deepEqual(none, {
+    cost: '',
+    level: '',
+    displayCategories: ['Board games', 'Coffee'],
+    summaryParts: [],
+    hasDistinctSummary: false,
+  });
 });

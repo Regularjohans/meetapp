@@ -1,5 +1,5 @@
 import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, formatCardDateLabel, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
+import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, formatCardDateLabel, formatGroupCapacityLabel, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { store } from '../store.js';
 import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone, searchCategories } from '../categories.js';
@@ -1061,6 +1061,11 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   const full = a.participant_count >= a.max_people;
   const spotsLeft = Math.max(0, a.max_people - a.participant_count);
   const cats = getActivityCategories(a);
+  const practical = getActivityPracticalMeta(cats);
+  const shownCats = practical.displayCategories.slice(0, 2);
+  const hiddenCatCount = Math.max(0, practical.displayCategories.length - shownCats.length);
+  const capacityLabel = formatGroupCapacityLabel({ count: a.participant_count, max: a.max_people });
+  const expandedFacts = [formatActivitySchedule(a, formatFriendlyDate), ...practical.summaryParts].filter(Boolean).join(' · ');
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   const spotLine = `${escapeHtml(a.meeting_spot || a.city)}${a.meeting_spot && a.city ? ` · ${escapeHtml(a.city)}` : ''}`;
   const distKm = userDistanceKm(a, areaFilter);
@@ -1095,30 +1100,32 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
         <h3 class="booking-title">${escapeHtml(a.title)}</h3>
         ${cardDate ? `<div class="booking-date-line">${escapeHtml(cardDate)}</div>` : ''}
         <div class="booking-spot">${spotLine}${distLabel ? ` · <span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>
+        ${practical.hasDistinctSummary ? `<div class="booking-practical-meta">${escapeHtml(practical.summaryParts.join(' · '))}</div>` : ''}
         ${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
         <div class="booking-footer">
           <div class="row-wrap" style="gap:4px;">
-            ${cats.slice(0, 2)
+            ${shownCats
               .map(
                 (c) =>
                   `<span class="pill pill-xs tone-${getCategoryTone(c)}">${escapeHtml(c)}</span>`
               )
               .join('')}
-            ${cats.length > 2 ? `<span class="card-more-tags">+${cats.length - 2}</span>` : ''}
+            ${hiddenCatCount > 0 ? `<span class="card-more-tags">+${hiddenCatCount}</span>` : ''}
           </div>
           ${isHost
             ? '<span class="card-status-pill card-status-hosting">Hosting</span>'
             : joined
               ? '<span class="card-status-pill card-status-joined"><span aria-hidden="true">✓</span> Joined</span>'
               : full
-                ? '<span class="card-status-pill card-status-full">Full</span>'
+                ? `<span class="card-status-pill card-status-full">${escapeHtml(capacityLabel)}</span>`
                 : spotsLeft === 1
-                  ? '<span class="card-status-pill spots-urgent-pill"><span class="spots-urgent-dot" aria-hidden="true"></span>1 spot left</span>'
-                  : `<span class="hint card-spots-open">${spotsLeft} spots left</span>`}
+                  ? `<span class="card-status-pill spots-urgent-pill"><span class="spots-urgent-dot" aria-hidden="true"></span>${escapeHtml(capacityLabel)}</span>`
+                  : `<span class="hint card-spots-open">${escapeHtml(capacityLabel)}</span>`}
         </div>
       </div>
     </summary>
     <div class="compact-card-body stack-sm">
+      ${expandedFacts ? `<div class="card-facts-row">${escapeHtml(expandedFacts)}</div>` : ''}
       ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
       ${tile.isFlexible ? '<p class="flex-time-hint">Flexible time — agree on the exact time in comments.</p>' : ''}
       ${joinedPeople.length

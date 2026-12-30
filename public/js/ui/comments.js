@@ -1,5 +1,5 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
-import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity } from '../activity-order.js';
+import { activityStart, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity } from '../activity-order.js';
 import { DEFAULT_DOCUMENT_META, applyDocumentMeta, buildActivityPreviewMeta, buildActivityUrl } from '../activity-links.js';
 import { formatDistanceKm, getAreaFilter, userDistanceKm } from '../distance-filter.js';
 import { store } from '../store.js';
@@ -114,6 +114,7 @@ export async function renderComments(container, ctx) {
     const canJoin = currentActivity && !isJoined;
     const full = activity.participant_count >= activity.max_people;
     const spotsLeft = Math.max(0, (activity.max_people || 0) - (activity.participant_count || 0));
+    const capacityLabel = formatGroupCapacityLabel({ count: activity.participant_count, max: activity.max_people });
     const startsSoon = currentActivity && !flexMode ? (activityStart(activity) <= Date.now() ? 'Happening now' : formatStartsSoon(activity)) : '';
     const dateSubLine = flexMode === 'today'
       ? 'Any time today · settle time in comments'
@@ -133,10 +134,10 @@ export async function renderComments(container, ctx) {
         : !currentActivity
           ? '<span class="pill pill-xs pill-neutral">Ended</span>'
           : full
-            ? '<span class="card-status-pill card-status-full">Full</span>'
+            ? `<span class="card-status-pill card-status-full">${escapeHtml(capacityLabel)}</span>`
             : spotsLeft === 1
-              ? '<span class="card-status-pill spots-urgent-pill"><span class="spots-urgent-dot" aria-hidden="true"></span>1 spot left</span>'
-              : `<span class="hint card-spots-open">${spotsLeft} spots left</span>`;
+              ? `<span class="card-status-pill spots-urgent-pill"><span class="spots-urgent-dot" aria-hidden="true"></span>${escapeHtml(capacityLabel)}</span>`
+              : `<span class="hint card-spots-open">${escapeHtml(capacityLabel)}</span>`;
     const activePeople = (activity.participants || [])
       .filter(p => !['left', 'walked_away'].includes(p.status))
       .sort((x, y) => Number(y.user_id === activity.creator_id) - Number(x.user_id === activity.creator_id));
@@ -148,6 +149,8 @@ export async function renderComments(container, ctx) {
       ? `<div class="card-spot-row">${spotLine ? `<p class="card-meta compact-copy">${escapeHtml(spotLine)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
       : '';
     const cats = (activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean);
+    const practical = getActivityPracticalMeta(cats);
+    const detailFacts = practical.summaryParts.join(' · ');
     const activityCard = container.querySelector('#comments-activity');
     const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(activity);
     activityCard.className = `card stack-md card-tone-${primaryTone}`;
@@ -172,6 +175,7 @@ export async function renderComments(container, ctx) {
           </div></details>` : '<span></span>'}
       </div>
       ${spotRow}
+      ${detailFacts ? `<div class="card-facts-row">${escapeHtml(detailFacts)}</div>` : ''}
       ${activity.description ? `<p class="comment-body">${escapeHtml(activity.description)}</p>` : ''}
       ${cats.length ? `<div class="row-wrap card-tags">${cats.map(category => `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(category)}" data-filter-category="${escapeHtml(category)}" title="See all ${escapeHtml(category)} activities">${escapeHtml(category)}</button>`).join('')}</div>` : ''}
       ${activePeople.length
