@@ -65,6 +65,35 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Delete any private report-evidence screenshots uploaded by this user
+    const evidencePaths = new Set();
+    const { data: userReports, error: userReportsError } = await admin
+      .from('content_reports')
+      .select('screenshot_path')
+      .eq('reporter_id', uid)
+      .not('screenshot_path', 'is', null);
+    if (userReportsError) throw userReportsError;
+    for (const row of userReports || []) {
+      if (row?.screenshot_path) evidencePaths.add(row.screenshot_path);
+    }
+    let evidenceOffset = 0;
+    while (true) {
+      const { data: listed, error: listError } = await admin.storage
+        .from('report-evidence')
+        .list(uid, { limit: 100, offset: evidenceOffset });
+      if (listError) throw listError;
+      const items = (listed || []).filter((item) => item?.name);
+      for (const item of items) evidencePaths.add(`${uid}/${item.name}`);
+      if (items.length < 100) break;
+      evidenceOffset += 100;
+    }
+    if (evidencePaths.size > 0) {
+      const { error: removeEvidenceError } = await admin.storage
+        .from('report-evidence')
+        .remove([...evidencePaths]);
+      if (removeEvidenceError) throw removeEvidenceError;
+    }
+
     const body = await req.json().catch(() => ({}));
     const google = await revokeGoogleSignIn(body?.google_access_token, userData.user);
     const apple = await revokeAppleSignIn(admin, userData.user);

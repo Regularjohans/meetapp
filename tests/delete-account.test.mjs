@@ -6,22 +6,33 @@ import vm from 'node:vm';
 const source = (await readFile(new URL('../supabase/functions/delete-account/index.ts', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/gm, '');
 
-function fixture({ partsError = null, flagsError = null, storageError = null, authorized = true, revokeError = null, signOutError = null, manualRevocation = false, googleRevocationError = null, googleManualRevocation = false } = {}) {
+function fixture({ partsError = null, flagsError = null, storageError = null, reportsError = null, evidenceListError = null, evidenceRows = [], evidenceFiles = [], authorized = true, revokeError = null, signOutError = null, manualRevocation = false, googleRevocationError = null, googleManualRevocation = false } = {}) {
   let handler, deleted = false;
   const removed = [];
   const admin = {
     from(table) {
       const query = {
         select() { return this; }, in() { return this; },
-        eq() { return table === 'participants' ? this : Promise.resolve({ data: [{ activity_id: 'flagged' }], error: flagsError }); },
-        not() { return Promise.resolve({ error: partsError, data: [
-          { activity_id: 'normal', checkin_photo_path: 'normal.jpg' },
-          { activity_id: 'flagged', checkin_photo_path: 'flagged.jpg' },
-        ] }); },
+        eq() {
+          if (table === 'participants' || table === 'content_reports') return this;
+          return Promise.resolve({ data: [{ activity_id: 'flagged' }], error: flagsError });
+        },
+        not() {
+          if (table === 'content_reports') return Promise.resolve({ error: reportsError, data: evidenceRows });
+          return Promise.resolve({ error: partsError, data: [
+            { activity_id: 'normal', checkin_photo_path: 'normal.jpg' },
+            { activity_id: 'flagged', checkin_photo_path: 'flagged.jpg' },
+          ] });
+        },
       };
       return query;
     },
-    storage: { from: () => ({ remove: async (paths) => { removed.push(...paths); return { error: storageError }; } }) },
+    storage: {
+      from: (bucket) => ({
+        list: async () => bucket === 'report-evidence' ? { data: evidenceFiles, error: evidenceListError } : { data: [], error: null },
+        remove: async (paths) => { removed.push(...paths); return { error: storageError }; },
+      }),
+    },
     auth: { admin: { signOut: async () => ({ error: signOutError }), deleteUser: async () => { deleted = true; return { error: null }; } } },
   };
   const userClient = { auth: { getUser: async () => ({ data: { user: authorized ? { id: 'test-user' } : null } }) } };
@@ -82,6 +93,17 @@ test('legacy Apple accounts can delete data and receive manual revocation instru
   assert.equal(f.wasDeleted(), true);
 });
 
+
+test('successful account deletion removes private report-evidence screenshots too', async () => {
+  const f = fixture({
+    evidenceRows: [{ screenshot_path: 'test-user/report-1.png' }],
+    evidenceFiles: [{ name: 'report-1.png' }, { name: 'orphan.jpg' }],
+  });
+  const response = await f.handler(new Request('https://example.com/delete-account', { method: 'POST' }));
+  assert.equal(response.status, 200);
+  assert.equal(f.wasDeleted(), true);
+  assert.deepEqual(f.removed, ['normal.jpg', 'test-user/report-1.png', 'test-user/orphan.jpg']);
+});
 
 test('missing Google token does not block deleting the actual account', async () => {
   const f=fixture({googleManualRevocation:true});

@@ -37,3 +37,22 @@ test('live store uploads optional report screenshots to private report-evidence 
   assert.match(src, /reported_user_id:\s*reportedUserId \|\| null/);
 });
 
+test('legal pages match current posting, Photon search, Resend alerts, and optional report screenshots', async () => {
+  const privacy = await readFile(new URL('../public/legal/privacy.html', import.meta.url), 'utf8');
+  const terms = await readFile(new URL('../public/legal/terms.html', import.meta.url), 'utf8');
+  const child = await readFile(new URL('../public/legal/child-safety.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(privacy, /does not collect or upload photos|after every included participant approves/i);
+  assert.match(privacy, /photon\.komoot\.io/i);
+  assert.match(privacy, /Resend/i);
+  assert.match(privacy, /optional.*screenshot|attach a screenshot/i);
+  assert.doesNotMatch(terms, /Photos and videos are not supported|only after all included participants approve/i);
+  assert.doesNotMatch(child, /Photos and videos are not supported/i);
+});
+
+test('delete-account removes private report-evidence screenshots before deleting the auth user', async () => {
+  const src = await readFile(new URL('../supabase/functions/delete-account/index.ts', import.meta.url), 'utf8');
+  const evidenceIdx = src.indexOf("from('report-evidence')");
+  const deleteIdx = src.indexOf('deleteUser(uid)');
+  assert.ok(evidenceIdx > -1 && deleteIdx > evidenceIdx);
+});
+
