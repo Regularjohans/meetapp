@@ -20,3 +20,20 @@ test('activity details expose Report / Block directly in the action bar', async 
   assert.match(src, /data-comments-report-activity/);
   assert.match(src, /#comments-report-activity,\s*\[data-comments-report-activity\]/);
 });
+
+test('moderation modal offers optional screenshot upload and passes reportedUserId', async () => {
+  const src = await readFile(new URL('../public/js/ui/moderation-modal.js', import.meta.url), 'utf8');
+  assert.match(src, /id="report-screenshot"/);
+  assert.match(src, /type="file"/);
+  assert.match(src, /accept="image\//);
+  assert.match(src, /screenshotFile/);
+  assert.match(src, /reportedUserId:\s*authorId \|\| null/);
+});
+
+test('live store uploads optional report screenshots to private report-evidence bucket', async () => {
+  const src = await readFile(new URL('../public/js/live-store.js', import.meta.url), 'utf8');
+  assert.match(src, /\.from\('report-evidence'\)/);
+  assert.match(src, /screenshot_path:\s*screenshotPath/);
+  assert.match(src, /reported_user_id:\s*reportedUserId \|\| null/);
+});
+
