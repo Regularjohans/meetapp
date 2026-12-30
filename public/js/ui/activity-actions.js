@@ -147,11 +147,17 @@ export function buildHostAgainParams(activity, now = new Date()) {
   if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
     params.prefillPin = { lat, lng };
   }
-  const rawStart = String(activity.start_time || '').trim().slice(0, 5);
-  const rawEnd = String(activity.end_time || '').trim().slice(0, 5);
   const today = localDateString(now);
   const tomorrowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const tomorrow = localDateString(tomorrowDate);
+  const flexMode = getFlexibleTimeMode(activity, today);
+  if (flexMode) {
+    params.prefillFlexWindow = flexMode;
+    if (flexMode === 'day') params.prefillDate = tomorrow;
+    return params;
+  }
+  const rawStart = String(activity.start_time || '').trim().slice(0, 5);
+  const rawEnd = String(activity.end_time || '').trim().slice(0, 5);
   if (/^([01]\d|2[0-3]):[0-5]\d$/.test(rawStart)) {
     const [sh, sm] = rawStart.split(':').map(Number);
     const startMins = sh * 60 + sm;

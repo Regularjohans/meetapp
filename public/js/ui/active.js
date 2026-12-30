@@ -5,7 +5,7 @@ import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMo
 import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
-import { REPEAT_ICON, SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, buildHostAgainParams, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, buildHostAgainParams, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 let refreshTimer = null;
 let activeGeneration = 0;
@@ -288,7 +288,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
       ? 'This meetup has ended. Tap Complete meetup when you’re done, or share an experience.'
       : others.length
         ? 'This activity has ended. You can still confirm you met, comment, or host it again.'
-        : 'This activity ended with no other participants. Tap Host again to try another time.'
+        : 'This activity ended with no other participants. Try another time below.'
     : confirmed
       ? 'Enjoy your time together. Tap complete when you’re done.'
       : !others.length
@@ -331,7 +331,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
         ${activePeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.display_name || 'Participant', 'xs')}<span class="joined-person-name">${escapeHtml(p.display_name || 'Participant')}${p.user_id === uid ? ' (You)' : ''}</span>${p.user_id === a.creator_id ? '<span class="joined-host-tag">Host</span>' : ''}${p.met_confirmed_at ? '<span class="meetup-confirmed-tick" aria-label="Confirmed">✓</span>' : ''}</span>`).join('')}
       </div>
     </div>` : ''}
-    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${past ? `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-host-again="${escapeHtml(a.id)}">${REPEAT_ICON}<span>Host again</span></button>` : `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share</span></button>`}${renderActivityOwnerActions(a, uid)}</div>
+    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${past ? '' : `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share</span></button>`}${renderActivityOwnerActions(a, uid)}</div>
     ${showCheckIn || showComplete ? `<div class="meetup-checkin-panel stack-sm">
       <p class="meetup-next">${next}</p>
       ${showCheckIn ? `
@@ -351,6 +351,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
         <button class="btn btn-outline btn-sm" data-refresh="${escapeHtml(a.id)}">Refresh meetup</button>
       </div>
     </details>
+    ${past ? `<div class="host-again-nudge"><span>Ready for round two?</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">Run it again →</button></div>` : ''}
     <div class="row-between">
       ${a.status === 'open'
         ? (isHost
@@ -395,9 +396,10 @@ function historyCard(a, uid, canShare, post, expanded) {
     <div class="compact-card-body stack-sm">
     ${spotRow}
     ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
-    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button><button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-host-again="${escapeHtml(a.id)}">${REPEAT_ICON}<span>Host again</span></button>${renderActivityOwnerActions(a, uid)}</div>
+    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
+    <div class="host-again-nudge"><span>Had a good time?</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">Run it again →</button></div>
     </div>
   </details>`;
 }
