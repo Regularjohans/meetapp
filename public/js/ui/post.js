@@ -108,6 +108,7 @@ export async function renderPost(container, ctx) {
   }
   const today = localDateISO();
   const tomorrow = localDateISO(1);
+  const nextWeek = localDateISO(7);
   const selectedCategories = new Set(existing?.categories || (existing?.category ? [existing.category] : ctx.params?.prefillCategories?.length ? ctx.params.prefillCategories : ctx.params?.prefillCategory ? [ctx.params.prefillCategory] : []));
   const slot = defaultMeetupSlot();
   const date = existing?.activity_date || ctx.params?.prefillDate || slot.date;
@@ -119,7 +120,7 @@ export async function renderPost(container, ctx) {
   const duration = Math.max(15, minutes(end) - minutes(start));
   const maxPeople = existing?.max_people || ctx.params?.prefillMaxPeople || 2;
   const expectedUpdatedAt = existing?.updated_at;
-  const initialFlex = existing ? getFlexibleTimeMode(existing) : null;
+  const initialFlex = existing ? getFlexibleTimeMode(existing) : (ctx.params?.prefillFlexWindow || null);
   let whenTab = initialFlex ? 'flex' : 'exact';
   let flexWindow = initialFlex || 'today';
   const initialFlexDate = initialFlex === 'day' ? date : tomorrow;
@@ -198,6 +199,7 @@ export async function renderPost(container, ctx) {
             <div class="row-wrap" role="group" aria-label="Quick day">
               <button type="button" class="chip ${date === today ? 'is-active' : ''}" data-quick-date="${today}" aria-pressed="${date === today}">Today</button>
               <button type="button" class="chip ${date === tomorrow ? 'is-active' : ''}" data-quick-date="${tomorrow}" aria-pressed="${date === tomorrow}">Tomorrow</button>
+              <button type="button" class="chip ${date === nextWeek ? 'is-active' : ''}" data-quick-date="${nextWeek}" aria-pressed="${date === nextWeek}">Next week</button>
             </div>
             <input id="post-date" class="input" name="activity_date" type="date" ${editing ? '' : `min="${today}"`} value="${escapeHtml(date)}" ${whenTab === 'exact' ? 'required' : ''} />
           </div>
