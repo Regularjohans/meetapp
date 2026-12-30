@@ -258,3 +258,39 @@ export function formatGroupCapacityLabel({ count = 0, max = 0 } = {}) {
   if (m - c === 1) return `${c}/${m} · 1 spot left`;
   return `${c}/${m} going`;
 }
+
+export function groupCommentThreads(rows = []) {
+  const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
+  const byId = new Map(list.map(row => [row.id, row]));
+  const resolveRootId = (row) => {
+    let current = row;
+    const seen = new Set([row.id]);
+    let rootId = null;
+    while (current?.parent_comment_id && byId.has(current.parent_comment_id) && !seen.has(current.parent_comment_id)) {
+      rootId = current.parent_comment_id;
+      seen.add(rootId);
+      current = byId.get(rootId);
+    }
+    return rootId;
+  };
+  const roots = [];
+  const repliesByRoot = new Map();
+  for (const row of list) {
+    const rootId = resolveRootId(row);
+    if (!rootId) {
+      roots.push(row);
+    } else {
+      const bucket = repliesByRoot.get(rootId) || [];
+      const directParent = byId.get(row.parent_comment_id);
+      bucket.push({ comment: row, isReply: true, replyToName: directParent?.display_name || '' });
+      repliesByRoot.set(rootId, bucket);
+    }
+  }
+  const ordered = [];
+  for (const root of roots) {
+    ordered.push({ comment: root, isReply: false, replyToName: '' });
+    const replies = repliesByRoot.get(root.id);
+    if (replies?.length) ordered.push(...replies);
+  }
+  return ordered;
+}

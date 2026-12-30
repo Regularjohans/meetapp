@@ -722,15 +722,21 @@ export class DemoStore {
 
   async listActivityComments(activityId, { before, limit = 50 } = {}) {
     this.#commentData();
-    const blocked = new Set(this.state.blocked_users.filter(b => b.blocker_id === this.state.profile.id || !b.blocker_id).map(b => b.blocked_id));
+    this.state.activity_comment_likes ||= [];
+    const uid = this.state.profile.id;
+    const blocked = new Set(this.state.blocked_users.filter(b => b.blocker_id === uid || !b.blocker_id).map(b => b.blocked_id));
     return this.state.activity_comments.filter(c => c.activity_id === activityId && !blocked.has(c.author_id))
       .filter(c => !before || c.created_at < before.created_at || (c.created_at === before.created_at && c.id < before.id))
       .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
-      .slice(0, Math.min(100, Math.max(1, Number(limit) || 50))).reverse().map(c => ({ ...c }));
+      .slice(0, Math.min(100, Math.max(1, Number(limit) || 50))).reverse().map(c => {
+        const likes = this.state.activity_comment_likes.filter(l => l.comment_id === c.id);
+        return { ...c, parent_comment_id: c.parent_comment_id || null, like_count: likes.length, liked_by_me: likes.some(l => l.user_id === uid) };
+      });
   }
 
-  async addActivityComment(activityId, body, clientId = uuid()) {
+  async addActivityComment(activityId, body, clientId = uuid(), parentCommentId = null) {
     this.#commentData();
+    this.state.activity_comment_likes ||= [];
     const text = String(body || '').trim();
     if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
     const act = this.state.activities.find(a => a.id === activityId);
@@ -738,12 +744,15 @@ export class DemoStore {
     const uid = this.state.profile.id;
     const existing = this.state.activity_comments.find(c => c.id === clientId);
     if (existing) {
-      if (existing.author_id === uid && existing.activity_id === activityId && existing.body === text) return {...existing};
+      if (existing.author_id === uid && existing.activity_id === activityId && existing.body === text) {
+        const likes = this.state.activity_comment_likes.filter(l => l.comment_id === existing.id);
+        return { ...existing, parent_comment_id: existing.parent_comment_id || null, like_count: likes.length, liked_by_me: likes.some(l => l.user_id === uid) };
+      }
       throw new Error('This comment could not be sent. Please try again.');
     }
     const created = new Date().toISOString();
     const comment = { id: clientId, activity_id: activityId, author_id: uid, display_name: this.state.profile.display_name,
-      body: text, created_at: created, updated_at: created };
+      parent_comment_id: parentCommentId || null, body: text, created_at: created, updated_at: created };
     this.state.activity_comments.push(comment);
     for (const p of this.state.participants.filter(p => p.activity_id === activityId && ['joined','checked_in'].includes(p.status) && p.user_id !== uid)) {
       if (!this.#notificationPreferences(p.user_id).enabled || this.state.activity_comment_preferences.some(pref => pref.activity_id === activityId && pref.user_id === p.user_id && pref.muted)) continue;
@@ -751,7 +760,22 @@ export class DemoStore {
       this.state.activity_notifications.push({id:uuid(),user_id:p.user_id,activity_id:activityId,comment_id:clientId,actor_id:uid,kind:'comment',change_fields:[],summary:'',event_id:null,
         actor_name:comment.display_name,activity_title:act.title,body:text,created_at:created,read_at:null});
     }
-    this.save(); this.#commentNotify(activityId); return {...comment};
+    this.save(); this.#commentNotify(activityId); return { ...comment, like_count: 0, liked_by_me: false };
+  }
+
+  async setActivityCommentLike(commentId, liked) {
+    this.#commentData();
+    this.state.activity_comment_likes ||= [];
+    const uid = this.state.profile.id;
+    const exists = this.state.activity_comment_likes.some(l => l.comment_id === commentId && l.user_id === uid);
+    if (liked && !exists) {
+      this.state.activity_comment_likes.push({ comment_id: commentId, user_id: uid, created_at: new Date().toISOString() });
+    } else if (!liked && exists) {
+      this.state.activity_comment_likes = this.state.activity_comment_likes.filter(l => !(l.comment_id === commentId && l.user_id === uid));
+    }
+    this.save();
+    const count = this.state.activity_comment_likes.filter(l => l.comment_id === commentId).length;
+    return { like_count: count, liked_by_me: Boolean(liked) };
   }
 
   async updateActivityComment(commentId, body) {
@@ -771,6 +795,9 @@ export class DemoStore {
     if (!row) throw new Error('You can only delete your own comments.');
     this.state.activity_comments = this.state.activity_comments.filter(c=>c.id!==commentId);
     this.state.activity_notifications = this.state.activity_notifications.filter(n=>n.comment_id!==commentId);
+    if (Array.isArray(this.state.activity_comment_likes)) {
+      this.state.activity_comment_likes = this.state.activity_comment_likes.filter(l => l.comment_id !== commentId);
+    }
     this.#pruneNotifications(row.activity_id, this.state.profile.id);
     this.save(); this.#commentNotify(row.activity_id);
   }
@@ -787,29 +814,53 @@ export class DemoStore {
   }
 
   async listPostComments(postId, { before, limit = 50 } = {}) {
-    if (!this.state.profile?.id) throw new Error('Sign in to read comments.');
+    const uid = this.state.profile?.id;
+    if (!uid) throw new Error('Sign in to read comments.');
+    this.state.post_comment_likes ||= [];
     return (this.state.post_comments || []).filter(comment => comment.post_id === postId && this.#canReadPostComments(postId, comment.author_id))
       .filter(comment => !before || comment.created_at < before.created_at || (comment.created_at === before.created_at && comment.id < before.id))
       .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
-      .slice(0, Math.min(100, Math.max(1, Number(limit) || 50))).reverse().map(comment => ({ ...comment }));
+      .slice(0, Math.min(100, Math.max(1, Number(limit) || 50))).reverse().map(comment => {
+        const likes = this.state.post_comment_likes.filter(l => l.comment_id === comment.id);
+        return { ...comment, parent_comment_id: comment.parent_comment_id || null, like_count: likes.length, liked_by_me: likes.some(l => l.user_id === uid) };
+      });
   }
 
-  async addPostComment(postId, body, clientId = uuid()) {
+  async addPostComment(postId, body, clientId = uuid(), parentCommentId = null) {
     const uid = this.state.profile?.id;
     if (!uid) throw new Error('Sign in to comment.');
     const text = String(body || '').trim();
     if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
     if (!this.#canReadPostComments(postId, uid)) throw new Error('This post is unavailable.');
     this.state.post_comments ||= [];
+    this.state.post_comment_likes ||= [];
     const existing = this.state.post_comments.find(comment => comment.id === clientId);
     if (existing) {
-      if (existing.author_id === uid && existing.post_id === postId && existing.body === text) return { ...existing };
+      if (existing.author_id === uid && existing.post_id === postId && existing.body === text) {
+        const likes = this.state.post_comment_likes.filter(l => l.comment_id === existing.id);
+        return { ...existing, parent_comment_id: existing.parent_comment_id || null, like_count: likes.length, liked_by_me: likes.some(l => l.user_id === uid) };
+      }
       throw new Error('This comment could not be sent. Please try again.');
     }
     const created = new Date().toISOString();
     const comment = { id: clientId, post_id: postId, author_id: uid, display_name: this.state.profile.display_name,
-      body: text, created_at: created, updated_at: created };
-    this.state.post_comments.push(comment); this.save(); return { ...comment };
+      parent_comment_id: parentCommentId || null, body: text, created_at: created, updated_at: created };
+    this.state.post_comments.push(comment); this.save(); return { ...comment, like_count: 0, liked_by_me: false };
+  }
+
+  async setPostCommentLike(commentId, liked) {
+    const uid = this.state.profile?.id;
+    if (!uid) throw new Error('Sign in to like comments.');
+    this.state.post_comment_likes ||= [];
+    const exists = this.state.post_comment_likes.some(l => l.comment_id === commentId && l.user_id === uid);
+    if (liked && !exists) {
+      this.state.post_comment_likes.push({ comment_id: commentId, user_id: uid, created_at: new Date().toISOString() });
+    } else if (!liked && exists) {
+      this.state.post_comment_likes = this.state.post_comment_likes.filter(l => !(l.comment_id === commentId && l.user_id === uid));
+    }
+    this.save();
+    const count = this.state.post_comment_likes.filter(l => l.comment_id === commentId).length;
+    return { like_count: count, liked_by_me: Boolean(liked) };
   }
 
   async deletePostComment(commentId) {
@@ -817,6 +868,9 @@ export class DemoStore {
     const comment = (this.state.post_comments || []).find(item => item.id === commentId && item.author_id === uid);
     if (!uid || !comment || !this.#canReadPostComments(comment.post_id, uid)) throw new Error('Comment unavailable, or you are not its author.');
     this.state.post_comments = this.state.post_comments.filter(item => item.id !== commentId);
+    if (Array.isArray(this.state.post_comment_likes)) {
+      this.state.post_comment_likes = this.state.post_comment_likes.filter(l => l.comment_id !== commentId);
+    }
     this.save(); return { id: commentId };
   }
 

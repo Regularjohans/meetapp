@@ -34,7 +34,7 @@ const SLIDERS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="no
 const PIN_SMALL_ICON = '<svg class="icon-svg icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
 const HEART_ICON = '<svg class="icon-svg icon-sm saved-filter-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>';
 
-const QUICK_DAY_KEYS = new Set(['ALL', 'TODAY', 'TOMORROW', 'WEEKEND']);
+const QUICK_DAY_KEYS = new Set(['ALL', 'TODAY', 'TOMORROW', 'WEEKEND', 'WEEK']);
 const DATE_PRESETS = [
   { key: 'ALL', label: 'All activities' },
   { key: 'TODAY', label: 'Today' },
@@ -142,6 +142,7 @@ export async function renderExplore(container, ctx) {
         <button type="button" class="explore-day-chip${exploreState.selectedDate === 'TODAY' ? ' is-active' : ''}" data-quick-day="TODAY" aria-pressed="${exploreState.selectedDate === 'TODAY'}">Today</button>
         <button type="button" class="explore-day-chip${exploreState.selectedDate === 'TOMORROW' ? ' is-active' : ''}" data-quick-day="TOMORROW" aria-pressed="${exploreState.selectedDate === 'TOMORROW'}">Tomorrow</button>
         <button type="button" class="explore-day-chip${exploreState.selectedDate === 'WEEKEND' ? ' is-active' : ''}" data-quick-day="WEEKEND" aria-pressed="${exploreState.selectedDate === 'WEEKEND'}">This weekend</button>
+        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'WEEK' ? ' is-active' : ''}" data-quick-day="WEEK" aria-pressed="${exploreState.selectedDate === 'WEEK'}">This week</button>
       </div>
       <button type="button" id="explore-filters-toggle" class="explore-filters-btn${exploreState.filtersOpen ? ' is-open' : ''}" aria-expanded="${exploreState.filtersOpen}" aria-controls="explore-filters-panel">
         ${SLIDERS_ICON}<span>Filters</span><span class="explore-filters-badge hidden" id="explore-filters-badge">0</span>

@@ -114,8 +114,11 @@ class StoreFacade {
   }
 
   async listActivityComments(activityId, options) { return this.impl.listActivityComments(activityId, options); }
-  async addActivityComment(activityId, body, clientId) {
-    const result = await this.impl.addActivityComment(activityId, body, clientId); this.notify(); return result;
+  async addActivityComment(activityId, body, clientId, parentCommentId = null) {
+    const result = await this.impl.addActivityComment(activityId, body, clientId, parentCommentId); this.notify(); return result;
+  }
+  async setActivityCommentLike(commentId, liked) {
+    const result = await this.impl.setActivityCommentLike(commentId, liked); this.notify(); return result;
   }
   async updateActivityComment(commentId, body) {
     const result = await this.impl.updateActivityComment(commentId, body); this.notify(); return result;
@@ -124,8 +127,11 @@ class StoreFacade {
     const result = await this.impl.deleteActivityComment(commentId); this.notify(); return result;
   }
   async listPostComments(postId, options) { return this.impl.listPostComments(postId, options); }
-  async addPostComment(postId, body, clientId) {
-    const result = await this.impl.addPostComment(postId, body, clientId); this.notify(); return result;
+  async addPostComment(postId, body, clientId, parentCommentId = null) {
+    const result = await this.impl.addPostComment(postId, body, clientId, parentCommentId); this.notify(); return result;
+  }
+  async setPostCommentLike(commentId, liked) {
+    const result = await this.impl.setPostCommentLike(commentId, liked); this.notify(); return result;
   }
   async deletePostComment(commentId) {
     const result = await this.impl.deletePostComment(commentId); this.notify(); return result;
