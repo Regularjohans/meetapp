@@ -488,7 +488,7 @@ export class LiveStore {
     if (!this.user) throw new Error('Sign in to read comments.');
     const blocked = await this.#getBlockedUserIds();
     let query = this.supabase.from('activity_comments')
-      .select('id,activity_id,author_id,body,created_at,updated_at,author:profiles!author_id(display_name)')
+      .select('id,activity_id,author_id,body,parent_comment_id,created_at,updated_at,author:profiles!author_id(display_name)')
       .eq('activity_id', activityId).order('created_at', { ascending: false }).order('id', { ascending: false })
       .limit(Math.min(100, Math.max(1, Number(limit) || 50)));
     if (blocked.size) query = query.not('author_id', 'in', `(${[...blocked].join(',')})`);
@@ -500,25 +500,67 @@ export class LiveStore {
     }
     const { data, error } = await query;
     if (error) throw error;
-    return (data || []).filter(row => !blocked.has(row.author_id)).reverse()
-      .map(row => ({ ...row, display_name: row.author?.display_name || 'Participant' }));
+    const rows = (data || []).filter(row => !blocked.has(row.author_id)).reverse();
+    const counts = new Map();
+    const mine = new Set();
+    if (rows.length) {
+      try {
+        const { data: likes, error: likeErr } = await this.supabase.from('activity_comment_likes')
+          .select('comment_id,user_id').in('comment_id', rows.map(r => r.id));
+        if (!likeErr && likes) {
+          for (const l of likes) {
+            counts.set(l.comment_id, (counts.get(l.comment_id) || 0) + 1);
+            if (l.user_id === this.user.id) mine.add(l.comment_id);
+          }
+        }
+      } catch { /* Graceful fallback if likes query is unavailable. */ }
+    }
+    return rows.map(row => ({
+      ...row,
+      display_name: row.author?.display_name || 'Participant',
+      like_count: counts.get(row.id) || 0,
+      liked_by_me: mine.has(row.id),
+    }));
   }
 
-  async addActivityComment(activityId, body, clientId) {
+  async addActivityComment(activityId, body, clientId, parentCommentId = null) {
     if (!this.user) throw new Error('Sign in to comment.');
     const text = String(body || '').trim();
     if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
     await this.#prepareProfile();
     const payload = { activity_id: activityId, author_id: this.user.id, body: text };
     if (clientId) payload.id = clientId;
-    const { data, error } = await this.supabase.from('activity_comments').insert(payload).select('*').single();
+    if (parentCommentId) payload.parent_comment_id = parentCommentId;
+    const { data, error } = await this.supabase.from('activity_comments')
+      .insert(payload).select('*,author:profiles!author_id(display_name)').single();
     if (error?.code === '23505' && clientId) {
-      const retry = await this.supabase.from('activity_comments').select('*').eq('id', clientId)
+      const retry = await this.supabase.from('activity_comments')
+        .select('*,author:profiles!author_id(display_name)').eq('id', clientId)
         .eq('author_id', this.user.id).eq('activity_id', activityId).single();
-      if (!retry.error && retry.data?.body === text) return retry.data;
+      if (!retry.error && retry.data?.body === text) {
+        return { ...retry.data, display_name: retry.data.author?.display_name || 'Participant', like_count: 0, liked_by_me: false };
+      }
     }
     if (error) throw error;
-    return data;
+    return { ...data, display_name: data.author?.display_name || 'Participant', like_count: 0, liked_by_me: false };
+  }
+
+  async setActivityCommentLike(commentId, liked) {
+    if (!this.user) throw new Error('Sign in to like comments.');
+    await this.#prepareProfile();
+    if (liked) {
+      const { error } = await this.supabase.from('activity_comment_likes')
+        .insert({ comment_id: commentId, user_id: this.user.id });
+      if (error && error.code !== '23505') throw error;
+    } else {
+      const { error } = await this.supabase.from('activity_comment_likes')
+        .delete().eq('comment_id', commentId).eq('user_id', this.user.id);
+      if (error) throw error;
+    }
+    const { count, error: countError } = await this.supabase.from('activity_comment_likes')
+      .select('user_id', { count: 'exact', head: true }).eq('comment_id', commentId);
+    if (countError) throw countError;
+    return { like_count: count ?? 0, liked_by_me: Boolean(liked) };
   }
 
   async updateActivityComment(commentId, body) {
@@ -543,7 +585,7 @@ export class LiveStore {
     if (!this.user) throw new Error('Sign in to read comments.');
     const blocked = await this.#getBlockedUserIds();
     let query = this.supabase.from('post_comments')
-      .select('id,post_id,author_id,body,created_at,updated_at,author:profiles!author_id(display_name)')
+      .select('id,post_id,author_id,body,parent_comment_id,created_at,updated_at,author:profiles!author_id(display_name)')
       .eq('post_id', postId).order('created_at', { ascending: false }).order('id', { ascending: false })
       .limit(Math.min(100, Math.max(1, Number(limit) || 50)));
     if (blocked.size) query = query.not('author_id', 'in', `(${[...blocked].join(',')})`);
@@ -555,25 +597,65 @@ export class LiveStore {
     }
     const { data, error } = await query;
     if (error) throw error;
-    return (data || []).filter(row => !blocked.has(row.author_id)).reverse()
-      .map(row => ({ ...row, display_name: row.author?.display_name || 'Participant' }));
+    const rows = (data || []).filter(row => !blocked.has(row.author_id)).reverse();
+    const counts = new Map();
+    const mine = new Set();
+    if (rows.length) {
+      try {
+        const { data: likes, error: likeErr } = await this.supabase.from('post_comment_likes')
+          .select('comment_id,user_id').in('comment_id', rows.map(r => r.id));
+        if (!likeErr && likes) {
+          for (const l of likes) {
+            counts.set(l.comment_id, (counts.get(l.comment_id) || 0) + 1);
+            if (l.user_id === this.user.id) mine.add(l.comment_id);
+          }
+        }
+      } catch { /* Graceful fallback if likes query is unavailable. */ }
+    }
+    return rows.map(row => ({
+      ...row,
+      display_name: row.author?.display_name || 'Participant',
+      like_count: counts.get(row.id) || 0,
+      liked_by_me: mine.has(row.id),
+    }));
   }
 
-  async addPostComment(postId, body, clientId) {
+  async addPostComment(postId, body, clientId, parentCommentId = null) {
     if (!this.user) throw new Error('Sign in to comment.');
     const text = String(body || '').trim();
     if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
     await this.#prepareProfile();
     const payload = { post_id: postId, author_id: this.user.id, body: text };
     if (clientId) payload.id = clientId;
+    if (parentCommentId) payload.parent_comment_id = parentCommentId;
     const { data, error } = await this.supabase.from('post_comments').insert(payload).select('*,author:profiles!author_id(display_name)').single();
     if (error?.code === '23505' && clientId) {
       const retry = await this.supabase.from('post_comments').select('*,author:profiles!author_id(display_name)').eq('id', clientId)
         .eq('author_id', this.user.id).eq('post_id', postId).single();
-      if (!retry.error && retry.data?.body === text) return { ...retry.data, display_name: retry.data.author?.display_name || 'Participant' };
+      if (!retry.error && retry.data?.body === text) {
+        return { ...retry.data, display_name: retry.data.author?.display_name || 'Participant', like_count: 0, liked_by_me: false };
+      }
     }
     if (error) throw error;
-    return { ...data, display_name: data.author?.display_name || 'Participant' };
+    return { ...data, display_name: data.author?.display_name || 'Participant', like_count: 0, liked_by_me: false };
+  }
+
+  async setPostCommentLike(commentId, liked) {
+    if (!this.user) throw new Error('Sign in to like comments.');
+    await this.#prepareProfile();
+    if (liked) {
+      const { error } = await this.supabase.from('post_comment_likes')
+        .insert({ comment_id: commentId, user_id: this.user.id });
+      if (error && error.code !== '23505') throw error;
+    } else {
+      const { error } = await this.supabase.from('post_comment_likes')
+        .delete().eq('comment_id', commentId).eq('user_id', this.user.id);
+      if (error) throw error;
+    }
+    const { count, error: countError } = await this.supabase.from('post_comment_likes')
+      .select('user_id', { count: 'exact', head: true }).eq('comment_id', commentId);
+    if (countError) throw countError;
+    return { like_count: count ?? 0, liked_by_me: Boolean(liked) };
   }
 
   async deletePostComment(commentId) {

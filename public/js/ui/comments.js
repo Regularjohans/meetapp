@@ -1,5 +1,5 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
-import { activityStart, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity, isUnlimitedGroupSize } from '../activity-order.js';
+import { activityStart, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, groupCommentThreads, isCurrentActivity, isUnlimitedGroupSize } from '../activity-order.js';
 import { DEFAULT_DOCUMENT_META, applyDocumentMeta, buildActivityPreviewMeta, buildActivityUrl } from '../activity-links.js';
 import { formatDistanceKm, getAreaFilter, userDistanceKm } from '../distance-filter.js';
 import { store } from '../store.js';
@@ -13,6 +13,7 @@ const MAX_BODY = 2000;
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
 const MORE_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
 const ARROW_DOWN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+const HEART_ICON = '<svg class="comment-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
 const drafts = new Map();
 let cleanup = null;
 let generation = 0;
@@ -60,6 +61,7 @@ export async function renderComments(container, ctx) {
   let queuedRefresh = false;
   let editing = null;
   let editDraft = '';
+  let replyingTo = null;
   let muted = false;
   let initialLoaded = false;
   let unsubscribe = () => {};
@@ -85,6 +87,7 @@ export async function renderComments(container, ctx) {
       <div id="comments-list" class="stack-md" aria-busy="true"><p class="hint">Loading comments…</p></div>
       <div class="stack-sm hidden" id="comments-load-error"><p class="hint comments-error" id="comments-load-message"></p><button type="button" id="comments-retry" class="btn btn-outline btn-sm">Try again</button></div>
       <form id="comment-form" class="card stack-sm comment-composer">
+        <div id="comment-reply-bar" class="comment-reply-bar hidden"><span id="comment-reply-label"></span><button type="button" id="comment-reply-cancel" class="btn-link" aria-label="Cancel reply">Cancel</button></div>
         <label class="sr-only" for="comment-body">Add a comment</label>
         <div class="comment-composer-row">
           <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="Say hi, let them know you're coming, or share if you're running late…">${escapeHtml(draft.body)}</textarea>
@@ -379,16 +382,19 @@ export async function renderComments(container, ctx) {
     const anchorId = anchor?.dataset.commentId;
     const anchorTop = anchor?.getBoundingClientRect().top;
     if (headingEl) headingEl.textContent = rows.length ? `Comments · ${rows.length}` : 'Comments';
-    list.innerHTML = rows.length ? rows.map(row => {
+    list.innerHTML = rows.length ? groupCommentThreads(rows).map(({ comment: row, isReply, replyToName }) => {
       const own = row.author_id === user.id;
       const isAuthorHost = row.author_id === activity.creator_id;
-      return `<article class="card stack-sm comment-entry${own ? ' comment-entry-own' : ''}" data-comment-id="${escapeHtml(row.id)}">
+      const liked = Boolean(row.liked_by_me);
+      const likeCount = Number(row.like_count) || 0;
+      return `<article class="card stack-sm comment-entry${own ? ' comment-entry-own' : ''}${isReply ? ' comment-reply-entry' : ''}" data-comment-id="${escapeHtml(row.id)}">
         <div class="comments-header"><div class="comment-meta">${renderAvatar(row.display_name || 'Member', 'sm')}<strong>${escapeHtml(row.display_name || 'Member')}</strong>${isAuthorHost ? '<span class="joined-host-tag">Host</span>' : ''}
           <time class="hint" datetime="${escapeHtml(row.created_at)}">${escapeHtml(commentTime(row.created_at))}${row.updated_at && row.updated_at !== row.created_at ? ' · edited' : ''}</time></div>
           <details class="comment-menu"><summary aria-label="Comment options for ${escapeHtml(row.display_name || 'Member')}">${MORE_ICON}</summary><div class="comment-actions">
             ${own ? `<button type="button" class="btn-link" data-comment-edit="${escapeHtml(row.id)}">Edit</button><button type="button" class="btn-link" data-comment-delete="${escapeHtml(row.id)}">Delete</button>` : `<button type="button" class="btn-link" data-comment-report="${escapeHtml(row.id)}">Report / Block</button>`}
           </div></details></div>
-        ${editing === row.id ? `<form class="stack-sm" data-comment-edit-form="${escapeHtml(row.id)}"><label class="sr-only" for="edit-${escapeHtml(row.id)}">Edit comment</label><textarea id="edit-${escapeHtml(row.id)}" class="textarea" name="body" maxlength="${MAX_BODY}" required>${escapeHtml(editDraft)}</textarea><div class="row-wrap"><button class="btn btn-primary btn-sm" type="submit">Save</button><button class="btn btn-outline btn-sm" type="button" data-comment-edit-cancel>Cancel</button></div></form>` : `<p class="comment-body">${escapeHtml(row.body)}</p>`}
+        ${isReply && replyToName ? `<div class="comment-reply-tag">Replying to ${escapeHtml(replyToName)}</div>` : ''}
+        ${editing === row.id ? `<form class="stack-sm" data-comment-edit-form="${escapeHtml(row.id)}"><label class="sr-only" for="edit-${escapeHtml(row.id)}">Edit comment</label><textarea id="edit-${escapeHtml(row.id)}" class="textarea" name="body" maxlength="${MAX_BODY}" required>${escapeHtml(editDraft)}</textarea><div class="row-wrap"><button class="btn btn-primary btn-sm" type="submit">Save</button><button class="btn btn-outline btn-sm" type="button" data-comment-edit-cancel>Cancel</button></div></form>` : `<p class="comment-body">${escapeHtml(row.body)}</p><div class="comment-footer-actions"><button type="button" class="comment-action-btn comment-like-btn${liked ? ' is-liked' : ''}" data-comment-like="${escapeHtml(row.id)}" aria-pressed="${liked}">${HEART_ICON}<span>${likeCount > 0 ? likeCount : 'Like'}</span></button><button type="button" class="comment-action-btn" data-comment-reply="${escapeHtml(row.id)}">Reply</button></div>`}
       </article>`;
     }).join('') : '<p class="hint compact-copy">No comments yet.</p>';
     if (stick) list.lastElementChild?.scrollIntoView({ block: 'end' });
@@ -448,6 +454,44 @@ export async function renderComments(container, ctx) {
             if (confirm) confirm.disabled = false;
           } finally { busy = false; flushRefresh(); }
         };
+      };
+    });
+    list.querySelectorAll('[data-comment-like]').forEach(button => {
+      button.onclick = async () => {
+        const id = button.dataset.commentLike;
+        const target = rows.find(item => item.id === id);
+        if (!target) return;
+        const prevLiked = Boolean(target.liked_by_me);
+        const prevCount = Number(target.like_count) || 0;
+        const nextLiked = !prevLiked;
+        target.liked_by_me = nextLiked;
+        target.like_count = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+        renderRows();
+        try {
+          const result = await store.setActivityCommentLike(id, nextLiked);
+          if (!current()) return;
+          target.liked_by_me = result.liked_by_me;
+          target.like_count = result.like_count;
+          renderRows();
+        } catch (err) {
+          if (!current()) return;
+          target.liked_by_me = prevLiked;
+          target.like_count = prevCount;
+          renderRows();
+          ctx.showToast(err.message || 'Could not update like.', true);
+        }
+      };
+    });
+    list.querySelectorAll('[data-comment-reply]').forEach(button => {
+      button.onclick = () => {
+        const target = rows.find(item => item.id === button.dataset.commentReply);
+        if (!target) return;
+        replyingTo = { id: target.id, displayName: target.display_name || 'Member' };
+        const bar = container.querySelector('#comment-reply-bar');
+        const label = container.querySelector('#comment-reply-label');
+        if (label) label.textContent = `Replying to ${replyingTo.displayName}`;
+        bar?.classList.remove('hidden');
+        composer?.focus();
       };
     });
     list.querySelectorAll('[data-comment-report]').forEach(button => {
@@ -535,17 +579,21 @@ export async function renderComments(container, ctx) {
     syncComposerHeight();
     container.querySelector('#comment-send-error').classList.add('hidden');
   };
+  container.querySelector('#comment-reply-cancel')?.addEventListener('click', () => {
+    replyingTo = null;
+    container.querySelector('#comment-reply-bar')?.classList.add('hidden');
+  });
   container.querySelector('#comment-form').onsubmit = async event => {
     event.preventDefault();
     if (busy || !composer.value.trim()) return;
     busy = true;
     send.disabled = true;
     send.textContent = 'Sending…';
-    const outgoing = { ...draft, body: composer.value.trim() };
+    const outgoing = { ...draft, body: composer.value.trim(), parentId: replyingTo?.id || null };
     const error = container.querySelector('#comment-send-error');
     error.classList.add('hidden');
     try {
-      const added = await store.addActivityComment(activityId, outgoing.body, outgoing.clientId);
+      const added = await store.addActivityComment(activityId, outgoing.body, outgoing.clientId, outgoing.parentId);
       if (!current()) return;
       if (!firstCommentPrompted) { firstCommentPrompted = true; Promise.resolve(ctx.onJoined?.()).catch(() => {}); }
       if (composer.value.trim() === outgoing.body) {
@@ -554,9 +602,11 @@ export async function renderComments(container, ctx) {
         draft = { body: '', clientId: uuid() };
         drafts.delete(draftKey);
       }
+      replyingTo = null;
+      container.querySelector('#comment-reply-bar')?.classList.add('hidden');
       rows = sortComments([...new Map([...rows, added].map(row => [row.id, row])).values()]);
       initialLoaded = true;
-      renderRows({ stick: true });
+      renderRows({ stick: !outgoing.parentId });
       await markRead();
     } catch (err) {
       if (!current()) return;
