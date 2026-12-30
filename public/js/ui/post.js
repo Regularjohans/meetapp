@@ -1,5 +1,5 @@
 import { MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_START_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO } from '../activity-order.js';
+import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_START_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, UNLIMITED_GROUP_SIZE, defaultMeetupSlot, formatActivitySchedule, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isUnlimitedGroupSize } from '../activity-order.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { getCardToneMeta, getCategoryTone, normalizeCategoryTag } from '../categories.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
@@ -118,7 +118,9 @@ export async function renderPost(container, ctx) {
     : null;
   const end = String(existing?.end_time || ctx.params?.prefillEnd || prefillEnd || slot.end).slice(0, 5);
   const duration = Math.max(15, minutes(end) - minutes(start));
-  const maxPeople = existing?.max_people || ctx.params?.prefillMaxPeople || 2;
+  const rawInitialMax = existing?.max_people ?? ctx.params?.prefillMaxPeople ?? null;
+  const initialLimited = rawInitialMax != null && !isUnlimitedGroupSize(rawInitialMax);
+  const maxPeople = initialLimited ? Number(rawInitialMax) : 4;
   const expectedUpdatedAt = existing?.updated_at;
   const initialFlex = existing ? getFlexibleTimeMode(existing) : (ctx.params?.prefillFlexWindow || null);
   let whenTab = initialFlex ? 'flex' : 'exact';
@@ -238,19 +240,24 @@ export async function renderPost(container, ctx) {
           <div id="post-flex-note" class="post-flex-note"></div>
         </div>
       </div>
-      <div class="field">
-        <span class="label">Group size <span class="hint">including you</span></span>
-        <div class="row-wrap" role="group" aria-label="Quick group size">
-          ${QUICK_GROUP_SIZES.map(n => `<button type="button" class="chip chip-sm ${maxPeople === n ? 'is-active' : ''}" data-quick-people="${n}" aria-pressed="${maxPeople === n}">${n}</button>`).join('')}
+      <div class="group-size-card stack-sm" id="post-group-size-card">
+        <label class="group-size-toggle" for="post-limit-group-size">
+          <span class="group-size-toggle-left">
+            <input id="post-limit-group-size" class="group-size-checkbox" type="checkbox" ${initialLimited ? 'checked' : ''} />
+            <span class="group-size-toggle-title">Limit group size</span>
+          </span>
+          <span class="hint compact-copy" id="post-group-size-hint">${initialLimited ? `Up to ${maxPeople} people` : 'Optional · no limit'}</span>
+        </label>
+        <div id="post-group-size-controls" class="stack-sm ${initialLimited ? '' : 'hidden'}">
+          <div class="row-wrap" role="group" aria-label="Quick group size">
+            ${QUICK_GROUP_SIZES.map(n => `<button type="button" class="chip chip-sm ${maxPeople === n ? 'is-active' : ''}" data-quick-people="${n}" aria-pressed="${maxPeople === n}">${n}</button>`).join('')}
+          </div>
+          <div class="group-size-custom-row">
+            <label class="hint compact-copy" for="post-max">Custom (2–12, including you)</label>
+            <input id="post-max" class="input group-size-number" name="max_people" type="number" min="2" max="12" value="${maxPeople}" ${initialLimited ? 'required' : ''} />
+          </div>
         </div>
       </div>
-      <details class="disclosure" id="post-options">
-        <summary>More options <span class="hint">Custom size (2–12)</span></summary>
-        <div class="stack-md disclosure-body">
-          <div class="field"><label class="label" for="post-max">People, including you</label>
-            <input id="post-max" class="input" name="max_people" type="number" min="2" max="12" value="${maxPeople}" required /></div>
-        </div>
-      </details>
       <p id="post-summary" class="post-live-summary" aria-live="polite"></p>
       <div id="post-error" class="stack-sm hidden"><p class="hint comments-error compact-copy" id="post-error-message" role="alert"></p><button type="button" class="btn btn-outline btn-sm hidden" id="post-reload">Reload latest version</button></div>
       <button id="post-submit-btn" type="submit" class="btn btn-primary btn-full">${editing ? 'Save changes' : 'Post activity'}</button>
@@ -499,6 +506,9 @@ export async function renderPost(container, ctx) {
   syncFormTone();
   const cityInput = container.querySelector('#post-city');
   const spotInput = container.querySelector('#post-spot');
+  const limitCheckbox = container.querySelector('#post-limit-group-size');
+  const groupControls = container.querySelector('#post-group-size-controls');
+  const groupHint = container.querySelector('#post-group-size-hint');
   const maxInput = container.querySelector('#post-max');
   const dateInput = container.querySelector('#post-date');
   const startInput = container.querySelector('#post-start');
@@ -506,7 +516,6 @@ export async function renderPost(container, ctx) {
   const durationMinutesInput = container.querySelector('#post-duration-minutes');
   const endInput = container.querySelector('#post-end');
   const submitBtn = container.querySelector('#post-submit-btn');
-  const options = container.querySelector('#post-options');
   const errorBox = container.querySelector('#post-error');
   const reloadButton = container.querySelector('#post-reload');
   let saving = false;
@@ -639,8 +648,15 @@ export async function renderPost(container, ctx) {
     if (flexDateInput?.value === tomorrow) return 'Any time tomorrow';
     return flexDateInput?.value ? `Any time on ${formatFriendlyDate(flexDateInput.value)}` : 'Pick a day';
   };
+  const syncGroupSizeUI = () => {
+    const limited = Boolean(limitCheckbox?.checked);
+    groupControls?.classList.toggle('hidden', !limited);
+    if (maxInput) maxInput.required = limited;
+    if (groupHint) groupHint.textContent = limited ? `Up to ${maxInput?.value || '4'} people` : 'Optional · no limit';
+  };
   updateSummary = () => {
-    const peoplePart = `${maxInput.value || '2'} people (including you)`;
+    const limited = Boolean(limitCheckbox?.checked);
+    const peoplePart = limited ? `Up to ${maxInput.value || '4'} people (including you)` : 'Open group';
     const summaryEl = container.querySelector('#post-summary');
     if (whenTab === 'flex') {
       if (summaryEl) summaryEl.textContent = `Flexible · ${getFlexSummaryPart()} · ${peoplePart}`;
@@ -649,6 +665,7 @@ export async function renderPost(container, ctx) {
       const timePart = startInput.value && endInput.value ? `${startInput.value.slice(0, 5)}–${endInput.value.slice(0, 5)}` : '';
       if (summaryEl) summaryEl.textContent = [dayPart, timePart, peoplePart].filter(Boolean).join(' · ');
     }
+    syncGroupSizeUI();
     syncPeopleChips();
   };
   const syncScheduleUI = () => {
@@ -726,9 +743,9 @@ export async function renderPost(container, ctx) {
       updateSummary();
     };
   });
+  limitCheckbox?.addEventListener('change', updateSummary);
   updateSummary();
   maxInput.addEventListener('input', updateSummary);
-  form.addEventListener('invalid', event => { if (options.contains(event.target)) options.open = true; }, true);
   container.querySelectorAll('[data-quick-date]').forEach(button => {
     button.onclick = () => {
       dateInput.value = button.dataset.quickDate;
@@ -745,8 +762,9 @@ export async function renderPost(container, ctx) {
     event.preventDefault();
     if (saving || locating || (whenTab === 'exact' && !syncDuration()) || !form.checkValidity()) return;
     const fields = form.elements;
-    const people = Number(maxInput.value);
-    if (!Number.isInteger(people) || people < 2 || people > 12) { options.open = true; ctx.showToast('Choose between 2 and 12 people, including you.', true); return; }
+    const limited = Boolean(limitCheckbox?.checked);
+    const people = limited ? Number(maxInput.value) : UNLIMITED_GROUP_SIZE;
+    if (limited && (!Number.isInteger(people) || people < 2 || people > 12)) { ctx.showToast('Choose between 2 and 12 people, including you.', true); return; }
     const categories = [...selectedCategories];
     if (!categories.length) categories.push('Other');
     let actDate = dateInput.value;

@@ -1,7 +1,7 @@
 import { SAFETY_FLAG_REASONS, escapeHtml, formatFriendlyDate } from '../constants.js';
 import { formatDistanceKm, getAreaFilter, userDistanceKm } from '../distance-filter.js';
 import { requestLiveGPS, getDemoGPS } from '../safety.js';
-import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, partitionMeetups } from '../activity-order.js';
+import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, isUnlimitedGroupSize, partitionMeetups } from '../activity-order.js';
 import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
@@ -302,7 +302,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
   const spotRow = placeWithDist || links.length
     ? `<div class="card-spot-row">${placeWithDist ? `<p class="card-meta compact-copy">${escapeHtml(placeWithDist)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
     : '';
-  const joinedHeading = a.max_people ? `${activePeople.length}/${a.max_people} joined` : `Going · ${activePeople.length}`;
+  const joinedHeading = !isUnlimitedGroupSize(a.max_people) ? `${activePeople.length}/${a.max_people} joined` : `${activePeople.length} going`;
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   return `<details class="card compact-card card-tone-${primaryTone}${isNextUp && !past ? ' meetup-next-up' : ''}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
     <summary class="booking-card">

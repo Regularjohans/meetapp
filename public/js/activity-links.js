@@ -1,4 +1,4 @@
-import { formatActivitySchedule } from './activity-order.js';
+import { formatActivitySchedule, isUnlimitedGroupSize } from './activity-order.js';
 
 export const PUBLIC_APP_URL = 'https://regularjohans.github.io/wannajoin/';
 
@@ -81,13 +81,18 @@ export function buildActivityPreviewMeta(activity, { formatFriendly, url } = {})
   if (!cleanTitle) return { ...DEFAULT_DOCUMENT_META };
   const when = formatActivitySchedule(activity, formatFriendly);
   const place = [activity?.meeting_spot, activity?.city].filter(Boolean).join(' · ');
-  const maxPeople = Number(activity?.max_people);
+  const maxPeople = activity?.max_people != null ? Number(activity.max_people) : NaN;
   let spotsText = '';
   if (Number.isFinite(maxPeople) && maxPeople > 0) {
-    const spotsLeft = Math.max(0, maxPeople - Number(activity?.participant_count || 0));
-    spotsText = spotsLeft > 0
-      ? (spotsLeft === 1 ? '1 spot left' : `${spotsLeft} spots left`)
-      : 'Full';
+    if (isUnlimitedGroupSize(maxPeople)) {
+      const going = Number(activity?.participant_count || 0);
+      spotsText = going > 0 ? `${going} going` : 'Open group';
+    } else {
+      const spotsLeft = Math.max(0, maxPeople - Number(activity?.participant_count || 0));
+      spotsText = spotsLeft > 0
+        ? (spotsLeft === 1 ? '1 spot left' : `${spotsLeft} spots left`)
+        : 'Full';
+    }
   }
   const details = [when, place, spotsText].filter(Boolean).join(' · ');
   return {
@@ -122,3 +127,4 @@ export function applyDocumentMeta(meta = DEFAULT_DOCUMENT_META, doc = globalThis
     canonical?.setAttribute('href', String(next.url));
   }
 }
+

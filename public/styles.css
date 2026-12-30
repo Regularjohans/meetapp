@@ -3345,3 +3345,45 @@ details.post-story-card[open] .post-summary-footer { display: none; }
   color: var(--primary);
   white-space: nowrap;
 }
+.group-size-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(25, 36, 29, 0.03);
+  border: 1px solid rgba(25, 36, 29, 0.1);
+}
+.group-size-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+.group-size-toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.group-size-checkbox {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.group-size-toggle-title {
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: var(--text);
+}
+.group-size-custom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.group-size-number {
+  width: 84px;
+  text-align: center;
+  padding: 7px 10px;
+}

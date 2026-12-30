@@ -1,5 +1,5 @@
 import { escapeHtml, formatFriendlyDate, uuid } from '../constants.js';
-import { activityStart, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity } from '../activity-order.js';
+import { activityStart, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, isCurrentActivity, isUnlimitedGroupSize } from '../activity-order.js';
 import { DEFAULT_DOCUMENT_META, applyDocumentMeta, buildActivityPreviewMeta, buildActivityUrl } from '../activity-links.js';
 import { formatDistanceKm, getAreaFilter, userDistanceKm } from '../distance-filter.js';
 import { store } from '../store.js';
@@ -112,8 +112,10 @@ export async function renderComments(container, ctx) {
     const isJoined = Boolean(joined());
     const currentActivity = isCurrentActivity(activity);
     const canJoin = currentActivity && !isJoined;
-    const full = activity.participant_count >= activity.max_people;
-    const spotsLeft = Math.max(0, (activity.max_people || 0) - (activity.participant_count || 0));
+    const unlimited = isUnlimitedGroupSize(activity.max_people);
+    const full = !unlimited && activity.participant_count >= activity.max_people;
+    const spotsLeft = unlimited ? Infinity : Math.max(0, (activity.max_people || 0) - (activity.participant_count || 0));
+    const joinedCountText = unlimited ? `${activity.participant_count} going` : `${activity.participant_count}/${activity.max_people} joined`;
     const capacityLabel = formatGroupCapacityLabel({ count: activity.participant_count, max: activity.max_people });
     const startsSoon = currentActivity && !flexMode ? (activityStart(activity) <= Date.now() ? 'Happening now' : formatStartsSoon(activity)) : '';
     const dateSubLine = flexMode === 'today'
@@ -180,12 +182,12 @@ export async function renderComments(container, ctx) {
       ${cats.length ? `<div class="row-wrap card-tags">${cats.map(category => `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(category)}" data-filter-category="${escapeHtml(category)}" title="See all ${escapeHtml(category)} activities">${escapeHtml(category)}</button>`).join('')}</div>` : ''}
       ${activePeople.length
         ? `<div class="card-joined-block">
-            <div class="card-joined-heading">${activity.participant_count}/${activity.max_people} joined</div>
+            <div class="card-joined-heading">${joinedCountText}</div>
             <div class="card-joined-list">
               ${activePeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.display_name || 'Member', 'xs')}<span class="joined-person-name">${escapeHtml(p.display_name || 'Member')}${user && p.user_id === user.id ? ' (You)' : ''}</span>${p.user_id === activity.creator_id ? '<span class="joined-host-tag">Host</span>' : ''}</span>`).join('')}
             </div>
           </div>`
-        : `<div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${activity.participant_count}/${activity.max_people} joined</span></div>`}
+        : `<div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${joinedCountText}</span></div>`}
       ${isJoined ? `<div class="detail-joined-bar"><span class="detail-joined-note">You’re going to this meetup</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
         canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? 'Activity full' : 'Join activity'}</button>` : '<span class="pill pill-neutral">Activity ended</span>'}
       <div class="detail-actions-bar">

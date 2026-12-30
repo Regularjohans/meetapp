@@ -243,11 +243,18 @@ export function getActivityPracticalMeta(categories = []) {
   };
 }
 
+export const UNLIMITED_GROUP_SIZE = 999;
+
+export function isUnlimitedGroupSize(max) {
+  const m = Number(max);
+  return !Number.isFinite(m) || m <= 0 || m >= UNLIMITED_GROUP_SIZE;
+}
+
 export function formatGroupCapacityLabel({ count = 0, max = 0 } = {}) {
   const c = Math.max(0, Number(count) || 0);
+  if (isUnlimitedGroupSize(max)) return `${c} going`;
   const m = Math.max(0, Number(max) || 0);
-  if (m > 0 && c >= m) return `Full · ${c}/${m}`;
-  if (m > 0 && m - c === 1) return `${c}/${m} · 1 spot left`;
-  if (m > 0) return `${c}/${m} going`;
-  return `${c} going`;
+  if (c >= m) return `Full · ${c}/${m}`;
+  if (m - c === 1) return `${c}/${m} · 1 spot left`;
+  return `${c}/${m} going`;
 }

@@ -1,6 +1,6 @@
 import { escapeHtml, formatFriendlyDate } from '../constants.js';
 import { buildActivityUrl, buildPostUrl } from '../activity-links.js';
-import { formatActivitySchedule, getFlexibleTimeMode } from '../activity-order.js';
+import { UNLIMITED_GROUP_SIZE, formatActivitySchedule, getFlexibleTimeMode, isUnlimitedGroupSize } from '../activity-order.js';
 import { store } from '../store.js';
 
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
@@ -139,7 +139,9 @@ export function buildHostAgainParams(activity, now = new Date()) {
   if (city) params.prefillCity = city;
   const spot = String(activity.meeting_spot || '').trim();
   if (spot) params.prefillSpot = spot;
-  if (Number.isInteger(Number(activity.max_people)) && Number(activity.max_people) >= 2 && Number(activity.max_people) <= 12) {
+  if (activity.max_people != null && isUnlimitedGroupSize(activity.max_people)) {
+    params.prefillMaxPeople = UNLIMITED_GROUP_SIZE;
+  } else if (Number.isInteger(Number(activity.max_people)) && Number(activity.max_people) >= 2 && Number(activity.max_people) <= 12) {
     params.prefillMaxPeople = Number(activity.max_people);
   }
   const lat = activity.meeting_lat != null ? Number(activity.meeting_lat) : NaN;
@@ -191,13 +193,18 @@ export function buildShareActivityMessage(activity, formatFriendly = formatFrien
   const title = String(activity?.title || 'Wanna Join? activity').trim();
   const when = formatActivitySchedule(activity, formatFriendly);
   const place = [activity?.meeting_spot, activity?.city].filter(Boolean).join(' · ');
-  const maxPeople = Number(activity?.max_people);
+  const maxPeople = activity?.max_people != null ? Number(activity.max_people) : NaN;
   let spotsLine = '';
   if (Number.isFinite(maxPeople) && maxPeople > 0) {
-    const spotsLeft = Math.max(0, maxPeople - Number(activity?.participant_count || 0));
-    spotsLine = spotsLeft > 0
-      ? `👥 ${spotsLeft === 1 ? '1 spot left' : `${spotsLeft} spots left`}`
-      : '👥 Currently full';
+    if (isUnlimitedGroupSize(maxPeople)) {
+      const going = Number(activity?.participant_count || 0);
+      spotsLine = going > 0 ? `👥 ${going} going · Open group` : '👥 Open to anyone';
+    } else {
+      const spotsLeft = Math.max(0, maxPeople - Number(activity?.participant_count || 0));
+      spotsLine = spotsLeft > 0
+        ? `👥 ${spotsLeft === 1 ? '1 spot left' : `${spotsLeft} spots left`}`
+        : '👥 Currently full';
+    }
   }
   return [
     title,
