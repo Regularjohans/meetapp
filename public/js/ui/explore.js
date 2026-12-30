@@ -1,5 +1,5 @@
 import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
-import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, formatCardDateLabel, formatGroupCapacityLabel, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
+import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, formatCardDateLabel, formatGroupCapacityLabel, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, isUnlimitedGroupSize, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
 import { store } from '../store.js';
@@ -1078,8 +1078,10 @@ function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter =
 function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallbackCity = '', { showDate = false } = {}) {
   const joined = Boolean(a.my_participation);
   const isHost = Boolean(userId && a.creator_id === userId);
-  const full = a.participant_count >= a.max_people;
-  const spotsLeft = Math.max(0, a.max_people - a.participant_count);
+  const unlimited = isUnlimitedGroupSize(a.max_people);
+  const full = !unlimited && a.participant_count >= a.max_people;
+  const spotsLeft = unlimited ? Infinity : Math.max(0, a.max_people - a.participant_count);
+  const joinedCountText = unlimited ? `${a.participant_count} going` : `${a.participant_count}/${a.max_people} joined`;
   const cats = getActivityCategories(a);
   const practical = getActivityPracticalMeta(cats);
   const shownCats = practical.displayCategories.slice(0, 2);
@@ -1150,14 +1152,14 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
       ${tile.isFlexible ? '<p class="flex-time-hint">Flexible time — agree on the exact time in comments.</p>' : ''}
       ${joinedPeople.length
         ? `<div class="card-joined-block">
-            <div class="card-joined-heading">${a.participant_count}/${a.max_people} joined</div>
+            <div class="card-joined-heading">${joinedCountText}</div>
             <div class="card-joined-list">
               ${joinedPeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.name, 'xs')}<span class="joined-person-name">${escapeHtml(p.name)}</span>${p.isHost ? '<span class="joined-host-tag">Host</span>' : ''}</span>`).join('')}
             </div>
           </div>`
-        : (a.host_name ? `<div class="host-chip">${renderAvatar(a.host_name, 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(a.host_name)}</strong> · ${a.participant_count}/${a.max_people} joined</span></div>` : '')}
+        : (a.host_name ? `<div class="host-chip">${renderAvatar(a.host_name, 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(a.host_name)}</strong> · ${joinedCountText}</span></div>` : '')}
       <div class="card-spot-row">
-        <p class="card-meta compact-copy">${spotLine}${distLabel ? ` · <strong class="booking-dist">${escapeHtml(distLabel)} away</strong>` : ''}${!joinedPeople.length && !a.host_name ? ` · ${a.participant_count}/${a.max_people} joined` : ''}</p>
+        <p class="card-meta compact-copy">${spotLine}${distLabel ? ` · <strong class="booking-dist">${escapeHtml(distLabel)} away</strong>` : ''}${!joinedPeople.length && !a.host_name ? ` · ${joinedCountText}` : ''}</p>
         ${renderOpenInMapsLink(a)}
       </div>
       ${cats.length ? `<div class="row-wrap card-tags">${cats.map(c => {

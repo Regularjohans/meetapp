@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, defaultMeetupSlot, formatActivitySchedule, formatCardDateLabel, formatDateFilterLabel, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, UNLIMITED_GROUP_SIZE, defaultMeetupSlot, formatActivitySchedule, formatCardDateLabel, formatDateFilterLabel, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, isUnlimitedGroupSize, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { readFile } from 'node:fs/promises';
+import { normalizeNewActivity } from '../public/js/activity-data.js';
+import { buildActivityPreviewMeta } from '../public/js/activity-links.js';
+import { buildShareActivityMessage } from '../public/js/ui/activity-actions.js';
 import { formatFriendlyDate } from '../public/js/constants.js';
 import { buildActivityIcs } from '../public/js/ui/activity-actions.js';
 
@@ -245,4 +249,39 @@ test('getActivityPracticalMeta separates cost and level tags from main activity 
     summaryParts: [],
     hasDistinctSummary: false,
   });
+});
+
+test('optional unlimited group size (999) validates cleanly and never leaks 999 in labels or previews', async () => {
+  assert.equal(isUnlimitedGroupSize(UNLIMITED_GROUP_SIZE), true);
+  assert.equal(isUnlimitedGroupSize(null), true);
+  assert.equal(isUnlimitedGroupSize(4), false);
+  assert.equal(formatGroupCapacityLabel({ count: 2, max: UNLIMITED_GROUP_SIZE }), '2 going');
+
+  const base = {
+    title: 'Park frisbee',
+    description: '',
+    city: 'Oslo',
+    meeting_spot: 'Sofienbergparken',
+    activity_date: '2027-01-05',
+    start_time: '17:00',
+    end_time: '18:30',
+    categories: ['Frisbee'],
+    is_phone_call: false,
+  };
+  assert.equal(normalizeNewActivity({ ...base, max_people: UNLIMITED_GROUP_SIZE }).max_people, 999);
+  assert.throws(() => normalizeNewActivity({ ...base, max_people: 1 }));
+  assert.throws(() => normalizeNewActivity({ ...base, max_people: 13 }));
+
+  const openAct = { ...base, id: '123e4567-e89b-12d3-a456-426614174000', max_people: UNLIMITED_GROUP_SIZE, participant_count: 2 };
+  const shareMsg = buildShareActivityMessage(openAct, formatFriendlyDate);
+  assert.match(shareMsg, /2 going · Open group/);
+  assert.doesNotMatch(shareMsg, /999|997/);
+
+  const preview = buildActivityPreviewMeta(openAct, { formatFriendly: formatFriendlyDate });
+  assert.match(preview.description, /2 going/);
+  assert.doesNotMatch(preview.description, /999|997/);
+
+  const postSrc = await readFile(new URL('../public/js/ui/post.js', import.meta.url), 'utf8');
+  assert.match(postSrc, /id="post-limit-group-size"/);
+  assert.match(postSrc, /UNLIMITED_GROUP_SIZE/);
 });
