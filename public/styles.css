@@ -3301,3 +3301,29 @@ details.post-story-card[open] .post-summary-footer { display: none; }
   color: var(--text-muted);
   flex-shrink: 0;
 }
+.meetup-instructions {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(25, 36, 29, 0.035);
+  border: 1px solid rgba(25, 36, 29, 0.07);
+  display: grid;
+  gap: 3px;
+}
+.meetup-instructions-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--primary);
+}
+.meetup-updates-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
