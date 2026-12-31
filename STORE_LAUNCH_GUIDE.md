@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Latest read-only checkpoint — 31 December 2026
+
+Johan resumed the project after the web v126 cleanup. The current app changes remain website-only; submitted native builds **Android 23 / iOS 24** are unchanged.
+
+- **Google Play, checked live on 31 December:** production is inactive; the dashboard still shows **12 testers continuously for 9 days**, with **Apply for production disabled**. Publishing overview shows the last publication on **30 December** and no pending package. Do not advance the counter just because the date changed; the console must confirm eligibility before applying. The earlier 4 January estimate remains an estimate, not a promised unlock date.
+- **Apple, checked 31 December at 14:23 Europe/Oslo:** existing read-only [inspection run 52972365149](https://github.com/Regularjohans/meetapp/actions/runs/52972365149) succeeded. Version **1.0**, selected build **24** (`VALID`), and submission **1d561260-feb9-4c79-8446-78cc5a02add4** remain **WAITING_FOR_REVIEW**. Release type remains **AFTER_APPROVAL**. Review contact, username/password presence and notes are populated; no secret values were reported. This API check does not establish current review correspondence, agreements, pricing or privacy-label publication. The browser needs fresh Apple sign-in, but the API check verified the current review state without it.
+- **Remaining practical work:** retain the required Google testers until eligibility, then apply; respond to actual Apple review requests; complete the scoped demo cleanup before public availability because Apple automatic release is enabled. Include the separately identified Frognerparken test plan while preserving the review account and unrelated real contributions. Physical-device checks retain their previously recorded limitations.
+
+Evidence: `/home/johan/Documents/Codex/2026-12-27/che/outputs/resume-launch-check-2026-12-31/readiness.json`. No app changes, new native builds, submissions, demo deletions or scheduled checks were made during this checkpoint. The release record below retains the earlier detailed evidence.
+
 ## Current release preparation — 30 December 2026
 
 This section is the current handoff for **Android 1.0.22 (23)** and **iOS 1.0 (24)**. **Apple build 24 remains Waiting for Review. Google's latest build-23 closed-test submission is Published for Alpha and Friends, with the app-content updates.** Publishing overview has no pending package. Google production access is still inactive: this is closed-test availability, not public production launch. The older entries below are historical evidence, not current submission instructions.
