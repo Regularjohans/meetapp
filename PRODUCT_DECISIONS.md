@@ -11,7 +11,7 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 ## Navigation and sign-in
 
 - Three main tabs: **Activities**, **Meetups**, **Posts**. Profile stays at the top.
-- **Calendar (approved 31 December 2026):** a separate button beside Profile opens a simple monthly calendar with category-colored activity tiles. Keep the three bottom tabs and the existing Meetups list. Hosted and joined plans appear automatically from existing app records, including past plans; joining does not write to the phone's calendar. Flexible multi-day windows remain explicitly flexible rather than being assigned an invented meetup date.
+- **Calendar (approved 31 December 2026):** a separate button beside Profile opens a simple monthly calendar with category-colored activity tiles. Keep the three bottom tabs and the existing Meetups list. Hosted and joined plans appear automatically from existing app records, including past plans; joining does not write to the phone's calendar. Flexible multi-day windows remain explicitly flexible rather than being assigned an invented meetup date. Use the subtitle **All your activities, in one place**. No Today shortcut button; prioritize readable dates and touch targets on small screens, with full activity titles in the selected-day list.
 - Activities shows current listings to scroll through and join.
 - Posts shows people’s experiences from their activities.
 - Meetups shows the nearest upcoming meetup first, then later upcoming plans, then unread updates and past meetups. Past meetups remain newest-first.
@@ -55,9 +55,9 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - Make routine implementation decisions within this agreed scope without repeatedly reopening settled choices.
 - Do not launch in mainland China.
 
-## App Store release
+## Store launch priority — reconfirmed 31 December 2026
 
-On 21 December, Johan requested **build 18** with **automatic release after Apple approval**. Keep mainland China excluded. Julie will make Apple's requested recording on a physical iPhone; complete that evidence and reviewer-access checks before submitting.
+Preserve the submitted **Android 23 / iOS 24** builds and existing review/testing process. Keep optional Calendar, popup and other UX polish on the Web PWA until the first normal app update after launch; do not rebuild or restart review to include these changes. This direction applies to both Codex and Antigravity. Actual observed release blockers take priority, with native release work following Johan's authorization. Apple automatic release after approval and the mainland-China exclusion remain as recorded in `STORE_LAUNCH_GUIDE.md`; that guide contains the dated review evidence and supersedes historical build-18 instructions. No scheduled monitoring.
 
 ## Future billing discussion — not approved implementation
 
