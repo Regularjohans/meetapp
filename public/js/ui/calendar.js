@@ -36,7 +36,7 @@ export async function renderCalendar(container, ctx) {
     const monthLabel = parseCalendarDate(`${model.month}-01`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
     const monthCount = model.entries.filter(entry => !entry.isFlexibleWindow && entry.date?.slice(0, 7) === model.month).length + model.flexible.length;
     container.innerHTML = `<section class="calendar-view" aria-labelledby="calendar-title">
-      <div class="calendar-heading"><div><h1 class="section-heading" id="calendar-title">Calendar</h1><p class="section-sub">Your plans, in one place.</p></div><button type="button" class="calendar-today" id="calendar-today">Today</button></div>
+      <div class="calendar-heading"><h1 class="section-heading" id="calendar-title">Calendar</h1><p class="section-sub">All your activities, in one place</p></div>
       <div class="calendar-month-bar"><button type="button" class="calendar-month-arrow" id="calendar-prev" aria-label="Previous month">${CHEVRON('previous')}</button><div class="calendar-month-name"><h2 id="calendar-month" aria-live="polite">${escapeHtml(monthLabel)}</h2><span>${monthCount} ${monthCount === 1 ? 'plan' : 'plans'}</span></div><button type="button" class="calendar-month-arrow" id="calendar-next" aria-label="Next month">${CHEVRON('next')}</button></div>
       <div class="calendar-weekdays" aria-hidden="true">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => `<span>${day}</span>`).join('')}</div>
       <div class="calendar-grid" role="group" aria-labelledby="calendar-month">${model.days.map(day => renderDay(day, selectedDay)).join('')}</div>
@@ -48,11 +48,6 @@ export async function renderCalendar(container, ctx) {
     </section>`;
     container.querySelector('#calendar-prev').onclick = () => changeMonth(-1);
     container.querySelector('#calendar-next').onclick = () => changeMonth(1);
-    container.querySelector('#calendar-today').onclick = () => {
-      const today = calendarDateISO(new Date());
-      savedView = { ...savedView, month: today.slice(0, 7), day: today };
-      draw('#calendar-today');
-    };
     container.querySelectorAll('[data-calendar-day]').forEach(button => {
       button.onclick = () => {
         savedView.day = button.dataset.calendarDay;
@@ -79,7 +74,7 @@ function renderDay(day, selectedDay) {
   const pastOnly = day.entries.length && day.entries.every(entry => entry.state !== 'upcoming');
   const names = day.entries.map(entry => `${entry.activity.title}, ${entry.label}`).join('; ');
   const label = `${formatCalendarDate(day.date, { weekday: 'long', year: 'numeric' })}${day.isToday ? ', today' : ''}. ${day.entries.length ? names : 'No plans'}`;
-  return `<button type="button" class="calendar-day${tone ? ` tone-${tone} has-plans` : ''}${day.inMonth ? '' : ' is-outside'}${day.isToday ? ' is-today' : ''}${pastOnly ? ' is-past-plan' : ''}${day.date === selectedDay ? ' is-selected' : ''}" data-calendar-day="${day.date}" aria-label="${escapeHtml(label)}" aria-pressed="${day.date === selectedDay}" ${day.isToday ? 'aria-current="date"' : ''} title="${escapeHtml(label)}"><span class="calendar-day-number">${day.day}</span>${first ? `<span class="calendar-day-title">${escapeHtml(first.activity.title || 'Activity')}</span>${day.entries.length > 1 ? `<span class="calendar-day-more">+${day.entries.length - 1}</span>` : '<span class="calendar-day-dot" aria-hidden="true"></span>'}` : ''}</button>`;
+  return `<button type="button" class="calendar-day${tone ? ` tone-${tone} has-plans` : ''}${day.inMonth ? '' : ' is-outside'}${day.isToday ? ' is-today' : ''}${pastOnly ? ' is-past-plan' : ''}${day.date === selectedDay ? ' is-selected' : ''}" data-calendar-day="${day.date}" aria-label="${escapeHtml(label)}" aria-pressed="${day.date === selectedDay}" ${day.isToday ? 'aria-current="date"' : ''} title="${escapeHtml(label)}"><span class="calendar-day-number">${day.day}</span>${first ? `<span class="calendar-day-mark" aria-hidden="true"><span class="calendar-day-dot"></span>${day.entries.length > 1 ? `<span class="calendar-day-count">${day.entries.length}</span>` : ''}</span>` : ''}</button>`;
 }
 
 function renderAgendaEntry(entry) {
