@@ -47,10 +47,13 @@ export function buildRouteUrl(tab, params = {}, loc = null) {
   const searchParams = new URLSearchParams(loc?.search || '');
   searchParams.delete('activity');
   searchParams.delete('post');
+  searchParams.delete('view');
   if (tab === 'comments' && isValidActivityId(params?.activityId)) {
     searchParams.set('activity', String(params.activityId));
   } else if (tab === 'feed' && isValidPostId(params?.postId)) {
     searchParams.set('post', String(params.postId));
+  } else if (tab === 'calendar') {
+    searchParams.set('view', 'calendar');
   }
   const qs = searchParams.toString();
   return `${pathname}${qs ? `?${qs}` : ''}`;

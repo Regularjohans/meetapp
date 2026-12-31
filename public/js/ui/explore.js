@@ -5,7 +5,7 @@ import { openModerationModal } from './moderation-modal.js';
 import { store } from '../store.js';
 import { QUICK_VIBE_FILTERS, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone, searchCategories } from '../categories.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { CALENDAR_PLUS_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
@@ -856,7 +856,11 @@ export async function renderExplore(container, ctx) {
           Promise.resolve(ctx.onJoined?.()).catch(() => {});
           await renderExplore(container, ctx);
           window.scrollTo(0, scrollY);
-          const canCal = Boolean(joinedActivity && buildActivityIcs(joinedActivity));
+          // The original Join button was replaced by the refreshed card. Give
+          // the modal a connected return target without moving the feed.
+          const joinedCard = [...container.querySelectorAll('[data-activity-card]')]
+            .find(card => card.dataset.activityCard === id);
+          joinedCard?.querySelector('summary')?.focus({ preventScroll: true });
           const toneMeta = joinedActivity ? getCardToneMeta(joinedActivity) : { primaryTone: 'green', stripeTones: ['green'], stripeStyle: '--stripe-1:var(--accent-green)' };
           const whenLine = joinedActivity ? formatActivitySchedule(joinedActivity, formatFriendlyDate) : '';
           const whereLine = joinedActivity ? [joinedActivity.meeting_spot, joinedActivity.city].filter(Boolean).join(' · ') : '';
@@ -865,14 +869,14 @@ export async function renderExplore(container, ctx) {
             <h3 class="joined-modal-title">You’re in!</h3>
             ${joinedActivity ? `<div class="joined-modal-ticket card-tone-${toneMeta.primaryTone}" data-stripe-count="${toneMeta.stripeTones.length}" style="${toneMeta.stripeStyle}">
               <div class="joined-modal-ticket-title">${escapeHtml(joinedActivity.title)}</div>
-              <div class="joined-modal-ticket-meta">${escapeHtml(whenLine)}${whereLine ? ` · ${escapeHtml(whereLine)}` : ''}</div>
+              ${whenLine ? `<div class="joined-modal-ticket-meta">${escapeHtml(whenLine)}</div>` : ''}
+              ${whereLine ? `<div class="joined-modal-ticket-meta">${escapeHtml(whereLine)}</div>` : ''}
             </div>` : ''}
-            <p class="joined-modal-copy">Say hi in comments so the group knows you’re coming — or post there anytime if you’re running late.</p>
+            <p class="joined-modal-copy">Say hello or ask the group a question.</p>
             <div class="joined-modal-actions">
-              <button type="button" class="btn btn-primary btn-full inline-icon-btn" id="joined-prompt-comment">${CHAT_ICON}<span>Say hi in comments</span></button>
+              <button type="button" class="btn btn-primary btn-full inline-icon-btn" id="joined-prompt-comment">${CHAT_ICON}<span>Comment on activity</span></button>
               <div class="joined-modal-secondary">
-                ${canCal ? `<button type="button" class="btn btn-outline inline-icon-btn joined-modal-cal" id="joined-prompt-calendar">${CALENDAR_PLUS_ICON}<span>Add to calendar</span></button>` : ''}
-                <button type="button" class="btn btn-ghost joined-modal-skip" id="joined-prompt-skip">Skip</button>
+                <button type="button" class="btn btn-ghost btn-full joined-modal-skip" id="joined-prompt-skip">Done</button>
               </div>
             </div>
           </div>`);
@@ -880,9 +884,6 @@ export async function renderExplore(container, ctx) {
           dialog?.querySelector('#joined-prompt-comment')?.addEventListener('click', () => {
             ctx.closeModal();
             ctx.navigate('comments', { activityId: id, from: 'explore', focusComments: true });
-          });
-          dialog?.querySelector('#joined-prompt-calendar')?.addEventListener('click', () => {
-            if (joinedActivity) downloadActivityIcs(joinedActivity, ctx);
           });
           dialog?.querySelector('#joined-prompt-skip')?.addEventListener('click', () => ctx.closeModal());
         } catch (err) {

@@ -10,10 +10,12 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 
 ## Navigation and sign-in
 
-- Three main tabs: **Activities**, **Posts**, **Meetups**. Profile stays at the top.
+- Three main tabs: **Activities**, **Meetups**, **Posts**. Profile stays at the top.
+- **Calendar (approved 31 December 2026):** a separate button beside Profile opens a simple monthly calendar with category-colored activity tiles. Keep the three bottom tabs and the existing Meetups list. Hosted and joined plans appear automatically from existing app records, including past plans; joining does not write to the phone's calendar. Flexible multi-day windows remain explicitly flexible rather than being assigned an invented meetup date.
 - Activities shows current listings to scroll through and join.
 - Posts shows people’s experiences from their activities.
-- Meetups shows the nearest upcoming meetup first, then later upcoming plans, with past meetups below in newest-first order.
+- Meetups shows the nearest upcoming meetup first, then later upcoming plans, then unread updates and past meetups. Past meetups remain newest-first.
+- The feed-join popup confirms success and offers **Comment on activity** and **Done**. Do not put a device-calendar export button in that popup. Keep the activity summary short, with time and place on separate lines. Popups must have an accessible name and manage keyboard focus.
 - **Continue with Google** and **Continue with Apple** sign in or create the app account. No separate app email/password flow or mandatory profile-creation screen. Preserve the existing age/Terms consent.
 - Google/Apple verifies the person signing in; Wanna Join automatically creates its own app identity to associate their activities, posts and participation. Deleting the Wanna Join account removes its app data, not the person's Google or Apple account.
 - A normal app launch opens **Activities** for a signed-in user, or the Google/Apple sign-in screen for a signed-out user. A deliberate notification link opens its activity or post after sign-in. Profile setup and phone notification registration must not block opening the app.

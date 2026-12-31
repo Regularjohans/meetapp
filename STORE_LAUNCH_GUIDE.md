@@ -60,6 +60,18 @@ These text labels preserve normal app behavior, including Join; they are not an 
 
 The remaining original suggestions—host introductions, following, additional analytics, larger-scale pagination/timezone work and an Oslo host network—are growth work, not new store-approval requirements. Initial real activities and dependable hosts matter for the first public users, but do not add a second large testing programme or delay the existing store reviews for optional features. Physical native checks retain the limitations recorded above. Store review states were not rechecked during this product review, and scheduled monitoring remains paused at Johan's request.
 
+### User-approved web calendar and join polish — 31 December 2026
+
+Johan approved a simple in-app Calendar beside Profile, the simplified join popup and upcoming plans above older updates. The web shell is now **v124**, preserving Antigravity's v123 quick filter and comment likes/replies. Calendar reads existing hosted/joined activity records, shows month/day tiles in existing category colors, and retains past participation. Broad flexible windows remain separate from dated plans. Joining automatically makes the activity appear in Calendar and Meetups; no phone-calendar permission, backend migration or new write is required.
+
+The join popup now offers **Comment on activity** and **Done**, without its former calendar export button. Time and place have separate lines; the shared modal now has an accessible name, keyboard focus containment and focus restoration. Meetups displays **Upcoming → unread updates → Past**. The three bottom tabs remain unchanged.
+
+Verification: the full suite passed **335/335** before final calendar edge-case fixes, followed by **22/22** focused calendar/routing/modal tests including two new flexible-window cases. An isolated DemoStore browser preview at 390 px and 320 px had no horizontal overflow. Day/month selection, multiple plans per day, automatic inclusion after joining, activity navigation and reload return, popup keyboard controls and Done preserving membership were checked. These are web-browser checks, not physical-phone evidence. Temporary preview fixtures and disabled live-backend configuration stay outside the canonical repository and are not deployment assets.
+
+**This is web delivery only.** No native version, App Store submission, Google test track or review setting was changed. Android remains **23**, iOS remains **24**; the last verified review states above are dated 30 December. Do not rebuild or restart review solely to include this optional web preview.
+
+The preceding two-person app-flow test also created **Demo — Easy run in Frognerparken**, activity **`5b5b96f6-a9ae-41e9-bb81-c98f6b64dc82`**, under the real review account. Johan liked and joined it successfully. Include that explicitly identified test activity in the scoped pre-public-launch cleanup alongside the 12 labeled simulated plans; never delete the review account or unrelated contributions by broad owner matching.
+
 ## Historical release record — through 21 December 2026
 
 The following entries retain earlier delivery and testing evidence. Build numbers, console states, review-access limitations and mutual-approval copy in this historical section are superseded where the current handoff or `PRODUCT_DECISIONS.md` says otherwise.
