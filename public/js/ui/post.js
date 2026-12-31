@@ -827,9 +827,9 @@ export async function renderPost(container, ctx) {
           </div>
           <p class="joined-modal-copy">Your activity is live. Share the invite link so people can join in one tap.</p>
           <div class="joined-modal-actions">
-            <button type="button" class="btn btn-primary btn-full inline-icon-btn" id="post-share-invite">${SHARE_ICON}<span>Share invite link</span></button>
+            <button type="button" class="btn btn-primary btn-full inline-icon-btn" id="post-share-invite">${SHARE_ICON}<span>Share invite</span></button>
             <div class="joined-modal-secondary">
-              ${canCal ? `<button type="button" class="btn btn-outline inline-icon-btn joined-modal-cal" id="post-share-calendar">${CALENDAR_PLUS_ICON}<span>Add to calendar</span></button>` : ''}
+              ${canCal ? `<button type="button" class="btn btn-outline inline-icon-btn joined-modal-cal" id="post-share-calendar">${CALENDAR_PLUS_ICON}<span>Add to phone calendar</span></button>` : ''}
               <button type="button" class="btn btn-ghost joined-modal-skip" id="post-share-done">Done</button>
             </div>
           </div>

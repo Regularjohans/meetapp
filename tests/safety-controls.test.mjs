@@ -18,7 +18,8 @@ test('explore cards import openModerationModal and expose Report / Block for non
 test('activity details expose Report / Block directly in the action bar', async () => {
   const src = await readFile(new URL('../public/js/ui/comments.js', import.meta.url), 'utf8');
   assert.match(src, /data-comments-report-activity/);
-  assert.match(src, /#comments-report-activity,\s*\[data-comments-report-activity\]/);
+  assert.match(src, /querySelectorAll\('\[data-comments-report-activity\]'\)/);
+  assert.doesNotMatch(src, /id="comments-report-activity"/);
 });
 
 test('moderation modal offers optional screenshot upload and passes reportedUserId', async () => {

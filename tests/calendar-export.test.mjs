@@ -48,5 +48,5 @@ test('buildActivityIcs and renderAddToCalendarButton safely skip invalid dates o
   assert.equal(renderAddToCalendarButton({ id: 'x', title: 'Bad' }), '');
   const html = renderAddToCalendarButton({ id: 'act-1', title: 'Walk', activity_date: '2027-01-01', start_time: '12:00' });
   assert.match(html, /data-add-calendar="act-1"/);
-  assert.match(html, /Add to calendar/);
+  assert.match(html, /Add to phone calendar/);
 });

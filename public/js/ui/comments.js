@@ -176,7 +176,6 @@ export async function renderComments(container, ctx) {
           <div class="comment-actions">
             <button type="button" class="btn-link" id="comments-mute">${muted ? 'Unmute notifications' : 'Mute notifications'}</button>
             ${isJoined ? '<button type="button" class="btn-link" id="comments-leave">Leave activity</button>' : ''}
-            ${!isHost ? '<button type="button" class="btn-link" id="comments-report-activity">Report / Block</button>' : ''}
           </div></details>` : '<span></span>'}
       </div>
       ${spotRow}
@@ -194,7 +193,7 @@ export async function renderComments(container, ctx) {
       ${isJoined ? `<div class="detail-joined-bar"><span class="detail-joined-note">You’re going to this meetup</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
         canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? 'Activity full' : 'Join activity'}</button>` : '<span class="pill pill-neutral">Activity ended</span>'}
       <div class="detail-actions-bar">
-        <div class="content-actions">${user ? `<button type="button" class="btn btn-outline btn-sm" id="comments-focus">Comment</button>` : ''}<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="comments-share">${SHARE_ICON}<span>Share</span></button>${user ? renderActivityOwnerActions(activity, user.id) : ''}${!isHost ? '<button type="button" class="btn-link report-action-link" data-comments-report-activity>Report / Block</button>' : ''}</div>
+        <div class="content-actions">${user ? `<button type="button" class="btn btn-outline btn-sm" id="comments-focus">Comment</button>` : ''}<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="comments-share">${SHARE_ICON}<span>Share invite</span></button>${user ? renderActivityOwnerActions(activity, user.id) : ''}${!isHost ? '<button type="button" class="btn-link report-action-link" data-comments-report-activity>Report / Block</button>' : ''}</div>
         ${renderActivityLike(activity)}
       </div>`;
     bindActivityLike(container.querySelector('[data-like-activity]'), activity, user, ctx, { from: returnTab });
@@ -266,7 +265,7 @@ export async function renderComments(container, ctx) {
         }
       };
     };
-    container.querySelectorAll('#comments-report-activity, [data-comments-report-activity]').forEach((reportButton) => {
+    container.querySelectorAll('[data-comments-report-activity]').forEach((reportButton) => {
       reportButton.onclick = () => {
         if (!user && !store.isDemoMode()) return signIn();
         openModerationModal(ctx, {
