@@ -210,7 +210,7 @@ export async function renderActive(container, ctx) {
         <form id="safety-report" class="stack-md">
         <label>Reason<select name="reason" class="select">${SAFETY_FLAG_REASONS.map(r => `<option>${escapeHtml(r)}</option>`).join('')}</select></label>
         <label>Details<textarea name="details" class="textarea" maxlength="500"></textarea></label>
-        <label><input type="checkbox" name="end_session" checked /> End this meetup</label>
+        <label><input type="checkbox" name="end_session" /> End this meetup</label>
         <div class="row-between"><button type="button" class="btn btn-outline" id="report-cancel">Cancel</button>
         <button class="btn btn-danger" type="submit">Submit Report</button></div></form>`);
       document.getElementById('report-cancel').onclick = ctx.closeModal;
@@ -295,7 +295,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
         ? 'Your activity is in Activities. Check back here for anyone who joins.'
         : mine.checked_in_at
           ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.'
-          : 'When you’re together, both tap “We’ve met” to confirm.';
+          : 'When you’re together, tap “We’ve met” to confirm.';
   const showCheckIn = !confirmed && others.length > 0;
   const showComplete = a.status === 'active' && confirmed;
   const links = [renderOpenInMapsLink(a), !past ? renderAddToCalendarButton(a) : ''].filter(Boolean);
@@ -328,29 +328,27 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     ${activePeople.length ? `<div class="card-joined-block">
       <div class="card-joined-heading">${escapeHtml(joinedHeading)}</div>
       <div class="card-joined-list">
-        ${activePeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.display_name || 'Participant', 'xs')}<span class="joined-person-name">${escapeHtml(p.display_name || 'Participant')}${p.user_id === uid ? ' (You)' : ''}</span>${p.user_id === a.creator_id ? '<span class="joined-host-tag">Host</span>' : ''}${p.met_confirmed_at ? '<span class="meetup-confirmed-tick" aria-label="Confirmed">✓</span>' : ''}</span>`).join('')}
+        ${activePeople.map(p => `<div class="row-wrap meetup-participant">
+          <span class="joined-person-chip">${renderAvatar(p.display_name || 'Participant', 'xs')}<span class="joined-person-name">${escapeHtml(p.display_name || 'Participant')}${p.user_id === uid ? ' (You)' : ''}</span>${p.user_id === a.creator_id ? '<span class="joined-host-tag">Host</span>' : ''}${p.met_confirmed_at ? '<span class="meetup-confirmed-tick" aria-label="Confirmed">✓</span>' : p.checked_in_at ? '<span class="hint compact-copy">Checked in</span>' : ''}</span>
+          ${p.user_id !== uid ? `<button type="button" class="btn-link" data-block="${escapeHtml(p.user_id)}" data-activity="${escapeHtml(a.id)}" aria-label="Report or block ${escapeHtml(p.display_name || 'participant')}">Report / Block</button>` : ''}
+        </div>`).join('')}
       </div>
     </div>` : ''}
-    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${past ? '' : `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share</span></button>`}${renderActivityOwnerActions(a, uid)}</div>
-    ${showCheckIn || showComplete ? `<div class="meetup-checkin-panel stack-sm">
+    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${past ? '' : `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>`}${renderActivityOwnerActions(a, uid, { showDelete: a.status !== 'open' })}</div>
+    <div class="${showCheckIn || showComplete ? 'meetup-checkin-panel ' : ''}stack-sm">
       <p class="meetup-next">${next}</p>
+      <div class="row-wrap meetup-confirmation-actions">
+        ${showCheckIn ? `<button class="btn ${mine.checked_in_at ? 'btn-outline' : 'btn-primary'}" data-confirm="${escapeHtml(a.id)}">${errors.has(a.id) ? 'Try again' : mine.checked_in_at ? 'Check in again' : "We've met"}</button>` : ''}
+        ${showComplete ? `<button class="btn btn-primary" data-complete="${escapeHtml(a.id)}">Complete meetup</button>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" data-refresh="${escapeHtml(a.id)}">Refresh meetup</button>
+      </div>
       ${showCheckIn ? `
-        <button class="btn ${mine.checked_in_at ? 'btn-outline' : 'btn-primary'} btn-full" data-confirm="${escapeHtml(a.id)}">${errors.has(a.id) ? 'Try again' : mine.checked_in_at ? 'Check in again' : "We've met"}</button>
         <p class="card-danger compact-copy ${errors.has(a.id) ? '' : 'hidden'}" data-checkin-error="${escapeHtml(a.id)}" role="alert">${escapeHtml(errors.get(a.id) || '')}</p>
-        <p class="hint compact-copy">Checks you’re nearby once · stays private.</p>
+        <p class="hint compact-copy">Checks you’re nearby once · stays private. <a class="meetup-location-privacy" href="./legal/privacy.html#meetup-location" target="_blank" rel="noopener noreferrer">Location privacy</a></p>
         ${store.isDemoMode() ? `<button class="btn btn-outline btn-sm" data-demo-confirm="${escapeHtml(a.id)}">Simulate My Location (Demo)</button><button class="btn btn-outline btn-sm" data-demo-partner="${escapeHtml(a.id)}">Simulate Partner Confirmation (Demo)</button>` : ''}` : ''}
-      ${showComplete ? `<button class="btn btn-primary btn-full" data-complete="${escapeHtml(a.id)}">Complete meetup</button>` : ''}
-    </div>` : `<p class="meetup-next">${next}</p>`}
+    </div>
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
-    <details class="disclosure">
-      <summary>Meetup details &amp; safety</summary>
-      <div class="stack-sm disclosure-body">
-        ${others.map(p => `<div class="row-between"><span class="hint">${escapeHtml(p.display_name)} · ${p.met_confirmed_at ? 'Confirmed' : p.checked_in_at ? 'Checked in' : 'Not checked in'}</span><button class="btn-link" data-block="${escapeHtml(p.user_id)}" data-activity="${escapeHtml(a.id)}">Report / Block</button></div>`).join('')}
-        <p class="hint compact-copy">Both people confirm within 10 minutes and 200 metres of each other. Exact coordinates are deleted within 15 minutes. No continuous tracking. Check-in does not verify identity or personal safety.</p>
-        <button class="btn btn-outline btn-sm" data-refresh="${escapeHtml(a.id)}">Refresh meetup</button>
-      </div>
-    </details>
     ${past ? `<div class="host-again-nudge"><span>Ready for round two?</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">Run it again →</button></div>` : ''}
     <div class="row-between">
       ${a.status === 'open'
@@ -358,7 +356,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
             ? `<button type="button" class="btn-link report-action-link" data-delete-activity="${escapeHtml(a.id)}">Cancel activity</button>`
             : `<button type="button" class="btn-link" data-leave="${escapeHtml(a.id)}">Leave meetup</button>`)
         : `<button type="button" class="btn-link" data-end="${escapeHtml(a.id)}">End meetup early</button>`}
-      <button class="btn-link" data-report="${escapeHtml(a.id)}">Report a problem</button>
+      <button class="btn-link" data-report="${escapeHtml(a.id)}">Report a safety issue</button>
     </div>
     </div>
   </details>`;

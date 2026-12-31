@@ -68,9 +68,9 @@ export async function renderMe(container, ctx) {
           </div>
         </div>
         <div class="profile-stats-grid" role="group" aria-label="Your activity summary">
-          <button type="button" class="profile-stat-tile" data-me-stat="active"><strong>${hostedCount}</strong><span>Hosted</span></button>
-          <button type="button" class="profile-stat-tile" data-me-stat="active"><strong>${joinedCount}</strong><span>Joined</span></button>
-          <button type="button" class="profile-stat-tile" data-me-stat="feed"><strong>${postsCount}</strong><span>Posts</span></button>
+          <div class="profile-stat-tile"><strong>${hostedCount}</strong><span>Hosted</span></div>
+          <div class="profile-stat-tile"><strong>${joinedCount}</strong><span>Joined</span></div>
+          <div class="profile-stat-tile"><strong>${postsCount}</strong><span>Posts</span></div>
         </div>
         <div class="profile-hero-actions">
           <button type="button" id="me-meetups" class="btn btn-primary">My meetups</button>
@@ -257,9 +257,6 @@ export async function renderMe(container, ctx) {
   if (meetupsBtn) meetupsBtn.onclick = () => ctx.navigate('active');
   const shareAppBtn = container.querySelector('#me-share-app');
   if (shareAppBtn) shareAppBtn.onclick = () => shareApp(ctx);
-  container.querySelectorAll('[data-me-stat]').forEach((btn) => {
-    btn.onclick = () => ctx.navigate(btn.dataset.meStat);
-  });
 
   if (ctx.params?.openSection === 'area') {
     container.querySelector('#me-area-filter')?.scrollIntoView({ block: 'start' });

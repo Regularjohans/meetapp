@@ -1650,6 +1650,10 @@ details.compact-card[open] .post-headline {
   font-weight: 800;
   font-size: 0.72rem;
 }
+.meetup-location-privacy { color: var(--primary); font-weight: 600; }
+.meetup-participant { max-width: 100%; }
+.meetup-participant .joined-person-chip { min-width: 0; max-width: 100%; }
+.meetup-participant .joined-person-name { min-width: 0; overflow-wrap: anywhere; }
 #comments-activity[class*="card-tone-"],
 .post-live-card[class*="card-tone-"] {
   padding-top: 20px;
@@ -2842,9 +2846,7 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .profile-hero-row{display:flex;align-items:center;gap:14px}
 .profile-hero-actions{display:grid;grid-template-columns:1fr auto;gap:8px}
 .profile-stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.profile-stat-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 6px;border-radius:var(--radius-sm);border:1px solid rgba(45,90,61,0.14);background:rgba(255,255,255,0.88);color:var(--text);font-family:inherit;cursor:pointer;box-shadow:0 1px 4px rgba(31,41,35,0.04);transition:transform 0.14s ease,border-color 0.14s ease,background 0.14s ease,box-shadow 0.14s ease}
-.profile-stat-tile:hover{border-color:rgba(45,90,61,0.32);background:#FFFFFF;transform:translateY(-1px);box-shadow:0 4px 10px -4px rgba(45,90,61,0.18)}
-.profile-stat-tile:active{transform:scale(0.97)}
+.profile-stat-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 6px;border-radius:var(--radius-sm);border:1px solid rgba(45,90,61,0.14);background:rgba(255,255,255,0.88);color:var(--text);font-family:inherit;box-shadow:0 1px 4px rgba(31,41,35,0.04)}
 .profile-stat-tile strong{font-size:1.15rem;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums;line-height:1.15}
 .profile-stat-tile span{font-size:0.72rem;font-weight:600;color:var(--text-muted)}
 .avatar-tone-green{background:linear-gradient(155deg,#3A734E 0%,#244B32 100%)}

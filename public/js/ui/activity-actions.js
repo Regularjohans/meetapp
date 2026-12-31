@@ -91,7 +91,7 @@ export function buildActivityIcs(activity, now = new Date()) {
 
 export function renderAddToCalendarButton(activity) {
   if (!buildActivityIcs(activity)) return '';
-  return `<button type="button" class="btn-link inline-map-link" data-add-calendar="${escapeHtml(activity.id)}">${CALENDAR_PLUS_ICON}<span>Add to calendar</span></button>`;
+  return `<button type="button" class="btn-link inline-map-link" data-add-calendar="${escapeHtml(activity.id)}">${CALENDAR_PLUS_ICON}<span>Add to phone calendar</span></button>`;
 }
 
 export function downloadActivityIcs(activity, ctx) {
@@ -275,10 +275,10 @@ export async function shareApp(ctx) {
   }
 }
 
-export function renderActivityOwnerActions(activity, userId) {
+export function renderActivityOwnerActions(activity, userId, { showDelete = true } = {}) {
   if (!userId || activity.creator_id !== userId) return '';
   return `<button type="button" class="btn btn-outline btn-sm" data-edit-activity="${escapeHtml(activity.id)}">Edit</button>
-    <button type="button" class="btn btn-danger-outline btn-sm" data-delete-activity="${escapeHtml(activity.id)}">Delete</button>`;
+    ${showDelete ? `<button type="button" class="btn btn-danger-outline btn-sm" data-delete-activity="${escapeHtml(activity.id)}">Delete</button>` : ''}`;
 }
 
 export function bindActivityOwnerActions(container, activities, user, ctx, { from = 'explore', onDeleted } = {}) {

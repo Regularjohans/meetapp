@@ -1178,7 +1178,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
       </div>
       <div class="content-actions">
         <button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">Comment${a.comment_count ? ` · ${a.comment_count}` : ''}</button>
-        <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-activity="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share</span></button>
+        <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-activity="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>
         ${renderActivityOwnerActions(a, userId)}
         ${!isHost ? `<button type="button" class="btn-link report-action-link" data-report-activity="${escapeHtml(a.id)}">Report / Block</button>` : ''}
       </div>
