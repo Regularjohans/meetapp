@@ -1,9 +1,10 @@
-const CACHE_NAME = 'wannajoin-shell-v123';
+const CACHE_NAME = 'wannajoin-shell-v124';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './calendar.css',
   './meeting-map.css',
   './assets/auth/google-logo.png',
   './assets/auth/apple-logo.svg',
@@ -16,6 +17,9 @@ const APP_SHELL_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './js/app.js',
+  './js/modal-dialog.js',
+  './js/calendar-view.js',
+  './js/ui/calendar.js',
   './js/auth.js',
   './vendor/supabase.js',
   './vendor/leaflet/leaflet.js',

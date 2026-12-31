@@ -6,6 +6,8 @@ import { renderExplore } from './ui/explore.js';
 import { renderPost } from './ui/post.js';
 import { cleanupCategoryPickers } from './ui/category-picker.js';
 import { renderActive, cleanupActiveResources } from './ui/active.js';
+import { renderCalendar, cleanupCalendarResources } from './ui/calendar.js';
+import { createModalController } from './modal-dialog.js';
 import { renderFeed } from './ui/feed.js';
 import { renderMe } from './ui/me.js';
 import { registerNativeAuth } from './auth.js';
@@ -18,6 +20,8 @@ const modeBadgeEl = document.getElementById('mode-badge');
 const modalRoot = document.getElementById('modal-root');
 const toastRoot = document.getElementById('toast-root');
 const profileButton = document.getElementById('profile-button');
+const calendarButton = document.getElementById('calendar-button');
+const modalController = createModalController(modalRoot);
 const brandHomeButton = document.getElementById('brand-home');
 const defaultProfileIcon = profileButton.innerHTML;
 const navButtons = Array.from(document.querySelectorAll('.nav-tab'));
@@ -66,6 +70,7 @@ const ROUTES = {
   explore: renderExplore,
   post: renderPost,
   active: renderActive,
+  calendar: renderCalendar,
   feed: renderFeed,
   me: renderMe,
   comments: renderComments,
@@ -93,21 +98,11 @@ function showToast(message, isDanger = false, onClick = null) {
 }
 
 function showModal(html) {
-  modalRoot.innerHTML = `
-    <div class="modal-backdrop" id="modal-backdrop">
-      <div class="modal-card" role="dialog" aria-modal="true">
-        ${html}
-      </div>
-    </div>
-  `;
-  const backdrop = document.getElementById('modal-backdrop');
-  backdrop.addEventListener('click', (e) => {
-    if (e.target === backdrop) closeModal();
-  });
+  return modalController.show(html);
 }
 
 function closeModal() {
-  modalRoot.innerHTML = '';
+  modalController.close();
 }
 
 function syncBrowserUrl(tab, params = {}, historyMode = 'push') {
@@ -131,6 +126,7 @@ function navigate(tab, params = {}, options = {}) {
   cleanupCategoryPickers();
   if (currentTab === 'comments') cleanupCommentsResources();
   if (currentTab === 'active') cleanupActiveResources();
+  if (currentTab === 'calendar') cleanupCalendarResources();
   navigationQueue = navigationQueue.catch(() => {}).then(() => {
     if (request !== navigationRequest) return;
     return renderRoute(tab, params, options);
@@ -144,7 +140,7 @@ async function renderRoute(tab, params = {}, options = {}) {
   const signedOut = !store.isDemoMode() && !user;
   bottomNav.classList.remove('hidden');
   profileButton.classList.remove('hidden');
-  if (signedOut && ['active', 'post'].includes(tab)) {
+  if (signedOut && ['active', 'post', 'calendar'].includes(tab)) {
     pendingAuthRedirect = { tab, params };
     try { sessionStorage.setItem('pending-route', JSON.stringify(pendingAuthRedirect)); } catch {}
     tab = 'me';
@@ -162,6 +158,9 @@ async function renderRoute(tab, params = {}, options = {}) {
   closeModal();
   profileButton.classList.toggle('is-active', tab === 'me');
   profileButton.setAttribute('aria-current', tab === 'me' ? 'page' : 'false');
+  const calendarActive = tab === 'calendar' || (tab === 'comments' && params.from === 'calendar');
+  calendarButton?.classList.toggle('is-active', calendarActive);
+  calendarButton?.setAttribute('aria-current', calendarActive ? 'page' : 'false');
 
   for (const btn of navButtons) {
     const active = btn.getAttribute('data-tab') === (tab === 'post' ? 'explore' : tab === 'comments' ? (params.from || 'active') : tab);
@@ -297,16 +296,15 @@ async function bootstrap() {
   profileButton.classList.remove('hidden');
   profileButton.disabled = true;
   profileButton.onclick = () => navigate('me');
+  if (calendarButton) {
+    calendarButton.disabled = true;
+    calendarButton.onclick = () => navigate('calendar');
+  }
   brandHomeButton?.addEventListener('click', () => {
     if (currentTab === 'explore' && window.scrollY > 12) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       navigate('explore');
-    }
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.getElementById('modal-backdrop')) {
-      closeModal();
     }
   });
   navButtons.forEach((btn) => {
@@ -357,20 +355,29 @@ async function bootstrap() {
 
   const sharedActivityId = new URLSearchParams(window.location.search).get('activity');
   if (sharedActivityId && isValidActivityId(sharedActivityId)) {
-    bootTarget = { tab: 'comments', params: { activityId: sharedActivityId, from: 'explore' } };
+    const saved = window.history.state;
+    const from = saved?.tab === 'comments' && saved.params?.activityId === sharedActivityId && saved.params?.from === 'calendar' ? 'calendar' : 'explore';
+    bootTarget = { tab: 'comments', params: { activityId: sharedActivityId, from } };
   }
   const sharedPostId = !bootTarget && new URLSearchParams(window.location.search).get('post');
   if (sharedPostId && isValidPostId(sharedPostId)) {
     bootTarget = { tab: 'feed', params: { postId: sharedPostId } };
+  }
+  if (!bootTarget && new URLSearchParams(window.location.search).get('view') === 'calendar') {
+    bootTarget = { tab: 'calendar', params: {} };
   }
   window.addEventListener('popstate', () => {
     const search = new URLSearchParams(window.location.search);
     const popActivity = search.get('activity');
     const popPost = search.get('post');
     if (popActivity && isValidActivityId(popActivity)) {
-      navigate('comments', { activityId: popActivity, from: 'explore' }, { historyMode: 'none' });
+      const saved = window.history.state;
+      const from = saved?.tab === 'comments' && saved.params?.activityId === popActivity && saved.params?.from === 'calendar' ? 'calendar' : 'explore';
+      navigate('comments', { activityId: popActivity, from }, { historyMode: 'none' });
     } else if (popPost && isValidPostId(popPost)) {
       navigate('feed', { postId: popPost }, { historyMode: 'none' });
+    } else if (search.get('view') === 'calendar') {
+      navigate('calendar', {}, { historyMode: 'none' });
     } else {
       navigate('explore', {}, { historyMode: 'none' });
     }
@@ -393,6 +400,7 @@ async function bootstrap() {
   refreshProfileBadge();
   navButtons.forEach(btn => { btn.disabled = false; });
   profileButton.disabled = false;
+  if (calendarButton) calendarButton.disabled = false;
   registerServiceWorker();
   initNativeShell();
   // Push registration may wait for the OS/network. It must never gate opening
@@ -417,6 +425,7 @@ async function bootstrap() {
 bootstrap().catch(error => {
   bottomNav.classList.add('hidden');
   profileButton.classList.add('hidden');
+  calendarButton?.classList.add('hidden');
   const restoring = error?.code === 'SESSION_RESTORE_RETRYABLE';
   const connection = restoring && ['network', 'timeout'].includes(error.reason);
   const message = connection ? 'Could not connect to restore your sign-in. Check your connection and try again.'

@@ -40,8 +40,8 @@ export async function renderComments(container, ctx) {
   const version = generation;
   const current = () => version === generation && container.isConnected;
   const activityId = ctx.params?.activityId;
-  const returnTab = ctx.params?.from === 'active' ? 'active' : 'explore';
-  const backLabel = returnTab === 'active' ? 'Meetups' : 'Activities';
+  const returnTab = ['active', 'calendar'].includes(ctx.params?.from) ? ctx.params.from : 'explore';
+  const backLabel = returnTab === 'active' ? 'Meetups' : returnTab === 'calendar' ? 'Calendar' : 'Activities';
   const [activities, user] = await Promise.all([store.listActivities(), store.getSessionUser()]);
   if (!current()) return;
   let activity = activities.find(a => a.id === activityId);

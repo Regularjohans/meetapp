@@ -53,7 +53,6 @@ export async function renderActive(container, ctx) {
     (Boolean(a.my_participation?.met_confirmed_at) || activityStart(a) <= Date.now());
   container.innerHTML = `<div><h1 class="section-heading">Meetups</h1>
     <p class="section-sub">Your next plans and the people you’ve met.</p></div>
-    <div id="meetup-notices" class="stack-sm"></div>
     <details class="meetup-section meetup-section-upcoming" id="upcoming-meetups" ${collapsedSections.has('upcoming') ? '' : 'open'}>
       <summary class="meetup-section-summary" id="upcoming-heading">
         <span class="meetup-section-title-group">
@@ -66,6 +65,7 @@ export async function renderActive(container, ctx) {
         ${upcoming.length ? upcoming.map((a, index) => meetupCard(a, user.id, false, expanded.has(a.id) || errors.has(a.id), canShareUpcoming(a), myPost(a), index === 0)).join('') : `<div class="card empty-state stack-md"><p class="compact-copy">No upcoming plans yet.</p><button class="btn btn-primary" id="meetups-explore">Find an activity</button></div>`}
       </div>
     </details>
+    <div id="meetup-notices" class="stack-sm"></div>
     <details class="meetup-section meetup-section-past" id="meetup-history" ${collapsedSections.has('past') ? '' : 'open'}>
       <summary class="meetup-section-summary" id="history-heading">
         <span class="meetup-section-title-group">
