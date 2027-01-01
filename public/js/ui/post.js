@@ -4,6 +4,8 @@ import { cleanupCategoryPickers, registerCategoryPickerCleanup } from './categor
 import { mountCreateCategoryInput } from './create-category-input.js';
 import { buildDateChoices, mountDateStrip, renderDateChoices as renderDateWheelChoices } from './date-strip.js';
 import { getCardToneMeta } from '../categories.js';
+import { mountTimeControls, renderTimeControls } from './time-controls.js';
+import { formatMeetupTime, parseMeetupTime } from '../time-values.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
 import { attachAddressAutocomplete } from '../address-search.js';
 import { cityCoordinates, getAreaFilter } from '../distance-filter.js';
@@ -85,9 +87,6 @@ function minutes(time) {
   return Number.isFinite(hours) && Number.isFinite(mins) ? hours * 60 + mins : NaN;
 }
 function clock(value) { return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
-function durationOptions(count, selected) {
-  return Array.from({ length: count }, (_, value) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${String(value).padStart(2, '0')}</option>`).join('');
-}
 
 export async function renderPost(container, ctx) {
   cleanupCategoryPickers();
@@ -130,7 +129,7 @@ export async function renderPost(container, ctx) {
     ? clock(Math.min(minutes(start) + 60, 23 * 60 + 59))
     : null;
   const end = String(existing?.end_time || ctx.params?.prefillEnd || prefillEnd || slot.end).slice(0, 5);
-  const duration = Math.max(15, minutes(end) - minutes(start));
+  const duration = Math.max(1, minutes(end) - minutes(start));
   const rawInitialMax = existing?.max_people ?? ctx.params?.prefillMaxPeople ?? null;
   const initialLimited = rawInitialMax != null && !isUnlimitedGroupSize(rawInitialMax);
   const maxPeople = initialLimited ? Number(rawInitialMax) : 4;
@@ -154,7 +153,7 @@ export async function renderPost(container, ctx) {
     <div><h1 class="section-heading" id="post-heading">${editing ? helpRequested ? 'Edit request' : 'Edit activity' : helpRequested ? 'Looking for help' : 'What’s the plan?'}</h1>
       ${editing ? '' : `<p class="section-sub" id="post-intro">${helpRequested ? 'Say what you need, where, and when.' : 'Say what, where, and when. Someone can join.'}</p>`}</div>
     ${!editing && ctx.params?.isHostAgain ? '<p class="host-again-banner">Prefilled from your past meetup — just confirm the day &amp; time.</p>' : ''}
-    <form id="post-activity-form" class="card stack-md post-live-card">
+    <form id="post-activity-form" class="card stack-md post-live-card" novalidate>
       <div class="field post-category-section">
         <span class="label">Category</span>
         <div id="post-category-picker"></div>
@@ -207,23 +206,7 @@ export async function renderPost(container, ctx) {
               <input id="post-date" class="input" name="activity_date" type="date" ${editing ? '' : `min="${today}"`} value="${escapeHtml(date)}" ${whenTab === 'exact' ? 'required' : ''} />
             </div>
           </div>
-          <div class="field-grid post-time-fields">
-            <div class="field"><label class="label" for="post-start">Meetup time</label>
-              <input id="post-start" class="input" name="start_time" type="time" value="${escapeHtml(start)}" ${whenTab === 'exact' ? 'required' : ''} /></div>
-            <div class="field"><span id="post-duration-label" class="label">Duration</span>
-              <div class="row-wrap duration-chips" role="group" aria-label="Quick duration">
-                <button type="button" class="chip chip-sm" data-quick-duration="30" aria-pressed="false">30m</button>
-                <button type="button" class="chip chip-sm" data-quick-duration="60" aria-pressed="false">1h</button>
-                <button type="button" class="chip chip-sm" data-quick-duration="120" aria-pressed="false">2h</button>
-              </div>
-              <div class="duration-clock" role="group" aria-labelledby="post-duration-label">
-                <label class="sr-only" for="post-duration-hours">Hours</label>
-                <select id="post-duration-hours" class="select" name="duration_hours" required>${durationOptions(24, Math.floor(duration / 60))}</select>
-                <span aria-hidden="true">:</span>
-                <label class="sr-only" for="post-duration-minutes">Minutes</label>
-                <select id="post-duration-minutes" class="select" name="duration_minutes" aria-describedby="post-end-label" required>${durationOptions(60, duration % 60)}</select>
-              </div></div>
-          </div>
+          ${renderTimeControls({ start, duration })}
           <input id="post-end" name="end_time" type="hidden" value="${escapeHtml(end)}" />
           <p id="post-end-label" class="hint compact-copy" aria-live="polite">Ends at ${escapeHtml(end)}</p>
         </div>
@@ -344,8 +327,6 @@ export async function renderPost(container, ctx) {
   }, { signal: wheelSignal });
   dateInput.addEventListener('invalid', () => setDatePickerOpen(true), { signal: wheelSignal });
   const startInput = container.querySelector('#post-start');
-  const durationHoursInput = container.querySelector('#post-duration-hours');
-  const durationMinutesInput = container.querySelector('#post-duration-minutes');
   const endInput = container.querySelector('#post-end');
   const submitBtn = container.querySelector('#post-submit-btn');
   const errorBox = container.querySelector('#post-error');
@@ -427,37 +408,16 @@ export async function renderPost(container, ctx) {
   removePin.onclick = () => { meetingPin = null; pinSourceLabel = 'Pin selected'; pinError.classList.add('hidden'); syncPin(); };
 
   let updateSummary = () => {};
-  const syncDuration = () => {
-    const hours = Number(durationHoursInput.value);
-    const mins = Number(durationMinutesInput.value);
-    const length = hours * 60 + mins;
-    const ending = minutes(startInput.value) + length;
-    const validLength = Number.isInteger(hours) && hours >= 0 && hours <= 23 && Number.isInteger(mins) && mins >= 0 && mins <= 59 && length > 0;
-    const valid = validLength && Number.isFinite(ending) && ending < 1440;
-    const error = !validLength ? 'Choose a duration longer than zero.' : !Number.isFinite(ending) ? 'Choose a meetup time.' : 'The activity must end before midnight.';
-    durationMinutesInput.setCustomValidity(valid ? '' : error);
-    endInput.value = valid ? clock(ending) : '';
-    container.querySelector('#post-end-label').textContent = valid ? `Ends at ${endInput.value}` : error;
-    container.querySelectorAll('[data-quick-duration]').forEach(button => {
-      const selected = Number(button.dataset.quickDuration) === length;
-      button.classList.toggle('is-active', selected);
-      button.setAttribute('aria-pressed', String(selected));
-    });
-    updateSummary();
-    return valid;
-  };
-  container.querySelectorAll('[data-quick-duration]').forEach(button => {
-    button.onclick = () => {
-      const total = Number(button.dataset.quickDuration);
-      durationHoursInput.value = String(Math.floor(total / 60));
-      durationMinutesInput.value = String(total % 60);
-      syncDuration();
-    };
+  const timeControls = mountTimeControls(container.querySelector('.post-time-controls'), {
+    signal: wheelSignal,
+    onChange(result) {
+      endInput.value = result.endTime || '';
+      const label = container.querySelector('#post-end-label');
+      label.textContent = result.valid ? `Ends at ${result.endTime}` : result.error;
+      label.classList.toggle('comments-error', !result.valid);
+      updateSummary();
+    },
   });
-  for (const input of [startInput, durationHoursInput, durationMinutesInput]) {
-    input.addEventListener('input', syncDuration);
-    input.addEventListener('change', syncDuration);
-  }
   const syncPeopleChips = () => {
     const val = Number(maxInput.value);
     container.querySelectorAll('[data-quick-people]').forEach(button => {
@@ -499,7 +459,7 @@ export async function renderPost(container, ctx) {
       if (summaryEl) summaryEl.textContent = `Flexible · ${getFlexSummaryPart()} · ${peoplePart}`;
     } else {
       const dayPart = dateInput.value ? formatFriendlyDate(dateInput.value) : '';
-      const timePart = startInput.value && endInput.value ? `${startInput.value.slice(0, 5)}–${endInput.value.slice(0, 5)}` : '';
+      const timePart = startInput.value && endInput.value ? `${formatMeetupTime(parseMeetupTime(startInput.value))}–${endInput.value.slice(0, 5)}` : '';
       if (summaryEl) summaryEl.textContent = [dayPart, timePart, peoplePart].filter(Boolean).join(' · ');
     }
     syncGroupSizeUI();
@@ -559,6 +519,7 @@ export async function renderPost(container, ctx) {
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
+    timeControls.setEnabled(isExact);
     exactPanel?.classList.toggle('hidden', !isExact);
     flexPanel?.classList.toggle('hidden', isExact);
     const nextDateChoices = getDateChoices(dateInput.value);
@@ -588,9 +549,7 @@ export async function renderPost(container, ctx) {
     if (flexDateInput) flexDateInput.required = !isExact && flexWindow === 'day';
     dateInput.required = isExact;
     dateInput.disabled = !isExact;
-    startInput.required = isExact;
     if (!isExact) {
-      durationMinutesInput.setCustomValidity('');
       if (flexNoteEl) {
         const windowDesc = flexWindow === 'today'
           ? 'any time today'
@@ -618,10 +577,7 @@ export async function renderPost(container, ctx) {
       if (whenTab === 'exact' && FLEX_START_TIMES.has(startInput.value)) {
         const freshSlot = defaultMeetupSlot();
         dateInput.value = freshSlot.date;
-        startInput.value = freshSlot.start;
-        durationHoursInput.value = '1';
-        durationMinutesInput.value = '0';
-        syncDuration();
+        timeControls.setValues({ start: freshSlot.start, duration: 60 });
       }
       syncScheduleUI();
     }, { signal: wheelSignal });
@@ -635,7 +591,7 @@ export async function renderPost(container, ctx) {
   flexDateInput?.addEventListener('input', syncScheduleUI, { signal: wheelSignal });
   syncFormTone();
   syncHelpUI();
-  syncDuration();
+  timeControls.sync();
   syncScheduleUI();
   container.querySelectorAll('[data-quick-people]').forEach(button => {
     button.onclick = () => {
@@ -663,7 +619,9 @@ export async function renderPost(container, ctx) {
   };
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (saving || locating || (whenTab === 'exact' && !syncDuration()) || !form.checkValidity()) return;
+    if (saving || locating) return;
+    const timing = whenTab === 'exact' ? timeControls.flush() : null;
+    if (!form.reportValidity() || (timing && !timing.valid)) return;
     const fields = form.elements;
     const limited = Boolean(limitCheckbox?.checked);
     let people;
