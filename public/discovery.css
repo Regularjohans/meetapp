@@ -103,6 +103,8 @@
 .discovery-view .explore-active-chips { margin: 0; gap: 6px; }
 .discovery-view .active-filters-bar { margin: 0; }
 .discovery-view .date-group-heading { margin-top: 5px; }
+.discovery-view .empty-state-title { margin: 0; font-size: 1.1rem; line-height: 1.35; }
+.discovery-view .empty-state > p { margin: 0; }
 
 .discovery-view .discovery-card {
   background: var(--surface);
