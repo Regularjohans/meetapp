@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { groupCommentThreads } from '../public/js/activity-order.js';
 import { DemoStore } from '../public/js/demo-store.js';
 
@@ -61,11 +60,4 @@ test('DemoStore supports activity & post comment replies and idempotent likes', 
   } finally {
     globalThis.localStorage = prevStorage;
   }
-});
-
-test('explore quick-day strip includes This week alongside Tomorrow and This weekend', async () => {
-  const src = await readFile(new URL('../public/js/ui/explore.js', import.meta.url), 'utf8');
-  assert.match(src, /data-quick-day="TOMORROW"/);
-  assert.match(src, /data-quick-day="WEEKEND"/);
-  assert.match(src, /data-quick-day="WEEK"[^>]*>This week</);
 });

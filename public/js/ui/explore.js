@@ -8,6 +8,7 @@ import { DISCOVERY_INTERESTS, getDiscoveryBrowseCategories, isDiscoveryCategoryS
 import { getActivityIntentLabels, formatParticipationLabel, visibleActivityCategories } from '../activity-intent.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { mountLoopingCategoryStrip } from './looping-category-strip.js';
+import { buildDateChoices, mountDateStrip } from './date-strip.js';
 import { SHARE_ICON, renderActivityConversationLink, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
@@ -33,7 +34,8 @@ const SLIDERS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="no
 const PIN_SMALL_ICON = '<svg class="icon-svg icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
 const HEART_ICON = '<svg class="icon-svg icon-sm saved-filter-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>';
 
-const QUICK_DAY_KEYS = new Set(['ALL', 'TODAY', 'TOMORROW', 'WEEKEND', 'WEEK']);
+const CALENDAR_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
+const DATE_RANGE_KEYS = new Set(['WEEKEND', 'WEEK', 'MONTH']);
 const DATE_PRESETS = [
   { key: 'ALL', label: 'All activities' },
   { key: 'TODAY', label: 'Today' },
@@ -148,6 +150,10 @@ export async function renderExplore(container, ctx) {
   let lastFetchedAt = Date.now();
   let silentRefreshing = false;
 
+  const normalizeDateKey = date => date === localDateISO() ? 'TODAY' : date === localDateISO(1) ? 'TOMORROW' : date;
+  let dateChoices = buildDateChoices({ selectedDate: exploreState.selectedDate });
+  const renderDateChoices = () => dateChoices.map(({ key, label, ariaLabel }) => `<button type="button" class="explore-day-chip${key === normalizeDateKey(exploreState.selectedDate) ? ' is-active' : ''}" data-quick-day="${escapeHtml(key)}" aria-label="${escapeHtml(ariaLabel)}" aria-pressed="${key === normalizeDateKey(exploreState.selectedDate)}">${escapeHtml(label)}</button>`).join('');
+
   container.innerHTML = `
     <section class="discovery-view" aria-label="Find activities">
     <div class="explore-top-row">
@@ -159,6 +165,7 @@ export async function renderExplore(container, ctx) {
       </div>
       <button type="button" id="create-activity" class="btn btn-primary btn-sm explore-create-btn">${PLUS_ICON}<span>Create</span></button>
     </div>
+    <div class="discovery-search-row">
       <div class="search-bar-wrap discovery-search">
         <label for="explore-search-input" class="sr-only">Search activities</label>
         ${SEARCH_ICON}
@@ -182,6 +189,10 @@ export async function renderExplore(container, ctx) {
         >${CLOSE_ICON}</button>
         <div id="explore-search-suggestions" class="discovery-search-suggestions hidden" role="listbox" aria-label="Matching categories"></div>
       </div>
+      <button type="button" id="explore-filters-toggle" class="explore-filters-btn${exploreState.filtersOpen ? ' is-open' : ''}" aria-label="Filters" title="Filters" aria-expanded="${exploreState.filtersOpen}" aria-controls="explore-filters-panel">
+        ${SLIDERS_ICON}<span class="explore-filters-badge hidden" id="explore-filters-badge" aria-hidden="true">0</span>
+      </button>
+    </div>
     <div class="discovery-interests" role="group" aria-label="Activity categories">
       <div class="discovery-interest-window">
         <div class="discovery-interest-scroll" id="explore-interest-scroll" role="group" aria-label="Activity types — swipe or use arrow keys">
@@ -192,17 +203,13 @@ export async function renderExplore(container, ctx) {
         </div>
       </div>
     </div>
-    <div class="explore-quick-bar">
-      <div class="explore-day-strip" role="group" aria-label="Quick day filter">
-        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'ALL' ? ' is-active' : ''}" data-quick-day="ALL" aria-pressed="${exploreState.selectedDate === 'ALL'}">Any day</button>
-        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'TODAY' ? ' is-active' : ''}" data-quick-day="TODAY" aria-pressed="${exploreState.selectedDate === 'TODAY'}">Today</button>
-        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'TOMORROW' ? ' is-active' : ''}" data-quick-day="TOMORROW" aria-pressed="${exploreState.selectedDate === 'TOMORROW'}">Tomorrow</button>
-        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'WEEKEND' ? ' is-active' : ''}" data-quick-day="WEEKEND" aria-pressed="${exploreState.selectedDate === 'WEEKEND'}">Weekend</button>
-        <button type="button" class="explore-day-chip${exploreState.selectedDate === 'WEEK' ? ' is-active' : ''}" data-quick-day="WEEK" aria-pressed="${exploreState.selectedDate === 'WEEK'}">This week</button>
+    <div class="discovery-date-row">
+      <div class="discovery-date-window">
+        <div id="explore-day-strip" class="explore-day-strip" role="group" aria-label="When — swipe dates or use arrow keys">
+          ${renderDateChoices()}
+        </div>
       </div>
-      <button type="button" id="explore-filters-toggle" class="explore-filters-btn${exploreState.filtersOpen ? ' is-open' : ''}" aria-expanded="${exploreState.filtersOpen}" aria-controls="explore-filters-panel">
-        ${SLIDERS_ICON}<span>Filters</span><span class="explore-filters-badge hidden" id="explore-filters-badge">0</span>
-      </button>
+      <button type="button" id="explore-date-picker" class="discovery-date-picker" aria-label="Choose a date" title="Choose a date">${CALENDAR_ICON}</button>
     </div>
     <div id="explore-filters-panel" class="card explore-filters-panel stack-md${exploreState.filtersOpen ? '' : ' hidden'}" role="region" aria-label="Extra activity filters">
       <div class="explore-filter-row">
@@ -212,8 +219,10 @@ export async function renderExplore(container, ctx) {
         </button>
       </div>
       <div class="field stack-sm">
-        <span class="label">More dates</span>
+        <span class="label">Dates</span>
         <div class="row-wrap">
+          <button type="button" class="chip chip-sm${exploreState.selectedDate === 'WEEKEND' ? ' is-active' : ''}" data-quick-day="WEEKEND" aria-pressed="${exploreState.selectedDate === 'WEEKEND'}">This weekend</button>
+          <button type="button" class="chip chip-sm${exploreState.selectedDate === 'WEEK' ? ' is-active' : ''}" data-quick-day="WEEK" aria-pressed="${exploreState.selectedDate === 'WEEK'}">This week</button>
           <button type="button" class="chip chip-sm${exploreState.selectedDate === 'MONTH' ? ' is-active' : ''}" data-quick-day="MONTH" aria-pressed="${exploreState.selectedDate === 'MONTH'}">This month</button>
         </div>
         <input id="explore-specific-date" class="input" type="date" min="${localDateISO(0)}" aria-label="Specific date" />
@@ -531,6 +540,11 @@ export async function renderExplore(container, ctx) {
     updateResults();
   }, { signal });
   const specificDateInput = container.querySelector('#explore-specific-date');
+  const datePickerButton = container.querySelector('#explore-date-picker');
+  const dateScroller = container.querySelector('#explore-day-strip');
+  const dateStrip = mountDateStrip(dateScroller, { signal });
+  let syncedDate = null;
+  let quickDatePickerOpen = false;
   const activeChipsBar = container.querySelector('#explore-active-chips');
   const activeFiltersBar = container.querySelector('#explore-active-filters');
   const savedToggle = container.querySelector('#explore-saved-toggle');
@@ -547,6 +561,7 @@ export async function renderExplore(container, ctx) {
 
   function setFiltersOpen(open) {
     exploreState.filtersOpen = Boolean(open);
+    if (!open) quickDatePickerOpen = false;
     filtersPanel?.classList.toggle('hidden', !exploreState.filtersOpen);
     filtersToggle?.classList.toggle('is-open', exploreState.filtersOpen);
     filtersToggle?.setAttribute('aria-expanded', String(exploreState.filtersOpen));
@@ -565,16 +580,34 @@ export async function renderExplore(container, ctx) {
 
   filtersDoneBtn?.addEventListener('click', () => setFiltersOpen(false), { signal });
 
-  container.querySelectorAll('[data-quick-day]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      exploreState.selectedDate = btn.dataset.quickDay;
-      updateResults();
-    }, { signal });
-  });
+  container.addEventListener('click', event => {
+    const btn = event.target.closest('[data-quick-day]');
+    if (!btn || !container.contains(btn)) return;
+    const key = btn.dataset.quickDay;
+    exploreState.selectedDate = normalizeDateKey(exploreState.selectedDate) === key ? 'ALL' : key;
+    updateResults();
+  }, { signal });
+
+  datePickerButton.addEventListener('click', () => {
+    quickDatePickerOpen = !exploreState.filtersOpen;
+    setFiltersOpen(true);
+    specificDateInput.focus({ preventScroll: true });
+    try {
+      if (!specificDateInput.showPicker) throw new Error('Use the visible date input');
+      specificDateInput.showPicker();
+    } catch {
+      specificDateInput.scrollIntoView({ block: 'nearest' });
+    }
+  }, { signal });
 
   specificDateInput?.addEventListener('change', () => {
     exploreState.selectedDate = specificDateInput.value || 'ALL';
     updateResults();
+    if (quickDatePickerOpen) {
+      setFiltersOpen(false);
+      quickDatePickerOpen = false;
+      datePickerButton.focus({ preventScroll: true });
+    }
   }, { signal });
 
   document.addEventListener('keydown', (event) => {
@@ -619,6 +652,18 @@ export async function renderExplore(container, ctx) {
 
   function updateResults() {
     syncInterestChips();
+    const nextDateChoices = buildDateChoices({ selectedDate: exploreState.selectedDate });
+    if (JSON.stringify(nextDateChoices) !== JSON.stringify(dateChoices)) {
+      const hadDateFocus = dateScroller.contains(document.activeElement);
+      dateChoices = nextDateChoices;
+      dateScroller.innerHTML = renderDateChoices();
+      dateStrip.refresh();
+      if (hadDateFocus) {
+        const nextFocus = [...dateScroller.querySelectorAll('[data-quick-day]')].find(button => button.dataset.quickDay === normalizeDateKey(exploreState.selectedDate)) || dateScroller.querySelector('button');
+        nextFocus?.focus({ preventScroll: true });
+      }
+      syncedDate = null;
+    }
     if (resultsEl.children.length > 0) {
       for (const el of resultsEl.querySelectorAll('details[data-activity-card]')) {
         if (el.open) expandedIds.add(el.dataset.activityCard);
@@ -645,7 +690,7 @@ export async function renderExplore(container, ctx) {
     );
     const visible = searchMatched.filter(a => matchesDateFilter(a.activity_date, exploreState.selectedDate, today));
     const isSpecificDate = !DATE_PRESETS.some(p => p.key === exploreState.selectedDate);
-    const hasExtraDate = !QUICK_DAY_KEYS.has(exploreState.selectedDate);
+    const hasExtraDate = DATE_RANGE_KEYS.has(exploreState.selectedDate);
     const activeLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
     const extraFilterCount = exploreState.categories.size
       + (exploreState.savedOnly ? 1 : 0)
@@ -654,20 +699,27 @@ export async function renderExplore(container, ctx) {
       + (hasExtraDate ? 1 : 0);
 
     container.querySelectorAll('[data-quick-day]').forEach(btn => {
-      const active = btn.dataset.quickDay === exploreState.selectedDate;
+      const active = btn.dataset.quickDay === (dateScroller.contains(btn) ? normalizeDateKey(exploreState.selectedDate) : exploreState.selectedDate);
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
+    const stripDateKey = normalizeDateKey(exploreState.selectedDate);
+    if (syncedDate !== stripDateKey) {
+      dateStrip.center(stripDateKey, { smooth: syncedDate !== null });
+      syncedDate = stripDateKey;
+    }
     if (filtersBadge) {
       filtersBadge.textContent = String(extraFilterCount);
       filtersBadge.classList.toggle('hidden', extraFilterCount === 0);
     }
     filtersToggle?.classList.toggle('has-filters', extraFilterCount > 0);
+    filtersToggle?.setAttribute('aria-label', extraFilterCount ? `Filters, ${extraFilterCount} active` : 'Filters');
     if (filtersDoneBtn) {
       filtersDoneBtn.textContent = `Show ${visible.length} ${visible.length === 1 ? 'activity' : 'activities'}`;
     }
     if (specificDateInput) {
-      specificDateInput.value = isSpecificDate ? exploreState.selectedDate : '';
+      specificDateInput.min = today;
+      specificDateInput.value = isSpecificDate ? exploreState.selectedDate : exploreState.selectedDate === 'TODAY' ? today : exploreState.selectedDate === 'TOMORROW' ? localDateISO(1) : '';
     }
 
     if (activeChipsBar) {

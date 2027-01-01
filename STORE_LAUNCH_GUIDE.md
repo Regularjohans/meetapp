@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Compact search and scrolling dates — 1 January 2027
+
+Web **v138** moves Filters beside search and replaces the wrapping quick-date controls with one finite chronological strip: Any day, Today, Tomorrow, then the next two weeks. One date is selected at a time; tapping it again returns to Any day without clearing categories. Scroll/drag/keyboard navigation does not select. The small calendar shortcut reuses the existing date input and preserves custom dates in the strip, adding month/year labels when needed. Weekend/week/month ranges stay inside Filters. Selected dates remain connected to Create prefill; fixed ISO date selections retain their meaning across day changes.
+
+The row is 52 px high with 44 px date targets, soft edges that clear at real endpoints, native touch scrolling, mouse drag/wheel and finite arrows/Home/End. Filters has a 48 px target; narrow search inputs retain 16 px text to avoid phone focus zoom. Keyboard focus stays readable; pointer clicks preserve normal focus styling. The new helper is cached by the web service worker.
+
+Validation: **456/456 unit tests passed**, including ten date-strip cases for local calendar boundaries, Oslo DST, labels, clamped scrolling, drag suppression, keyboard/reduced-motion and lifecycle cleanup. Removed one obsolete source-string assertion requiring the old quick-date layout; behavior is covered by date tests and browser checks. Isolated DemoStore checks at **320 / 390 / 836 px** verified single-row layout, no horizontal overflow, search suggestions, date-only resets, mouse scroll/drag, keyboard exit, later-date selection and Create handoff. No console warnings/errors. Evidence: `/home/johan/meetapp/outputs/web-date-strip-2027-01-01/`. These are responsive browser checks, not physical-device tests.
+
+**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend or production-data changes.
+
 ## Soft category-wheel edges — 1 January 2027
 
 Web **v137** adds a stationary 24 px transparency fade at both ends of the category wheel, softening pills as they enter and leave. The row stays 52 px high with the same width, center emphasis, scrolling and select/remove behavior. Both prefixed and standard CSS masks are provided; keyboard-visible focus temporarily removes the mask so labels and outlines remain readable. No overlay intercepts clicks.
