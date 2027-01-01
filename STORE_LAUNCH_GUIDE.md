@@ -8,7 +8,7 @@ Wheel, search suggestions, Filters and activity-card categories stay synchronize
 
 Validation: **447/447 unit tests passed**, including dynamic wheel membership, stable ordering, visual-copy removal, restoration, keyboard/focus, no-op updates and disjoint/empty/single-choice states. Isolated DemoStore browser checks at **390 / 320 px** verified Leatherwork add/remove, search selection, Music alias, Free in Filters, preserved dates/modifiers, keyboard skipping, loop-copy selection, returning all 365 choices, no horizontal overflow, fixed row height and no console warnings/errors. No real activity data was written. Evidence: `/home/johan/meetapp/outputs/web-selected-wheel-2027-01-01/`.
 
-Website delivery pending verification. **No backend, native or store submission changes; Android 23 / iOS 24 remain frozen.**
+Delivery verified: canonical **`6de986e`**, public **`4231041`**, [Pages run `53176808636`](https://github.com/Regularjohans/wannajoin/actions/runs/53176808636) succeeded. All **four deployed web files** match the tested source byte-for-byte. **No backend, native or store submission changes; Android 23 / iOS 24 remain frozen.**
 
 ## Tap-to-center category selection — 1 January 2027
 
