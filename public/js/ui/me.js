@@ -537,11 +537,18 @@ export function renderLiveSignInCard() {
       <div class="signin-hero-head">
         <img class="signin-brand-mark" src="./icons/icon-192.png" alt="" width="56" height="56" />
         <h2 class="signin-hero-title">Welcome to Wanna Join?</h2>
-        <p class="signin-hero-sub">Make a plan. Meet people.</p>
-        <div class="signin-vibe-pills" aria-hidden="true">
-          <span class="pill pill-xs tone-green">Walk</span>
-          <span class="pill pill-xs tone-amber">Coffee</span>
-          <span class="pill pill-xs tone-plum">Board games</span>
+        <p class="signin-hero-sub">Good company. Whatever you’re into.</p>
+        <p class="signin-hero-description">Create or join activities nearby. Meet new people and make a story worth sharing.</p>
+        <div class="signin-vibe-pills" role="list" aria-label="Activity ideas">
+          <span class="pill pill-xs tone-teal" role="listitem">Swimming</span>
+          <span class="pill pill-xs tone-gold" role="listitem">Make music</span>
+          <span class="pill pill-xs tone-green" role="listitem">Paintball</span>
+          <span class="pill pill-xs tone-magenta" role="listitem">Dancing</span>
+          <span class="pill pill-xs tone-plum" role="listitem">Movies</span>
+          <span class="pill pill-xs tone-pink" role="listitem">Help out</span>
+          <span class="pill pill-xs tone-blue" role="listitem">Coffee</span>
+          <span class="pill pill-xs tone-green" role="listitem">Walk</span>
+          <span class="pill pill-xs tone-plum" role="listitem">Board games</span>
         </div>
       </div>
       <label class="row-wrap signin-terms-box">
