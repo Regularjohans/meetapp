@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buildHostAgainParams } from '../public/js/ui/activity-actions.js';
+import { buildHostAgainParams, renderActivityOwnerActions } from '../public/js/ui/activity-actions.js';
 
 test('bottom navigation orders tabs as Activities -> Meetups -> Posts', async () => {
   const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -16,7 +16,8 @@ test('meetup cards show meeting instructions, collapsed update badges, and clear
   const src = await readFile(new URL('../public/js/ui/active.js', import.meta.url), 'utf8');
   assert.match(src, /class="meetup-instructions"/);
   assert.match(src, /data-comment-badge="/);
-  assert.match(src, /Cancel activity/);
+  const ownerActions = renderActivityOwnerActions({ id: 'plan', creator_id: 'host', status: 'open', categories: ['Running'] }, 'host');
+  assert.match(ownerActions, /data-delete-activity="plan"[^>]*>Cancel activity</);
   assert.match(src, /Leave meetup/);
   const historyFn = src.slice(src.indexOf('function historyCard('));
   assert.doesNotMatch(historyFn, /!past\s*\?/);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v133';
+const CACHE_NAME = 'wannajoin-shell-v134';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -30,6 +30,7 @@ const APP_SHELL_ASSETS = [
   './js/categories.js',
   './js/activity-dictionary.js',
   './js/activity-intent.js',
+  './js/activity-cancellation.js',
   './js/discovery.js',
   './js/activity-order.js',
   './js/activity-links.js',

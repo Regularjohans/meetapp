@@ -16,9 +16,18 @@ export function stripScrollDelta(previous, current, width) {
   return width > 0 && Math.abs(delta) > width / 2 ? delta - Math.sign(delta) * width : delta;
 }
 
+export function nearestStripItem(centers, position, width) {
+  let nearest = { index: -1, delta: 0 };
+  if (!(width > 0)) return nearest;
+  centers.forEach((center, index) => {
+    const delta = wrapStripPosition(center - position + width / 2, 0, width) - width / 2;
+    if (nearest.index < 0 || Math.abs(delta) < Math.abs(nearest.delta)) nearest = { index, delta };
+  });
+  return nearest;
+}
+
 export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScroll = () => {} } = {}) {
   const content = scroller.querySelector('[data-loop-content]');
-  const frame = scroller.closest('.discovery-interest-window');
   const items = [...content.children];
   const before = document.createElement('div');
   const after = document.createElement('div');
@@ -39,7 +48,12 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   let resizeFrame = 0;
   let momentumFrame = 0;
   let velocity = 0;
-  let glowTimer = 0;
+  let settleTimer = 0;
+  let snapFrame = 0;
+  let touching = false;
+  let centers = [];
+  let centeredIndex = -1;
+  let centeredItems = [];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   items.forEach((item, index) => {
     item.dataset.loopIndex = index;
@@ -51,11 +65,42 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     momentumFrame = 0;
     velocity = 0;
   }
-  function clearGlow() {
-    clearTimeout(glowTimer);
-    frame?.removeAttribute('data-scroll-direction');
+  function stopSettling() {
+    clearTimeout(settleTimer);
+    cancelAnimationFrame(snapFrame);
+    snapFrame = 0;
   }
-  function normalize(indicate = true) {
+  function paintCenter() {
+    const nearest = nearestStripItem(centers, logicalOffset + scroller.clientWidth / 2, width);
+    if (nearest.index === centeredIndex) return;
+    centeredItems.forEach(item => item.classList.remove('is-centered'));
+    centeredIndex = nearest.index;
+    centeredItems = centeredIndex < 0 ? [] : [...scroller.querySelectorAll(`[data-loop-index="${centeredIndex}"]`)];
+    centeredItems.forEach(item => item.classList.add('is-centered'));
+  }
+  function scheduleSettle() {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, 140);
+  }
+  function settle() {
+    if (signal?.aborted || !scroller.isConnected || pointer || touching || momentumFrame || snapFrame) return;
+    const { delta } = nearestStripItem(centers, logicalOffset + scroller.clientWidth / 2, width);
+    if (Math.abs(delta) < 0.5) return;
+    if (reducedMotion.matches) { moveBy(delta, false); return; }
+    const began = performance.now();
+    let moved = 0;
+    function step(now) {
+      if (signal?.aborted || !scroller.isConnected) return stopSettling();
+      const progress = Math.min(1, (now - began) / 180);
+      const distance = delta * (1 - Math.pow(1 - progress, 3));
+      moveBy(distance - moved, false);
+      moved = distance;
+      if (progress < 1) snapFrame = requestAnimationFrame(step);
+      else snapFrame = 0;
+    }
+    snapFrame = requestAnimationFrame(step);
+  }
+  function normalize(allowSettle = true) {
     if (!width) return;
     const current = scroller.scrollLeft;
     // Scroll positions may be rounded to device pixels at a fractional seam.
@@ -63,18 +108,14 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
       ? start : wrapStripPosition(current, start, width);
     if (Math.abs(target - current) > 0.5) scroller.scrollLeft = target;
     const nextOffset = target - start;
-    const delta = stripScrollDelta(logicalOffset, nextOffset, width);
-    if (indicate && frame && Math.abs(delta) > 0.5) {
-      clearTimeout(glowTimer);
-      frame.dataset.scrollDirection = delta > 0 ? 'right' : 'left';
-      glowTimer = setTimeout(clearGlow, 450);
-    }
     logicalOffset = nextOffset;
+    paintCenter();
     onScroll(logicalOffset);
+    if (allowSettle && !snapFrame) scheduleSettle();
   }
-  function moveBy(delta) {
+  function moveBy(delta, allowSettle = true) {
     scroller.scrollLeft = wrapStripPosition(scroller.scrollLeft + delta, start, width);
-    normalize();
+    normalize(allowSettle);
   }
   function fillBuffer(buffer, fromEnd) {
     const clones = [];
@@ -87,19 +128,25 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
       const clone = original.cloneNode(true);
       clone.tabIndex = -1;
       clone.removeAttribute('id');
+      clone.classList.remove('is-centered');
       clones.push(clone);
-      covered += original.getBoundingClientRect().width + gap;
+      covered += original.offsetWidth + gap;
       if (covered === 0) break;
     }
     buffer.replaceChildren(...(fromEnd ? clones.reverse() : clones));
   }
   function measure() {
     if (signal?.aborted || !scroller.isConnected || !scroller.clientWidth) return;
+    stopSettling();
     const oldWidth = width;
     fillBuffer(before, true);
     fillBuffer(after, false);
     width = content.getBoundingClientRect().width;
     start = content.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
+    centers = items.map(item => item.offsetLeft + item.offsetWidth / 2);
+    centeredItems.forEach(item => item.classList.remove('is-centered'));
+    centeredItems = [];
+    centeredIndex = -1;
     if (oldWidth) logicalOffset = logicalOffset / oldWidth * width;
     scroller.scrollLeft = wrapStripPosition(start + logicalOffset, start, width);
     normalize(false);
@@ -115,15 +162,13 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     item.tabIndex = 0;
     item.focus({ preventScroll: true });
     if (reveal) {
-      const rect = item.getBoundingClientRect();
-      const bounds = scroller.getBoundingClientRect();
-      if (rect.left < bounds.left) moveBy(rect.left - bounds.left);
-      else if (rect.right > bounds.right) moveBy(rect.right - bounds.right);
+      const delta = stripScrollDelta(logicalOffset + scroller.clientWidth / 2, centers[activeIndex], width);
+      moveBy(delta, false);
     }
   }
   function startMomentum(initialVelocity) {
     stopMomentum();
-    if (reducedMotion.matches || Math.abs(initialVelocity) < 0.08) return;
+    if (reducedMotion.matches || Math.abs(initialVelocity) < 0.08) { scheduleSettle(); return; }
     velocity = Math.max(-2.5, Math.min(2.5, initialVelocity));
     let previous = performance.now();
     function step(now) {
@@ -133,7 +178,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
       moveBy(velocity * dt);
       velocity *= Math.pow(0.9, dt / 16.67);
       if (Math.abs(velocity) > 0.025) momentumFrame = requestAnimationFrame(step);
-      else stopMomentum();
+      else { stopMomentum(); scheduleSettle(); }
     }
     momentumFrame = requestAnimationFrame(step);
   }
@@ -144,6 +189,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     if (!delta || !width) return;
     event.preventDefault();
     stopMomentum();
+    stopSettling();
     moveBy(delta);
   }, { signal, passive: false });
   // Focus on click, not mousedown: a partly clipped pill must not jump under a drag.
@@ -152,11 +198,19 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   }, { signal });
   scroller.addEventListener('pointerdown', event => {
     stopMomentum();
+    stopSettling();
     suppressClick = false;
     if (event.pointerType === 'touch' || event.button !== 0) return;
     pointer = { id: event.pointerId, x: event.clientX, lastX: event.clientX, time: performance.now() };
     dragged = false;
   }, { signal });
+  scroller.addEventListener('touchstart', () => { touching = true; stopSettling(); }, { signal, passive: true });
+  const endTouch = event => {
+    touching = Boolean(event.touches.length);
+    if (!touching) scheduleSettle();
+  };
+  window.addEventListener('touchend', endTouch, { signal, passive: true });
+  window.addEventListener('touchcancel', endTouch, { signal, passive: true });
   window.addEventListener('pointermove', event => {
     if (!pointer || event.pointerId !== pointer.id) return;
     if (!dragged && Math.abs(event.clientX - pointer.x) > 6) {
@@ -182,7 +236,8 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     if (dragged) {
       suppressClick = true;
       if (event.type === 'pointerup') startMomentum(momentum);
-    }
+      else scheduleSettle();
+    } else scheduleSettle();
     dragged = false;
   }
   window.addEventListener('pointerup', endDrag, { signal });
@@ -201,6 +256,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     if (!item || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     stopMomentum();
+    stopSettling();
     const index = Number(item.dataset.loopIndex);
     focusItem(event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : index + (event.key === 'ArrowRight' ? 1 : -1));
   }, { signal });
@@ -212,9 +268,9 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     observer.disconnect();
     cancelAnimationFrame(resizeFrame);
     stopMomentum();
-    clearGlow();
+    stopSettling();
   }, { once: true });
   return {
-    reset() { stopMomentum(); clearGlow(); logicalOffset = 0; scroller.scrollLeft = start; normalize(false); },
+    reset() { stopMomentum(); stopSettling(); logicalOffset = 0; scroller.scrollLeft = start; normalize(false); },
   };
 }

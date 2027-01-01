@@ -5,6 +5,7 @@ import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMo
 import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
 import { HELP_REQUEST_TAG, isHelpRequest, getActivityIntentLabels, formatParticipationLabel } from '../activity-intent.js';
+import { isCancelledActivity, renderCancellationNotice } from '../activity-cancellation.js';
 import { openModerationModal } from './moderation-modal.js';
 import { SHARE_ICON, renderActivityConversationLink, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, buildHostAgainParams, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
@@ -45,10 +46,10 @@ export async function renderActive(container, ctx) {
     if (upcoming.some(a => a.id === ctx.params.activityId)) collapsedSections.delete('upcoming');
     if (history.some(a => a.id === ctx.params.activityId)) collapsedSections.delete('past');
   }
-  const current = [...upcoming, ...history].filter(a => ['open', 'active'].includes(a.status) &&
+  const current = [...upcoming, ...history].filter(a => !isCancelledActivity(a) && ['open', 'active'].includes(a.status) &&
     !['left', 'walked_away'].includes(a.my_participation.status));
   const myPost = a => moments.find(m => m.activity_id === a.id && m.author_id === user.id);
-  const canShare = a => !['left', 'walked_away'].includes(a.my_participation.status) &&
+  const canShare = a => !isCancelledActivity(a) && !['left', 'walked_away'].includes(a.my_participation.status) &&
     a.status !== 'ended_early' && !myPost(a) && !dismissed.has(a.id);
   const canShareUpcoming = a => canShare(a) &&
     (Boolean(a.my_participation?.met_confirmed_at) || activityStart(a) <= Date.now());
@@ -341,7 +342,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
         </div>`).join('')}
       </div>
     </div>` : ''}
-    <div class="content-actions">${past ? `<button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comments <span class="conversation-unread hidden" data-conversation-unread="${escapeHtml(a.id)}"></span></button>` : ''}${past ? '' : `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>`}${renderActivityOwnerActions(a, uid, { showDelete: a.status !== 'open' })}</div>
+    <div class="content-actions">${past ? `<button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comments <span class="conversation-unread hidden" data-conversation-unread="${escapeHtml(a.id)}"></span></button>` : ''}${past ? '' : `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>`}${renderActivityOwnerActions(a, uid)}</div>
     <div class="${showCheckIn || showComplete ? 'meetup-checkin-panel ' : ''}stack-sm">
       <p class="meetup-next">${next}</p>
       <div class="row-wrap meetup-confirmation-actions">
@@ -359,9 +360,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     ${past ? `<div class="host-again-nudge"><span>${intent.isHelp ? 'Need a hand again?' : 'Ready for round two?'}</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">${intent.isHelp ? 'Ask again →' : 'Run it again →'}</button></div>` : ''}
     <div class="row-between">
       ${a.status === 'open'
-        ? (isHost
-            ? `<button type="button" class="btn-link report-action-link" data-delete-activity="${escapeHtml(a.id)}">${intent.isHelp ? 'Cancel request' : 'Cancel activity'}</button>`
-            : `<button type="button" class="btn-link" data-leave="${escapeHtml(a.id)}">${intent.isHelp ? intent.leave : 'Leave meetup'}</button>`)
+        ? (isHost ? '' : `<button type="button" class="btn-link" data-leave="${escapeHtml(a.id)}">${intent.isHelp ? intent.leave : 'Leave meetup'}</button>`)
         : `<button type="button" class="btn-link" data-end="${escapeHtml(a.id)}">End meetup early</button>`}
       <button class="btn-link" data-report="${escapeHtml(a.id)}">Report a safety issue</button>
     </div>
@@ -370,11 +369,13 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
 }
 
 function historyCard(a, uid, canShare, post, expanded) {
+  const cancelled = isCancelledActivity(a);
+  canShare = canShare && !cancelled;
   const left = ['left', 'walked_away'].includes(a.my_participation.status);
   const intent = getActivityIntentLabels(a);
-  const manageable = ['open', 'active'].includes(a.status) && !left;
+  const manageable = !cancelled && ['open', 'active'].includes(a.status) && !left;
   if (manageable) return meetupCard(a, uid, true, expanded, canShare, post);
-  const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? (intent.isHelp ? 'Help cancelled' : 'Left') : 'Past';
+  const label = cancelled ? 'Cancelled' : a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? (intent.isHelp ? 'Help cancelled' : 'Left') : 'Past';
   const flexMode = getFlexibleTimeMode(a);
   const tile = getActivityTimeTile(a);
   const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'weekend' ? 'Any time this weekend' : flexMode === 'week' ? 'Any time this week' : flexMode === 'month' ? 'Any time this month' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
@@ -401,12 +402,13 @@ function historyCard(a, uid, canShare, post, expanded) {
       </div>
     </summary>
     <div class="compact-card-body stack-sm">
+    ${renderCancellationNotice(a)}
     ${spotRow}
     ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
     <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">${intent.isHelp ? intent.comment : 'Comment'} <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
-    <div class="host-again-nudge"><span>${intent.isHelp ? 'Need a hand again?' : 'Had a good time?'}</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">${intent.isHelp ? 'Ask again →' : 'Run it again →'}</button></div>
+    ${!cancelled || a.creator_id === uid ? `<div class="host-again-nudge"><span>${cancelled ? 'Try another time?' : intent.isHelp ? 'Need a hand again?' : 'Had a good time?'}</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">${cancelled ? 'Plan it again →' : intent.isHelp ? 'Ask again →' : 'Run it again →'}</button></div>` : ''}
     </div>
   </details>`;
 }

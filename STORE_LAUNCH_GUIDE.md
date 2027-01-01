@@ -1,5 +1,19 @@
 # Wanna Join? — store release record
 
+## Retained cancellation and centered category wheel — 1 January 2027
+
+Johan approved web **v134**. The category strip now highlights the nearest center pill with a 5% scale and soft glow, settles gently after scrolling, and removes the previous left/right edge effects. The same 52 px row, native touch scrolling, mouse drag/wheel, endless buffers, keyboard navigation and reduced-motion behavior remain. Scrolling does not select filters; tap to add/remove and **All** remains the activity-type reset.
+
+Hosts cancelling an open plan/request can add one optional explanation. The plan leaves public discovery but remains **Cancelled** in participant history, comments and Calendar, with the original date and host explanation. Shared comments and membership survive; cancellation attendance/share/export/experience controls are removed, and hosts retain **Plan it again**. Cancelled records and their original explanatory comment resist stale Edit/Delete operations; actual account deletion still cascades normally.
+
+**Shared-backend addition was explicitly disclosed during implementation.** Migration `20270101173553_retain_host_cancelled_activities` was applied by itself, adding cancellation metadata and an authenticated, owner-checked atomic `cancel_activity` RPC. It retains the existing `ended_early` status and ordinary comment notification pipeline for frozen Android 23/iOS 24 compatibility; those clients show their existing ended state plus the shared cancellation comment until the next normal mobile update. No new notification kind, public data audience, permissions, native build or review action. Existing noncancelled activity deletion and safety-ended behavior remain unchanged. No unrelated pending migration was deployed.
+
+Validation: **437/437 unit tests passed**, followed by **21/21 focused calendar/cancellation-render tests** after removing one duplicate Calendar status. A real-backend synthetic rollback audit passed **12 phases**: ownership, lifecycle, length, failed-comment atomic rollback, retained content, exact eligible notifications, retries, joins/posts, metadata tampering, stale deletion, notice immutability and account deletion. Dispatch/discovery triggers were temporarily disabled inside the aborted audit transaction and verified restored; zero synthetic accounts, activities, comments, notices or blocked terms remained. The audit intentionally raised its result to abort the outer migration transaction too, leaving no audit migration entry. Security advisors show no new findings; existing advisories remain unchanged.
+
+Isolated DemoStore browser checks at **390 / 320 px** confirmed host cancellation, participant notice and details, retained Calendar date, keyboard loop wrap, mouse drag/scroll settling within 1 px, explicit selection/reset, fixed 52 px height, no horizontal overflow and no console warnings/errors. Physical-phone gestures and OS push delivery were not directly tested. No real plan was cancelled. Evidence: `/home/johan/meetapp/outputs/web-cancellation-2027-01-01/`.
+
+**Android 23 / iOS 24 and store submissions stay frozen.** Website delivery is pending verification below; no scheduled monitoring was created.
+
 ## Endless activity wheel and duplicate-control cleanup — 1 January 2027
 
 Johan clarified that the web strip should include **all individual activities as well as the main groups**, loop in both directions with no visible scrollbar, and feel enjoyable to scroll without taking more space. Web **v133** has **365 distinct choices**: 14 existing main interests plus 351 dictionary activities, omitting duplicate labels/broad aliases and modifiers. Search suggestions, removable selections, type OR / modifier AND matching and the fixed **All** reset remain. Music/Movies choices are synchronized across search, the wheel, Filters and card tags.

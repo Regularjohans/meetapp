@@ -3,6 +3,7 @@ import { buildActivityUrl, buildPostUrl } from '../activity-links.js';
 import { UNLIMITED_GROUP_SIZE, formatActivitySchedule, getFlexibleTimeMode, isUnlimitedGroupSize } from '../activity-order.js';
 import { store } from '../store.js';
 import { formatParticipationLabel, isHelpRequest } from '../activity-intent.js';
+import { CANCELLATION_MESSAGE_MAX, isCancelledActivity } from '../activity-cancellation.js';
 
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
 export const MAP_PIN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
@@ -286,13 +287,14 @@ export async function shareApp(ctx) {
 }
 
 export function renderActivityOwnerActions(activity, userId, { showDelete = true } = {}) {
-  if (!userId || activity.creator_id !== userId) return '';
+  if (!userId || activity.creator_id !== userId || isCancelledActivity(activity)) return '';
+  const cancelLabel = isHelpRequest(activity) ? 'Cancel request' : 'Cancel activity';
   return `<button type="button" class="btn btn-outline btn-sm" data-edit-activity="${escapeHtml(activity.id)}">Edit</button>
-    ${showDelete ? `<button type="button" class="btn btn-danger-outline btn-sm" data-delete-activity="${escapeHtml(activity.id)}">${isHelpRequest(activity) ? 'Delete request' : 'Delete'}</button>` : ''}`;
+    ${showDelete ? `<button type="button" class="btn btn-danger-outline btn-sm" data-delete-activity="${escapeHtml(activity.id)}">${activity.status === 'open' ? cancelLabel : isHelpRequest(activity) ? 'Delete request' : 'Delete'}</button>` : ''}`;
 }
 
 export function bindActivityOwnerActions(container, activities, user, ctx, { from = 'explore', onDeleted } = {}) {
-  const owned = id => user?.id && activities.find(activity => activity.id === id && activity.creator_id === user.id);
+  const owned = id => user?.id && activities.find(activity => activity.id === id && activity.creator_id === user.id && !isCancelledActivity(activity));
   container.querySelectorAll('[data-edit-activity]').forEach(button => {
     button.onclick = () => {
       if (owned(button.dataset.editActivity)) ctx.navigate('post', { activityId: button.dataset.editActivity, from });
@@ -303,45 +305,54 @@ export function bindActivityOwnerActions(container, activities, user, ctx, { fro
       const activity = owned(button.dataset.deleteActivity);
       if (!activity || !button.isConnected) return;
       const noun = isHelpRequest(activity) ? 'request' : 'activity';
+      const cancelling = activity.status === 'open';
+      const actionLabel = `${cancelling ? 'Cancel' : 'Delete'} ${noun}`;
       ctx.showModal(`<div class="stack-md" id="delete-activity-dialog">
-        <h3 class="modal-title">Delete ${noun}?</h3>
-        <p class="compact-copy">This removes the ${noun} from Activities and Meetups. Shared posts stay in Posts.</p>
+        <h3 class="modal-title">${actionLabel}?</h3>
+        <p class="compact-copy">${cancelling ? `This removes the ${noun} from Activities. People who joined will be notified and can still see it in Meetups.` : `This removes the ${noun} from Activities and Meetups. Shared posts stay in Posts.`}</p>
+        ${cancelling ? `<div class="field"><label class="label" for="cancel-activity-message">Message to participants <span class="hint">optional</span></label><textarea id="cancel-activity-message" class="textarea" maxlength="${CANCELLATION_MESSAGE_MAX}" rows="3" placeholder="Sorry, I can’t make it today. I’ll create a new activity for tomorrow."></textarea></div>` : ''}
         <p class="card-danger compact-copy hidden" role="alert" data-delete-error></p>
         <div class="row-wrap">
-          <button type="button" class="btn btn-outline" data-delete-cancel>Cancel</button>
-          <button type="button" class="btn btn-danger" data-delete-confirm>Delete ${noun}</button>
+          <button type="button" class="btn btn-outline" data-delete-cancel>${cancelling ? `Keep ${noun}` : 'Cancel'}</button>
+          <button type="button" class="btn btn-danger" data-delete-confirm>${actionLabel}</button>
         </div>
       </div>`);
       const dialog = document.getElementById('delete-activity-dialog');
       const confirm = dialog.querySelector('[data-delete-confirm]');
       const cancel = dialog.querySelector('[data-delete-cancel]');
       const error = dialog.querySelector('[data-delete-error]');
+      const message = dialog.querySelector('#cancel-activity-message');
       cancel.onclick = ctx.closeModal;
-      let deleting = false;
+      let saving = false;
       confirm.onclick = async () => {
-        if (deleting) return;
-        deleting = true;
+        if (saving) return;
+        saving = true;
         confirm.disabled = cancel.disabled = true;
-        confirm.textContent = 'Deleting…';
+        if (message) message.disabled = true;
+        confirm.textContent = cancelling ? 'Cancelling…' : 'Deleting…';
         error.classList.add('hidden');
         try {
-          await store.deleteActivity(activity.id);
+          if (cancelling) await store.cancelActivity(activity.id, { message: message.value.trim() });
+          else await store.deleteActivity(activity.id);
         } catch (err) {
           if (!dialog.isConnected) return;
-          error.textContent = err.message || 'Could not delete the activity. Try again.';
+          error.textContent = err.message || `Could not ${cancelling ? 'cancel' : 'delete'} the ${noun}. Try again.`;
           error.classList.remove('hidden');
-          deleting = false;
+          saving = false;
           confirm.disabled = cancel.disabled = false;
-          confirm.textContent = `Delete ${noun}`;
+          if (message) message.disabled = false;
+          confirm.textContent = actionLabel;
           return;
         }
+        const stillViewing = dialog.isConnected && button.isConnected;
         if (dialog.isConnected) ctx.closeModal();
         Promise.resolve(ctx.refreshNotifications?.()).catch(() => {});
         // A slow request must never replace a screen the person opened meanwhile.
-        if (!button.isConnected) return;
-        ctx.showToast('Activity deleted.');
+        if (!stillViewing) return;
+        const success = `${isHelpRequest(activity) ? 'Request' : 'Activity'} ${cancelling ? 'cancelled' : 'deleted'}.`;
+        ctx.showToast(success);
         try { await (onDeleted ? onDeleted(activity.id) : ctx.navigate(from)); }
-        catch { ctx.showToast('Activity deleted. Reopen the list to refresh it.'); }
+        catch { ctx.showToast(`${success} Reopen the list to refresh it.`); }
       };
     };
   });

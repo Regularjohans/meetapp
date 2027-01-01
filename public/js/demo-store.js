@@ -1,6 +1,7 @@
 import { localDateISO, uuid } from './constants.js';
 import { activityChanges, normalizeActivity, normalizeNewActivity, changedActivityFields, activityChangeSummary } from './activity-data.js';
 import { canonicalizeCategories, normalizeCategoryTag } from './categories.js';
+import { cancellationCommentBody, isCancelledActivity, normalizeCancellationMessage } from './activity-cancellation.js';
 
 const STORAGE_KEY = 'wannajoin_demo_state_v2';
 
@@ -426,6 +427,7 @@ export class DemoStore {
     const changes = activityChanges(input);
     const activity = this.state.activities.find(row => row.id === activityId);
     if (!activity || activity.creator_id !== uid) throw new Error('Only the host can edit this activity.');
+    if (isCancelledActivity(activity)) throw new Error('Cancelled activities are kept for participants and cannot be edited.');
     const revision = activity.updated_at || activity.created_at;
     if (expectedUpdatedAt != null && new Date(expectedUpdatedAt).getTime() !== new Date(revision).getTime()) {
       throw Object.assign(new Error('This activity changed. Reload it before saving.'), { code: '40001' });
@@ -482,6 +484,7 @@ export class DemoStore {
     const uid = this.state.profile.id;
     const act = this.state.activities.find((a) => a.id === activityId);
     if (!act) throw new Error('Activity not found');
+    if (isCancelledActivity(act)) throw new Error('This activity has been cancelled.');
 
     const active = this.state.participants.filter(
       (p) => p.activity_id === activityId && p.status !== 'left'
@@ -785,6 +788,9 @@ export class DemoStore {
     if (!text || text.length > 2000) throw new Error('Write a comment between 1 and 2000 characters.');
     const row = this.state.activity_comments.find(c=>c.id === commentId && c.author_id === this.state.profile.id);
     if (!row) throw new Error('You can only edit your own comments.');
+    if (this.state.activities.some(activity => activity.cancellation_comment_id === commentId)) {
+      throw new Error('Cancellation messages are kept with the activity and cannot be edited.');
+    }
     row.body = text; row.updated_at = new Date().toISOString();
     this.state.activity_notifications.filter(n=>n.comment_id === commentId).forEach(n=>{n.body=text;});
     this.save(); this.#commentNotify(row.activity_id); return {...row};
@@ -794,6 +800,9 @@ export class DemoStore {
     this.#commentData();
     const row = this.state.activity_comments.find(c=>c.id === commentId && c.author_id === this.state.profile.id);
     if (!row) throw new Error('You can only delete your own comments.');
+    if (this.state.activities.some(activity => activity.cancellation_comment_id === commentId)) {
+      throw new Error('Cancellation messages are kept with the activity and cannot be deleted.');
+    }
     this.state.activity_comments = this.state.activity_comments.filter(c=>c.id!==commentId);
     this.state.activity_notifications = this.state.activity_notifications.filter(n=>n.comment_id!==commentId);
     if (Array.isArray(this.state.activity_comment_likes)) {
@@ -1175,6 +1184,59 @@ export class DemoStore {
     return { id: momentId };
   }
 
+  async cancelActivity(activityId, { message = '' } = {}) {
+    const uid = this.state.profile?.id;
+    if (!uid) throw new Error('Sign in to cancel your activity.');
+    const activity = this.state.activities.find(item => item.id === activityId);
+    if (!activity || activity.creator_id !== uid) throw new Error('Only the host can cancel this activity.');
+    if (isCancelledActivity(activity)) return structuredClone(activity);
+    const text = normalizeCancellationMessage(message);
+    if (activity.status !== 'open') throw new Error('Only an upcoming activity can be cancelled.');
+
+    // Keep the activity, host message and recipient notices in one saved change.
+    // Work on a copy so a failed save cannot leave a half-cancelled demo plan.
+    const previous = this.state;
+    this.state = structuredClone(previous);
+    let cancelled;
+    try {
+      this.#commentData();
+      cancelled = this.state.activities.find(item => item.id === activityId);
+      const now = new Date().toISOString();
+      const commentId = uuid();
+      Object.assign(cancelled, {
+        status: 'ended_early', completed_at: now, updated_at: now,
+        cancelled_at: now, cancellation_message: text, cancellation_comment_id: commentId,
+      });
+      const comment = {
+        id: commentId, activity_id: activityId, author_id: uid,
+        display_name: this.state.profile.display_name, parent_comment_id: null,
+        body: cancellationCommentBody(text), created_at: now, updated_at: now,
+      };
+      this.state.activity_comments.push(comment);
+      const recipients = new Set(this.state.participants
+        .filter(item => item.activity_id === activityId && ['joined', 'checked_in'].includes(item.status))
+        .map(item => item.user_id));
+      for (const userId of recipients) {
+        if (userId === uid) continue;
+        const note = {
+          id: uuid(), user_id: userId, activity_id: activityId, comment_id: commentId,
+          actor_id: uid, actor_name: comment.display_name, activity_title: cancelled.title,
+          kind: 'comment', body: comment.body, change_fields: [], summary: '', event_id: null,
+          created_at: now, read_at: null,
+        };
+        if (this.#allowsNotification(note)) this.state.activity_notifications.push(note);
+      }
+      this.save();
+    } catch (error) {
+      this.state = previous;
+      throw error;
+    }
+    try { this.#commentNotify(activityId); } catch {
+      // A failed view listener must not report a durable cancellation as failed.
+    }
+    return structuredClone(cancelled);
+  }
+
   async deleteActivity(activityId) {
     this.#commentData();
     const uid = this.state.profile?.id;
@@ -1183,6 +1245,7 @@ export class DemoStore {
     if (!activity || activity.creator_id !== uid) {
       throw new Error('Activity unavailable, or you are not its host.');
     }
+    if (isCancelledActivity(activity)) throw new Error('Cancelled activities are kept for participants and cannot be deleted.');
     this.state.activities = this.state.activities.filter(item => item.id !== activityId);
     this.state.participants = this.state.participants.filter(item => item.activity_id !== activityId);
     this.state.activity_comments = this.state.activity_comments.filter(item => item.activity_id !== activityId);

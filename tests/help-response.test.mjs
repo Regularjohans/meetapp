@@ -5,7 +5,9 @@ import * as constants from '../public/js/constants.js';
 import * as order from '../public/js/activity-order.js';
 import * as categories from '../public/js/categories.js';
 import * as intent from '../public/js/activity-intent.js';
-import { renderActivityConversationLink } from '../public/js/ui/activity-actions.js';
+import * as cancellation from '../public/js/activity-cancellation.js';
+import { buildCalendarModel, calendarEntrySchedule, formatCalendarDate } from '../public/js/calendar-view.js';
+import { renderActivityConversationLink, renderActivityOwnerActions, renderAddToCalendarButton } from '../public/js/ui/activity-actions.js';
 
 // Execute the actual render functions with isolated DOM/store ports. No browser,
 // account, notification dispatch or network is involved in these fixtures.
@@ -15,12 +17,11 @@ const activeSource = await readFile(new URL('../public/js/ui/active.js', import.
 const cardsSource = activeSource.slice(activeSource.indexOf('function meetupCard('));
 const noop = () => {};
 const common = {
-  ...constants, ...order, ...categories, ...intent,
+  ...constants, ...order, ...categories, ...intent, ...cancellation,
   getAreaFilter: () => ({}), userDistanceKm: () => null, formatDistanceKm: () => '',
   renderAvatar: name => `<i>${constants.escapeHtml(name)}</i>`,
-  renderOpenInMapsLink: () => '', renderAddToCalendarButton: () => '',
-  renderActivityOwnerActions: () => '', SHARE_ICON: '', MORE_ICON: '',
-  renderActivityConversationLink,
+  renderOpenInMapsLink: () => '', SHARE_ICON: '', MORE_ICON: '',
+  renderActivityConversationLink, renderActivityOwnerActions, renderAddToCalendarButton,
 };
 function compile(source, returned, ports) {
   return new Function(...Object.keys(ports), `${source}\nreturn ${returned};`)(...Object.values(ports));
@@ -139,6 +140,7 @@ test('Meetups shows Help badges, requester role, unlimited helpers and no mislea
   assert.match(pendingHtml, />0\/2 helping</);
   assert.match(pendingHtml, />Requester</);
   assert.match(pendingHtml, />Cancel request</);
+  assert.equal([...pendingHtml.matchAll(/data-delete-activity="fixture"/g)].length, 1, 'the host has one cancellation action');
   const joined = sample({ joined: true, unlimited: true });
   const joinedHtml = cards.meetupCard(joined, 'helper');
   assert.match(joinedHtml, />1 helping</);
@@ -162,4 +164,101 @@ test('Meetups leaves an unflagged pet-care plan as an ordinary activity', () => 
   assert.match(html, />Host</);
   assert.match(html, />Leave meetup</);
   assert.doesNotMatch(html, /Looking for help|Requester|Cancel my help/);
+});
+
+test('cancelled plan details retain comments and the host message without invitations or attendance controls', () => {
+  for (const help of [false, true]) {
+    for (const role of ['host', 'participant', 'visitor']) {
+      const a = {
+        ...sample({ help, joined: role === 'participant', host: role === 'host' }),
+        status: 'ended_early', cancelled_at: '2099-01-01T10:00:00Z',
+        cancellation_message: 'Sorry <everyone> & thank you.',
+      };
+      const f = detailFixture(a, { id: role === 'host' ? 'requester' : 'helper' });
+      assert.match(f.html(), />Cancelled</);
+      assert.match(f.html(), /Cancelled by the host/);
+      assert.match(f.html(), /Sorry &lt;everyone&gt; &amp; thank you\./);
+      assert.doesNotMatch(f.html(), /You’re going|You’re helping|Share invite|data-add-calendar|data-edit-activity|data-delete-activity/);
+      for (const id of ['comments-join', 'comments-leave', 'comments-share']) assert.equal(f.button(id), null);
+      assert.ok(f.button('comments-focus'), 'comments remain available');
+      assert.equal(Boolean(f.button('comments-meetup')), role !== 'visitor');
+      assert.equal(f.button('comment-body').placeholder, 'Add a comment…');
+    }
+  }
+});
+
+test('cancelled history preserves the plan and conversation with host-only Plan it again', () => {
+  const a = {
+    ...sample({ help: false, joined: true, host: true }),
+    status: 'ended_early', cancelled_at: '2099-01-01T10:00:00Z',
+    cancellation_message: 'Sorry <everyone>.',
+  };
+  const hostHtml = cards.historyCard(a, 'requester', true, null, true);
+  assert.match(hostHtml, /data-history-meetup="fixture"/);
+  assert.match(hostHtml, />Cancelled</);
+  assert.match(hostHtml, /Sorry &lt;everyone&gt;\./);
+  assert.match(hostHtml, /data-comments="fixture"/);
+  assert.match(hostHtml, /Plan it again →/);
+  assert.doesNotMatch(hostHtml, /Ended early|Share invite|Share an experience|Post experience|data-(?:add-calendar|confirm|complete|end|leave|delete-activity|edit-activity)=/);
+  const participantHtml = cards.historyCard(a, 'helper', true, null, true);
+  assert.match(participantHtml, /data-comments="fixture"/);
+  assert.doesNotMatch(participantHtml, /data-host-again|Plan it again|Post experience/);
+});
+
+test('a cancelled calendar entry keeps its scheduled date, distinct from ordinary ended-early history', async () => {
+  const a = {
+    ...sample({ help: false, joined: true }),
+    status: 'ended_early', cancelled_at: '2099-01-01T10:00:00Z',
+  };
+  const model = buildCalendarModel([a], { userId: 'helper', now: new Date('2099-01-01T12:00:00'), month: '2099-01' });
+  assert.equal(model.entries.length, 1);
+  assert.equal(model.entries[0].state, 'cancelled');
+  assert.equal(model.entries[0].label, 'Cancelled');
+  assert.equal(model.entries[0].date, '2099-01-02');
+  assert.equal(model.byDate.get('2099-01-02')[0].activity.id, 'fixture');
+  const calendarSource = await readFile(new URL('../public/js/ui/calendar.js', import.meta.url), 'utf8');
+  const calendarCards = compile(calendarSource.slice(calendarSource.indexOf('function renderDay(')), '({ renderDay, renderAgendaEntry })', {
+    ...common, calendarEntrySchedule, formatCalendarDate,
+  });
+  const agendaHtml = calendarCards.renderAgendaEntry(model.entries[0]);
+  assert.equal([...agendaHtml.matchAll(/>Cancelled</g)].length, 1, 'the time tile already supplies the cancellation status');
+  const dayHtml = calendarCards.renderDay(model.days.find(day => day.date === '2099-01-02'), '2099-01-02');
+  assert.match(dayHtml, /aria-label="[^"]*Cancelled/);
+  const ended = { ...a, cancelled_at: null };
+  const endedHtml = cards.historyCard(ended, 'helper', false, null, true);
+  assert.match(endedHtml, />Ended early</);
+  assert.match(endedHtml, /Run it again →/);
+  assert.doesNotMatch(endedHtml, /Cancelled by the host|>Cancelled</);
+  assert.equal(buildCalendarModel([ended], { userId: 'helper' }).entries[0].state, 'ended');
+});
+
+test('the cancellation notice cannot be edited or deleted, while ordinary comments and replies still work', () => {
+  const source = commentsSource.slice(commentsSource.indexOf('  function renderRows('), commentsSource.indexOf('  function mergeLatest('));
+  const rows = [
+    { id: 'notice', author_id: 'requester', display_name: 'Alex', body: 'Activity cancelled by the host.', created_at: '2099-01-01T10:00:00Z' },
+    { id: 'ordinary', author_id: 'requester', display_name: 'Alex', body: 'We can find another day.', created_at: '2099-01-01T10:01:00Z' },
+    { id: 'reply', author_id: 'helper', display_name: 'Sam', body: 'Thanks for letting us know.', created_at: '2099-01-01T10:02:00Z' },
+  ];
+  const activity = { ...sample({ host: true }), cancellation_comment_id: 'notice' };
+  const render = userId => {
+    const list = { children: [], innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
+    const renderRows = compile(source, 'renderRows', {
+      ...common, list, rows, activity, user: { id: userId }, current: () => true, headingEl: {},
+      editing: 'notice', editDraft: 'Changed cancellation', MAX_BODY: 2000,
+      HEART_ICON: '', commentTime: value => value,
+    });
+    renderRows();
+    return list.innerHTML;
+  };
+  const hostHtml = render('requester');
+  assert.doesNotMatch(hostHtml, /data-comment-(?:edit|delete|edit-form)="notice"/);
+  assert.match(hostHtml, /data-comment-edit="ordinary"/);
+  assert.match(hostHtml, /data-comment-delete="ordinary"/);
+  assert.match(hostHtml, /data-comment-reply="notice"/);
+  assert.match(hostHtml, /data-comment-like="notice"/);
+  assert.match(hostHtml, /data-comment-report="reply"/);
+  const participantHtml = render('helper');
+  assert.match(participantHtml, /data-comment-report="notice"/);
+  assert.match(participantHtml, /data-comment-reply="notice"/);
+  assert.match(participantHtml, /data-comment-edit="reply"/);
 });

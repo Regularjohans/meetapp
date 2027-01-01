@@ -1,5 +1,6 @@
 import { activityEnd, activityStart, getFlexibleTimeMode, getMeetupStatusMeta, isCurrentActivity } from './activity-order.js';
 import { isHelpRequest } from './activity-intent.js';
+import { isCancelledActivity } from './activity-cancellation.js';
 
 const pad = value => String(value).padStart(2, '0');
 const WIDE_FLEX_MODES = new Set(['week', 'weekend', 'month']);
@@ -67,6 +68,7 @@ export function formatCalendarDate(value, options = {}) {
 
 function entryStatus(activity, userId, now, validDate) {
   const participation = activity.my_participation;
+  if (isCancelledActivity(activity)) return { state: 'cancelled', label: 'Cancelled' };
   if (activity.status === 'ended_early') return { state: 'ended', label: 'Ended early' };
   if (['left', 'walked_away'].includes(participation?.status)) return { state: 'left', label: 'Left' };
   if (activity.status === 'completed') return { state: 'past', label: 'Completed' };
