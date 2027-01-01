@@ -6,7 +6,7 @@ Web **v137** adds a stationary 24 px transparency fade at both ends of the categ
 
 Validation: **48/48 focused wheel/discovery tests passed**. Isolated DemoStore browser checks at **390 / 320 px** confirmed both scroll directions, selection/removal, keyboard focus, no horizontal page overflow and no console warnings/errors. Evidence: `/home/johan/meetapp/outputs/web-wheel-edges-2027-01-01/`. These are responsive browser checks, not physical-device tests.
 
-**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend or production-data changes.
+Delivery verified: canonical **`aab8be0`**, public **`d3cecfc`**, [Pages run `53177818364`](https://github.com/Regularjohans/wannajoin/actions/runs/53177818364) succeeded. Both deployed web files match the tested source byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend or production-data changes.
 
 ## Full-width wheel and removable selections — 1 January 2027
 
