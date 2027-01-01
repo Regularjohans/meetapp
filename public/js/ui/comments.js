@@ -91,7 +91,7 @@ export async function renderComments(container, ctx) {
         <div id="comment-reply-bar" class="comment-reply-bar hidden"><span id="comment-reply-label"></span><button type="button" id="comment-reply-cancel" class="btn-link" aria-label="Cancel reply">Cancel</button></div>
         <label class="sr-only" for="comment-body">Add a comment</label>
         <div class="comment-composer-row">
-          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="${isHelpRequest(activity) ? 'Ask a question or share how you can help…' : "Say hi, let them know you're coming, or share if you're running late…"}">${escapeHtml(draft.body)}</textarea>
+          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="${isHelpRequest(activity) ? 'Ask a question or share how you can help…' : 'Ask a question, say hello, or share an update…'}">${escapeHtml(draft.body)}</textarea>
           <button type="submit" class="btn btn-primary btn-sm comment-send-btn" id="comment-send">Send</button>
         </div>
         <p id="comment-send-error" class="hint comments-error hidden" role="alert"></p>
@@ -99,7 +99,7 @@ export async function renderComments(container, ctx) {
       <div class="card stack-md"><p class="compact-copy">Sign in to read and add comments.</p><button type="button" id="comments-signin" class="btn btn-primary">Continue with Google or Apple</button></div>`}
   `;
   container.querySelector('#comments-back').onclick = () => ctx.navigate(returnTab);
-  const signIn = () => ctx.requireAuth('comments', { activityId, from: returnTab });
+  const signIn = () => ctx.requireAuth('comments', { activityId, from: returnTab, focusComments: Boolean(ctx.params?.focusComments) });
   const signInButton = container.querySelector('#comments-signin');
   if (signInButton) signInButton.onclick = signIn;
 
@@ -195,9 +195,10 @@ export async function renderComments(container, ctx) {
       ${isJoined ? `<div class="detail-joined-bar"><span class="detail-joined-note">${intent.isHelp ? (isHost ? 'Your help request' : intent.joined) : 'You’re going to this meetup'}</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
         canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? (intent.isHelp ? 'Request full' : 'Activity full') : (intent.isHelp ? intent.join : 'Join activity')}</button>` : `<span class="pill pill-neutral">${intent.isHelp ? 'Request ended' : 'Activity ended'}</span>`}
       <div class="detail-actions-bar">
-        <div class="content-actions">${user ? `<button type="button" class="btn btn-outline btn-sm" id="comments-focus">${intent.isHelp ? intent.comment : 'Comment'}</button>` : ''}<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="comments-share">${SHARE_ICON}<span>Share invite</span></button>${user ? renderActivityOwnerActions(activity, user.id) : ''}${!isHost ? '<button type="button" class="btn-link report-action-link" data-comments-report-activity>Report / Block</button>' : ''}</div>
+        <div class="content-actions">${user ? `<button type="button" class="btn btn-outline btn-sm" id="comments-focus">${!isJoined && !isHost ? 'Ask a question' : intent.isHelp ? intent.comment : 'Comment'}</button>` : ''}<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="comments-share">${SHARE_ICON}<span>Share invite</span></button>${user ? renderActivityOwnerActions(activity, user.id) : ''}${!isHost ? '<button type="button" class="btn-link report-action-link" data-comments-report-activity>Report / Block</button>' : ''}</div>
         ${renderActivityLike(activity)}
-      </div>`;
+      </div>
+      ${!isJoined && !isHost && currentActivity ? `<p class="hint compact-copy">${intent.isHelp ? 'You can ask in comments before offering to help.' : 'You can ask in comments before joining.'}</p>` : ''}`;
     bindActivityLike(container.querySelector('[data-like-activity]'), activity, user, ctx, { from: returnTab });
     const editButton = container.querySelector('[data-edit-activity]');
     if (editButton) editButton.id = 'comments-edit-activity';
@@ -207,7 +208,11 @@ export async function renderComments(container, ctx) {
     });
     bindActivityOwnerActions(container.querySelector('#comments-activity'), [activity], user, ctx, { from: returnTab });
     const commentButton = container.querySelector('#comments-focus');
-    if (commentButton) commentButton.onclick = () => container.querySelector('#comment-body')?.focus();
+    if (commentButton) commentButton.onclick = () => {
+      const input = container.querySelector('#comment-body');
+      input?.scrollIntoView({ block: 'end' });
+      input?.focus({ preventScroll: true });
+    };
     const shareButton = container.querySelector('#comments-share');
     if (shareButton) shareButton.onclick = () => shareActivity(activity, ctx);
     markUpdatesRead();

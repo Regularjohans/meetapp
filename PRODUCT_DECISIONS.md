@@ -25,6 +25,7 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 ## Activities and communication
 
 - Anyone signed in can read and write activity comments, including people who have not joined.
+- **Simple descriptions and questions, 1 January 2027 (Web PWA):** retain one optional description box with a prompt for what the plan involves, anything to bring and any cost. Help requests instead prompt for the help needed, approximate duration and anything to bring. Before joining, label the existing shared-comment action **Ask a question** and focus the composer directly; preserve this intent through sign-in. Hosts and participants keep **Comment**. Asking never joins the activity or creates a private conversation.
 - Keep communication in the activity’s shared comments. **No private messages.**
 - New comments notify joined participants, respecting mute/block settings and excluding the author.
 - Activities support likes independently of joining.

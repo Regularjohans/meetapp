@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Simple descriptions and shared questions — 1 January 2027
+
+Following Johan’s preference for transparent, obvious descriptions and easy questions, web **v130** retains one optional description box with useful guidance for ordinary plans and Help requests. Before joining, **Ask a question** opens and focuses the existing shared-comment composer; hosts and participants keep **Comment**. A short hint explains that questions are welcome before joining or offering help. The comment focus intent survives sign-in. No automatic join, new field, private message or approval step is introduced.
+
+Verification: **384/384 existing tests passed**. Isolated DemoStore browser checks confirmed sending a question without joining, direct composer focus, optional description guidance, Help placeholder switching without changing typed text, restoration of the ordinary prompt, no horizontal overflow at **390 / 320 px**, and no console warnings/errors. No production activity was written. Evidence: `/home/johan/meetapp/outputs/web-question-flow-2027-01-01/`.
+
+**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No native, backend, review or monitoring work. Deployment verification will be recorded after publication; store review states were not rechecked.
+
 ## First-plan flow — 1 January 2027
 
 Following Johan’s question-workflow answers, web **v129** connects finding a plan with starting one. Header Create and empty-state Create now use the same context handoff: selected search/categories and day or flexible window survive, including the existing sign-in redirect. Dates without a chosen clock time use the existing editable Flexible controls. Starter ideas retain the selected day, remain drafts, and never copy a browsing/GPS pin into a public meeting point. The empty state says **Your kind of plan could start here** and offers Swimming, Movies, Go for a run, Make music, Dog walk and Lend a hand. Existing search/results and navigation remain in place.
