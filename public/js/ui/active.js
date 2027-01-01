@@ -1,3 +1,4 @@
+import { bindInlineActivityComments } from './inline-comments.js';
 import { SAFETY_FLAG_REASONS, escapeHtml, formatFriendlyDate } from '../constants.js';
 import { formatDistanceKm, getAreaFilter, userDistanceKm } from '../distance-filter.js';
 import { requestLiveGPS, getDemoGPS } from '../safety.js';
@@ -7,19 +8,22 @@ import { getCardToneMeta } from '../categories.js';
 import { HELP_REQUEST_TAG, isHelpRequest, getActivityIntentLabels, formatParticipationLabel } from '../activity-intent.js';
 import { isCancelledActivity, renderCancellationNotice } from '../activity-cancellation.js';
 import { openModerationModal } from './moderation-modal.js';
-import { SHARE_ICON, renderActivityConversationLink, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, buildHostAgainParams, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderActivityConversationLink, renderActivityCommentPanel, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, buildHostAgainParams, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 let refreshTimer = null;
 let activeGeneration = 0;
 let rendering = false;
 let busy = false;
 let meetupActionsController = null;
+let inlineComments = null;
 const dismissed = new Set();
 const errors = new Map();
 const collapsedSections = new Set();
 
 export function cleanupActiveResources() {
   activeGeneration++;
+  inlineComments?.cleanup();
+  inlineComments = null;
   meetupActionsController?.abort();
   meetupActionsController = null;
   clearInterval(refreshTimer);
@@ -97,9 +101,8 @@ export async function renderActive(container, ctx) {
   const exploreBtn = container.querySelector('#meetups-explore');
   if (exploreBtn) exploreBtn.onclick = () => ctx.navigate('explore');
 
-  container.querySelectorAll('[data-comments]').forEach(button => {
-    button.onclick = () => ctx.navigate('comments', { activityId: button.dataset.comments, from: 'active', focusComments: true });
-  });
+  inlineComments = bindInlineActivityComments(container, activities, ctx, { from: 'active' });
+  if (ctx.params?.inlineActivityId) inlineComments.open(ctx.params.inlineActivityId);
   container.querySelectorAll('[data-share-meetup]').forEach(button => {
     button.onclick = () => {
       const act = activities.find(item => item.id === button.dataset.shareMeetup);
@@ -257,7 +260,7 @@ export async function renderActive(container, ctx) {
     };
   });
   if (current.length) refreshTimer = setInterval(async () => {
-    if (rendering || busy || document.getElementById('modal-backdrop') ||
+    if (rendering || busy || inlineComments?.isOpen() || document.getElementById('modal-backdrop') ||
       container.querySelector('[data-meetup][open], [data-history-meetup][open]') ||
       container.querySelector('[data-checkin-error]:not(.hidden)') ||
       Array.from(container.querySelectorAll('[data-share-form] textarea')).some(input => input.value.trim()) ||
@@ -276,19 +279,6 @@ function bindMeetupPresentation(container) {
     menu.open = false;
     if (restoreFocus) menu.querySelector('summary').focus({ preventScroll: true });
   };
-  // Keep one conversation button and its unread badge in the useful position.
-  container.querySelectorAll('[data-meetup-conversation]').forEach(wrapper => {
-    const card = wrapper.querySelector('details.compact-card');
-    const link = wrapper.querySelector('[data-comments]');
-    const slot = wrapper.querySelector('[data-meetup-conversation-slot]');
-    const positionComments = () => {
-      const destination = card.open ? slot : wrapper;
-      if (link.parentElement !== destination) destination.append(link);
-      if (!card.open) card.querySelectorAll('.meetup-options').forEach(menu => closeMenu(menu));
-    };
-    card.addEventListener('toggle', positionComments, { signal });
-    positionComments();
-  });
   menus.forEach(menu => {
     menu.addEventListener('toggle', () => {
       if (menu.open) menus.filter(other => other !== menu).forEach(other => closeMenu(other));
@@ -356,7 +346,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     : '';
   const joinedHeading = intent.isHelp ? formatParticipationLabel(a, { count: activePeople.length, showNeeded: false }) : (!isUnlimitedGroupSize(a.max_people) ? `${activePeople.length}/${a.max_people} joined` : `${activePeople.length} going`);
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
-  return `<article class="conversation-card" data-meetup-conversation><details class="card compact-card card-tone-${primaryTone}${isNextUp && !past ? ' meetup-next-up' : ''}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
+  return `<article class="conversation-card" data-inline-activity="${escapeHtml(a.id)}"><details class="card compact-card card-tone-${primaryTone}${isNextUp && !past ? ' meetup-next-up' : ''}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
     <summary class="booking-card">
       <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
         <span class="booking-time-start">${escapeHtml(tile.top)}</span>
@@ -372,6 +362,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
           ${!isNextUp && startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
           <span class="meetup-updates-badge hidden" data-comment-badge="${escapeHtml(a.id)}"></span>
         </div>
+        ${renderActivityConversationLink(a)}
       </div>
     </summary>
     <div class="compact-card-body stack-sm">
@@ -387,7 +378,6 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
         </div>`).join('')}
       </div>
     </div>` : ''}
-    <div data-meetup-conversation-slot></div>
     <div class="${showCheckIn || showComplete ? 'meetup-checkin-panel ' : ''}stack-sm">
       <p class="meetup-next">${next}</p>
       <div class="row-wrap meetup-confirmation-actions">
@@ -406,7 +396,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     ${renderMeetupOptions(a, uid, { past })}
     <button type="button" class="btn-link meetup-report-action" data-report="${escapeHtml(a.id)}">Report a safety issue</button>
     </div>
-  </details>${renderActivityConversationLink(a)}</article>`;
+  </details>${renderActivityCommentPanel(a)}</article>`;
 }
 
 function historyCard(a, uid, canShare, post, expanded) {
@@ -426,7 +416,7 @@ function historyCard(a, uid, canShare, post, expanded) {
     ? `<div class="card-spot-row">${place ? `<p class="card-meta compact-copy">${escapeHtml(place)}</p>` : '<span></span>'}<div class="inline-action-links">${mapLink}</div></div>`
     : '';
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
-  return `<article class="conversation-card" data-meetup-conversation><details class="card compact-card history-entry card-tone-${primaryTone}" data-history-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
+  return `<article class="conversation-card" data-inline-activity="${escapeHtml(a.id)}"><details class="card compact-card history-entry card-tone-${primaryTone}" data-history-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
     <summary class="booking-card">
       <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
         <span class="booking-time-start">${escapeHtml(tile.top)}</span>
@@ -440,19 +430,19 @@ function historyCard(a, uid, canShare, post, expanded) {
           <span class="pill pill-xs pill-neutral">${label}${canShare ? ' · Share an experience' : ''}</span>
           <span class="meetup-updates-badge hidden" data-comment-badge="${escapeHtml(a.id)}"></span>
         </div>
+        ${renderActivityConversationLink(a)}
       </div>
     </summary>
     <div class="compact-card-body stack-sm">
     ${renderCancellationNotice(a)}
     ${spotRow}
     ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
-    <div data-meetup-conversation-slot></div>
     ${renderMeetupOptions(a, uid, { history: true })}
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
     ${!cancelled || a.creator_id === uid ? `<div class="host-again-nudge"><span>${cancelled ? 'Try another time?' : intent.isHelp ? 'Need a hand again?' : 'Had a good time?'}</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">${cancelled ? 'Plan it again →' : intent.isHelp ? 'Ask again →' : 'Run it again →'}</button></div>` : ''}
     </div>
-  </details>${renderActivityConversationLink(a)}</article>`;
+  </details>${renderActivityCommentPanel(a)}</article>`;
 }
 
 function shareCard(a) {

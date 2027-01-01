@@ -115,23 +115,26 @@ export function matchesDiscoveryInterest(activity, interestKey) {
     getCategoryFilterTones(category).some(tone => interest.tones.includes(tone)));
 }
 
-// Activity types and broad interests are alternatives in one OR pool.
-// Every selected cost/level/people/mood/intent modifier must also match.
+// Broad interests are alternatives; specific activity types are alternatives.
+// Selecting both narrows the chosen interests to those types. Every selected
+// cost/level/people/mood/intent modifier must also match.
 export function matchesDiscoveryFilters(activity, { interests = [], categories = [] } = {}) {
   const actual = new Set(getActivityCategories(activity).map(normalized));
   const types = [];
+  const selectedInterests = new Set(interests);
   for (const raw of categories) {
     const category = normalizeCategoryTag(raw);
     if (!category) return false;
     if (isDiscoveryModifier(category)) {
       if (!actual.has(normalized(category))) return false;
-    } else types.push(category);
-  }
-  const selectedInterests = [...interests];
-  if (!types.length && !selectedInterests.length) return true;
-  return selectedInterests.some(interest => matchesDiscoveryInterest(activity, interest)) ||
-    types.some(category => {
+    } else {
       const broad = discoveryInterestForCategory(category);
-      return broad ? matchesDiscoveryInterest(activity, broad) : actual.has(normalized(category));
-    });
+      if (broad) selectedInterests.add(broad);
+      else types.push(category);
+    }
+  }
+  const matchesInterest = !selectedInterests.size ||
+    [...selectedInterests].some(interest => matchesDiscoveryInterest(activity, interest));
+  const matchesType = !types.length || types.some(category => actual.has(normalized(category)));
+  return matchesInterest && matchesType;
 }

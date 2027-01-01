@@ -17,6 +17,8 @@ const MORE_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="currentColor"
 const ARROW_DOWN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
 const HEART_ICON = '<svg class="comment-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
 const drafts = new Map();
+const pendingSends = new Map();
+const pendingEdits = new Map();
 let cleanup = null;
 let generation = 0;
 
@@ -37,18 +39,19 @@ function commentTime(value) {
     : '';
 }
 
-export async function renderComments(container, ctx) {
+export async function renderComments(container, ctx, { inline = false, activity: initialActivity = null } = {}) {
   cleanupCommentsResources();
   const version = generation;
   const current = () => version === generation && container.isConnected;
-  const activityId = ctx.params?.activityId;
+  const activityId = initialActivity?.id || ctx.params?.activityId;
   const returnTab = ['active', 'calendar'].includes(ctx.params?.from) ? ctx.params.from : 'explore';
   const backLabel = returnTab === 'active' ? 'Meetups' : returnTab === 'calendar' ? 'Calendar' : 'Activities';
-  const [activities, user] = await Promise.all([store.listActivities(), store.getSessionUser()]);
+  const [activities, user] = await Promise.all([inline && initialActivity ? [initialActivity] : store.listActivities(), store.getSessionUser()]);
   if (!current()) return;
   let activity = activities.find(a => a.id === activityId);
   if (!activity) {
-    applyDocumentMeta(DEFAULT_DOCUMENT_META);
+    if (!inline) applyDocumentMeta(DEFAULT_DOCUMENT_META);
+    if (inline) { container.innerHTML = '<p class="hint compact-copy">This activity is no longer available.</p>'; return; }
     container.innerHTML = `<button type="button" class="back-btn" id="comments-back">${BACK_ICON}<span>${backLabel}</span></button>
       <div class="card"><p>This activity is no longer available.</p></div>`;
     container.querySelector('#comments-back').onclick = () => ctx.navigate(returnTab);
@@ -77,26 +80,34 @@ export async function renderComments(container, ctx) {
   let markingDiscovery = false;
   let firstCommentPrompted = false;
   const draftKey = `${user?.id || 'guest'}:${activityId}`;
-  let draft = drafts.get(draftKey) || { body: '', clientId: uuid() };
+  const savedDraft = drafts.get(draftKey);
+  let draft = savedDraft ? { body: savedDraft.body, clientId: savedDraft.clientId } : { body: '', clientId: uuid() };
+  replyingTo = savedDraft?.replyingTo || null;
+  editing = savedDraft?.editing || null;
+  editDraft = savedDraft?.editDraft || '';
+  if (editing) rows = savedDraft?.loadedRows || [];
+  const saveDraft = () => drafts.set(draftKey, {
+    ...draft, replyingTo, editing, editDraft, loadedRows: editing ? [...rows] : [],
+  });
   const joined = () => activity.my_participation && !['left', 'walked_away'].includes(activity.my_participation.status);
 
   container.innerHTML = `
-    <button type="button" class="back-btn" id="comments-back">${BACK_ICON}<span>${backLabel}</span></button>
-    <section id="comments-activity" class="card stack-md"></section>
-    <section class="activity-conversation stack-md" aria-labelledby="comments-heading">
+    ${inline ? '' : `<button type="button" class="back-btn" id="comments-back">${BACK_ICON}<span>${backLabel}</span></button>
+    <section id="comments-activity" class="card stack-md"></section>`}
+    <section class="activity-conversation${inline ? ' activity-conversation-inline' : ''} stack-md" aria-labelledby="comments-heading">
     <header class="conversation-heading stack-xs">
-      <div class="row-between"><h2 class="section-heading" id="comments-heading">Comments</h2><button type="button" id="comments-latest" class="btn-link inline-icon-btn hidden"><span>New comments</span>${ARROW_DOWN_ICON}</button></div>
-      <button type="button" class="conversation-plan-title" id="comments-plan-title"></button>
+      <div class="row-between"><h2 class="${inline ? 'sr-only' : 'section-heading'}" id="comments-heading">Comments</h2><button type="button" id="comments-latest" class="btn-link inline-icon-btn hidden"><span>New comments</span>${ARROW_DOWN_ICON}</button></div>
+      ${inline ? '' : '<button type="button" class="conversation-plan-title" id="comments-plan-title"></button>'}
     </header>
     ${user ? `
       <button type="button" class="btn btn-outline btn-sm hidden" id="comments-earlier">Earlier comments</button>
       <div id="comments-list" class="stack-md" aria-busy="true"><p class="hint">Loading comments…</p></div>
       <div class="stack-sm hidden" id="comments-load-error"><p class="hint comments-error" id="comments-load-message"></p><button type="button" id="comments-retry" class="btn btn-outline btn-sm">Try again</button></div>
       <form id="comment-form" class="card stack-sm comment-composer">
-        <div id="comment-reply-bar" class="comment-reply-bar hidden"><span id="comment-reply-label"></span><button type="button" id="comment-reply-cancel" class="btn-link" aria-label="Cancel reply">Cancel</button></div>
+        <div id="comment-reply-bar" class="comment-reply-bar${replyingTo ? '' : ' hidden'}"><span id="comment-reply-label">${replyingTo ? `Replying to ${escapeHtml(replyingTo.displayName)}` : ''}</span><button type="button" id="comment-reply-cancel" class="btn-link" aria-label="Cancel reply">Cancel</button></div>
         <label class="sr-only" for="comment-body">Add a comment</label>
         <div class="comment-composer-row">
-          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="${isHelpRequest(activity) ? 'Ask a question or share how you can help…' : 'Say hi, ask a question, or update the group…'}">${escapeHtml(draft.body)}</textarea>
+          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="${isCancelledActivity(activity) ? 'Add a comment…' : isHelpRequest(activity) ? 'Ask a question or share how you can help…' : 'Say hi, ask a question, or update the group…'}">${escapeHtml(draft.body)}</textarea>
           <button type="submit" class="btn btn-primary btn-sm comment-send-btn" id="comment-send">Send</button>
         </div>
         <p id="comment-send-error" class="hint comments-error hidden" role="alert"></p>
@@ -104,23 +115,24 @@ export async function renderComments(container, ctx) {
       <div class="card stack-md"><p class="compact-copy">Sign in to read and add comments.</p><button type="button" id="comments-signin" class="btn btn-primary">Continue with Google or Apple</button></div>`}
     </section>
   `;
-  container.querySelector('#comments-back').onclick = () => ctx.navigate(returnTab);
+  const backButton = container.querySelector('#comments-back');
+  if (backButton) backButton.onclick = () => ctx.navigate(returnTab);
   const signIn = () => ctx.requireAuth('comments', { activityId, from: returnTab, focusComments: Boolean(ctx.params?.focusComments) });
   const signInButton = container.querySelector('#comments-signin');
   if (signInButton) signInButton.onclick = signIn;
   const planTitle = container.querySelector('#comments-plan-title');
-  planTitle.onclick = () => {
+  if (planTitle) planTitle.onclick = () => {
     const plan = container.querySelector('#comments-activity');
     plan.scrollIntoView({ block: 'start', behavior: 'smooth' });
     plan.setAttribute('tabindex', '-1');
     plan.focus({ preventScroll: true });
   };
-  const syncConversationTop = () => container.querySelector('.activity-conversation')?.style.setProperty(
+  const syncConversationTop = () => !inline && container.querySelector('.activity-conversation')?.style.setProperty(
     '--conversation-top', `${document.querySelector('.app-header')?.getBoundingClientRect().height || 72}px`);
   syncConversationTop();
 
   function renderActivity() {
-    if (!current()) return;
+    if (!current() || inline) return;
     applyDocumentMeta(buildActivityPreviewMeta(activity, {
       formatFriendly: formatFriendlyDate,
       url: buildActivityUrl(activity.id, window.location),
@@ -309,7 +321,7 @@ export async function renderComments(container, ctx) {
   }
 
   async function markUpdatesRead() {
-    if (!current() || !user || document.hidden || markingActivity || !activity.updated_at || activity.updated_at === lastActivityRead) return;
+    if (inline || !current() || !user || document.hidden || markingActivity || !activity.updated_at || activity.updated_at === lastActivityRead) return;
     const rect = container.querySelector('#comments-activity')?.getBoundingClientRect();
     if (!rect || rect.bottom <= 0 || rect.top >= innerHeight) return;
     markingActivity = true;
@@ -322,7 +334,7 @@ export async function renderComments(container, ctx) {
   }
 
   async function markEngagementRead() {
-    if (!current() || !user || document.hidden || markingEngagement || !engagementThrough ||
+    if (inline || !current() || !user || document.hidden || markingEngagement || !engagementThrough ||
       engagementThrough === lastEngagementRead) return;
     const rect = container.querySelector('#comments-activity')?.getBoundingClientRect();
     if (!rect || rect.bottom <= 0 || rect.top >= innerHeight) return;
@@ -336,7 +348,7 @@ export async function renderComments(container, ctx) {
   }
 
   async function markDiscoveryRead() {
-    if (!current() || !user || document.hidden || markingDiscovery || !discoveryThrough || discoveryThrough === lastDiscoveryRead) return;
+    if (inline || !current() || !user || document.hidden || markingDiscovery || !discoveryThrough || discoveryThrough === lastDiscoveryRead) return;
     const rect = container.querySelector('#comments-activity')?.getBoundingClientRect();
     if (!rect || rect.bottom <= 0 || rect.top >= innerHeight) return;
     markingDiscovery = true;
@@ -351,16 +363,22 @@ export async function renderComments(container, ctx) {
   async function refreshActivity() {
     // Snapshot only notices already fetched, then load the details they describe.
     // A newer like/join arriving during these requests must stay unread.
-    const notices = user ? await store.listNotifications().catch(() => []) : [];
+    const notices = !inline && user ? await store.listNotifications().catch(() => []) : [];
     if (!current()) return;
     // listNotifications is newest-first; retain its exact timestamp precision.
     const through = notices.find(note => note.activity_id === activityId && !note.read_at &&
       ['activity_liked', 'activity_joined'].includes(note.kind))?.created_at || '';
     const discoveredThrough = notices.find(note => note.activity_id === activityId && !note.read_at && note.kind === 'activity_created')?.created_at || '';
-    const [latest, nextMuted] = await Promise.all([store.listActivities(), user ? store.getActivityMuted(activityId) : false]);
+    const [latest, nextMuted] = await Promise.all([store.listActivities(), !inline && user ? store.getActivityMuted(activityId) : false]);
     if (!current()) return;
     const next = latest.find(a => a.id === activityId);
-    if (!next) { ctx.navigate(returnTab); return; }
+    if (!next) {
+      if (inline) {
+        cleanupCommentsResources();
+        container.innerHTML = '<p class="hint compact-copy">This activity is no longer available.</p>';
+      } else ctx.navigate(returnTab);
+      return;
+    }
     activity = next;
     muted = nextMuted;
     engagementThrough = through;
@@ -379,15 +397,18 @@ export async function renderComments(container, ctx) {
   const errorBox = container.querySelector('#comments-load-error');
   const syncComposerHeight = () => {
     composer.style.height = 'auto';
-    composer.style.height = `${Math.min(composer.scrollHeight, 120)}px`;
+    const height = composer.scrollHeight + 2;
+    composer.style.height = `${Math.min(height, 120)}px`;
+    composer.style.overflowY = height > 120 ? 'auto' : 'hidden';
   };
   syncComposerHeight();
   const atLatest = () => {
     if (!rows.length || !list.lastElementChild) return true;
     const latest = list.lastElementChild.getBoundingClientRect();
     const heading = container.querySelector('.conversation-heading').getBoundingClientRect();
+    const headerBottom = inline ? document.querySelector('.app-header')?.getBoundingClientRect().bottom || 0 : 0;
     const navTop = document.querySelector('.bottom-nav')?.getBoundingClientRect().top ?? innerHeight;
-    return latest.bottom > Math.max(0, heading.bottom) && latest.bottom <= Math.min(innerHeight, navTop) + 1;
+    return latest.bottom > Math.max(0, heading.bottom, headerBottom) && latest.bottom <= Math.min(innerHeight, navTop) + 1;
   };
   const visibleNow = () => current() && !document.hidden;
   let lastMarked = '';
@@ -418,6 +439,7 @@ export async function renderComments(container, ctx) {
     const anchorId = anchor?.dataset.commentId;
     const anchorTop = anchor?.getBoundingClientRect().top;
     if (headingEl) headingEl.textContent = rows.length ? `Comments · ${rows.length}` : 'Comments';
+    if (inline) ctx.onCommentCountChange?.({ loaded: rows.length, hasEarlier });
     list.innerHTML = rows.length ? groupCommentThreads(rows).map(({ comment: row, isReply, replyToName }) => {
       const own = row.author_id === user.id;
       const canEdit = own && row.id !== activity.cancellation_comment_id;
@@ -443,31 +465,37 @@ export async function renderComments(container, ctx) {
       button.onclick = () => {
         editing = button.dataset.commentEdit;
         editDraft = rows.find(row => row.id === editing)?.body || '';
+        saveDraft();
         renderRows();
         list.querySelector('[data-comment-edit-form] textarea')?.focus();
       };
     });
     const editForm = list.querySelector('[data-comment-edit-form]');
     if (editForm) {
-      editForm.elements.body.oninput = () => { editDraft = editForm.elements.body.value; };
-      editForm.querySelector('[data-comment-edit-cancel]').onclick = () => { editing = null; renderRows(); refreshComments(); };
+      editForm.elements.body.oninput = () => { editDraft = editForm.elements.body.value; saveDraft(); };
+      editForm.querySelector('[data-comment-edit-cancel]').onclick = () => { editing = null; editDraft = ''; saveDraft(); renderRows(); refreshComments(); };
+      setEditSaving(pendingEdits.has(draftKey));
       editForm.onsubmit = async event => {
         event.preventDefault();
-        if (busy || !editDraft.trim()) return;
-        busy = true;
-        const button = editForm.querySelector('[type="submit"]');
-        button.disabled = true;
-        try {
-          const updated = await store.updateActivityComment(editing, editDraft.trim());
-          if (!current()) return;
-          rows = rows.map(row => row.id === editing ? { ...row, ...updated } : row);
-          editing = null;
-          renderRows();
-        } catch (err) {
-          if (!current()) return;
-          ctx.showToast(err.message || 'Could not save comment.', true);
-          button.disabled = false;
-        } finally { busy = false; flushRefresh(); }
+        if (busy || pendingEdits.has(draftKey) || !editDraft.trim()) return;
+        const editId = editing, outgoingEdit = editDraft.trim();
+        saveDraft();
+        let promise;
+        promise = (async () => {
+          try {
+            const updated = await store.updateActivityComment(editId, outgoingEdit);
+            const saved = drafts.get(draftKey);
+            if (saved?.editing === editId && saved.editDraft.trim() === outgoingEdit) {
+              drafts.set(draftKey, { ...saved, editing: null, editDraft: '', loadedRows: [] });
+            }
+            return updated;
+          } finally {
+            if (pendingEdits.get(draftKey)?.promise === promise) pendingEdits.delete(draftKey);
+          }
+        })();
+        const pending = { promise, editId };
+        pendingEdits.set(draftKey, pending);
+        await showPendingEdit(pending);
       };
     }
     list.querySelectorAll('[data-comment-delete]').forEach(button => {
@@ -524,6 +552,8 @@ export async function renderComments(container, ctx) {
         const target = rows.find(item => item.id === button.dataset.commentReply);
         if (!target) return;
         replyingTo = { id: target.id, displayName: target.display_name || 'Member' };
+        draft = { ...draft, clientId: uuid() };
+        saveDraft();
         const bar = container.querySelector('#comment-reply-bar');
         const label = container.querySelector('#comment-reply-label');
         if (label) label.textContent = `Replying to ${replyingTo.displayName}`;
@@ -542,6 +572,42 @@ export async function renderComments(container, ctx) {
     });
   }
 
+  function setEditSaving(saving) {
+    const form = list.querySelector('[data-comment-edit-form]');
+    if (!form) return;
+    form.elements.body.readOnly = saving;
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = saving;
+    button.textContent = saving ? 'Saving…' : 'Save';
+  }
+
+  async function showPendingEdit(pending) {
+    busy = true;
+    // A reopened thread may still be loading. Keep its saved editor visible
+    // and read-only until this same request settles; never submit it again.
+    if (!initialLoaded && rows.length) renderRows({ preserveAnchor: false });
+    setEditSaving(true);
+    try {
+      const updated = await pending.promise;
+      if (!current()) return;
+      const saved = drafts.get(draftKey);
+      editing = saved?.editing || null;
+      editDraft = saved?.editDraft || '';
+      rows = rows.map(row => row.id === pending.editId ? { ...row, ...updated } : row);
+      renderRows();
+      queuedRefresh = true;
+    } catch (err) {
+      if (current()) ctx.showToast(err.message || 'Could not save comment.', true);
+    } finally {
+      busy = false;
+      if (current()) {
+        setEditSaving(false);
+        if (!initialLoaded) queuedRefresh = true;
+        flushRefresh();
+      }
+    }
+  }
+
   function mergeLatest(incoming) {
     if (!incoming.length) { rows = []; return; }
     const first = incoming[0];
@@ -551,15 +617,15 @@ export async function renderComments(container, ctx) {
   }
 
   function flushRefresh() {
-    if (queuedRefresh && !busy && !editing) { queuedRefresh = false; refreshComments(); }
+    if (queuedRefresh && !busy && (!editing || !initialLoaded)) { queuedRefresh = false; refreshComments(); }
   }
 
   async function refreshComments() {
     if (!visibleNow()) return;
-    if (busy || editing || list.querySelector('details[open]') || document.getElementById('modal-backdrop')) { queuedRefresh = true; return; }
+    if (busy || (editing && initialLoaded) || list.querySelector('details[open]') || document.getElementById('modal-backdrop')) { queuedRefresh = true; return; }
     if (refreshing) { queuedRefresh = true; return; }
     refreshing = true;
-    const stick = initialLoaded && atLatest() && document.activeElement !== composer;
+    const stick = !inline && initialLoaded && atLatest() && document.activeElement !== composer;
     const oldLast = rows.at(-1)?.id;
     try {
       let page = await store.listActivityComments(activityId, { limit: PAGE_SIZE });
@@ -580,6 +646,7 @@ export async function renderComments(container, ctx) {
       if (page.length < PAGE_SIZE) { rows = sortComments([...new Map(incoming.map(row => [row.id, row])).values()]); hasEarlier = false; }
       else mergeLatest(incoming);
       if (!oldest) { oldest = rows[0] ? { created_at: rows[0].created_at, id: rows[0].id } : null; hasEarlier = incoming.length === PAGE_SIZE; }
+      if (editing && !rows.some(row => row.id === editing)) { editing = null; editDraft = ''; saveDraft(); }
       earlier.classList.toggle('hidden', !hasEarlier);
       errorBox.classList.add('hidden');
       list.setAttribute('aria-busy', 'false');
@@ -612,38 +679,43 @@ export async function renderComments(container, ctx) {
   };
   composer.oninput = () => {
     draft = { body: composer.value, clientId: uuid() };
-    drafts.set(draftKey, draft);
+    saveDraft();
     syncComposerHeight();
     container.querySelector('#comment-send-error').classList.add('hidden');
   };
   container.querySelector('#comment-reply-cancel')?.addEventListener('click', () => {
     replyingTo = null;
+    draft = { ...draft, clientId: uuid() };
+    saveDraft();
     container.querySelector('#comment-reply-bar')?.classList.add('hidden');
   });
-  container.querySelector('#comment-form').onsubmit = async event => {
-    event.preventDefault();
-    if (busy || !composer.value.trim()) return;
+  function syncSavedComposer() {
+    const saved = drafts.get(draftKey);
+    if (!saved) return;
+    draft = { body: saved.body, clientId: saved.clientId };
+    replyingTo = saved.replyingTo || null;
+    composer.value = draft.body;
+    syncComposerHeight();
+    const replyBar = container.querySelector('#comment-reply-bar');
+    replyBar?.classList.toggle('hidden', !replyingTo);
+    const replyLabel = container.querySelector('#comment-reply-label');
+    if (replyLabel) replyLabel.textContent = replyingTo ? `Replying to ${replyingTo.displayName}` : '';
+  }
+
+  async function showPendingSend(pending) {
     busy = true;
     send.disabled = true;
     send.textContent = 'Sending…';
-    const outgoing = { ...draft, body: composer.value.trim(), parentId: replyingTo?.id || null };
     const error = container.querySelector('#comment-send-error');
     error.classList.add('hidden');
     try {
-      const added = await store.addActivityComment(activityId, outgoing.body, outgoing.clientId, outgoing.parentId);
+      const added = await pending.promise;
       if (!current()) return;
+      syncSavedComposer();
       if (!firstCommentPrompted) { firstCommentPrompted = true; Promise.resolve(ctx.onJoined?.()).catch(() => {}); }
-      if (composer.value.trim() === outgoing.body) {
-        composer.value = '';
-        syncComposerHeight();
-        draft = { body: '', clientId: uuid() };
-        drafts.delete(draftKey);
-      }
-      replyingTo = null;
-      container.querySelector('#comment-reply-bar')?.classList.add('hidden');
       rows = sortComments([...new Map([...rows, added].map(row => [row.id, row])).values()]);
-      initialLoaded = true;
-      renderRows({ stick: !outgoing.parentId });
+      renderRows({ stick: !inline && !pending.outgoing.parentId });
+      queuedRefresh = true;
       await markRead();
     } catch (err) {
       if (!current()) return;
@@ -651,10 +723,44 @@ export async function renderComments(container, ctx) {
       error.classList.remove('hidden');
     } finally {
       busy = false;
-      if (current()) { send.disabled = false; send.textContent = 'Send'; }
-      flushRefresh();
+      if (current()) {
+        send.disabled = false;
+        send.textContent = 'Send';
+        if (!initialLoaded) queuedRefresh = true;
+        flushRefresh();
+      }
     }
+  }
+
+  container.querySelector('#comment-form').onsubmit = async event => {
+    event.preventDefault();
+    if (busy || pendingSends.has(draftKey) || !composer.value.trim()) return;
+    const outgoing = { ...draft, body: composer.value.trim(), parentId: replyingTo?.id || null };
+    saveDraft();
+    let promise;
+    promise = (async () => {
+      try {
+        const added = await store.addActivityComment(activityId, outgoing.body, outgoing.clientId, outgoing.parentId);
+        // This commit is independent of the mounted view. A collapse/reopen must
+        // not leave a successful message in the draft or dispatch it twice.
+        const saved = drafts.get(draftKey);
+        if (saved?.clientId === outgoing.clientId && saved.body.trim() === outgoing.body &&
+          (saved.replyingTo?.id || null) === outgoing.parentId) {
+          drafts.set(draftKey, { ...saved, body: '', clientId: uuid(), replyingTo: null });
+        }
+        return added;
+      } finally {
+        if (pendingSends.get(draftKey)?.promise === promise) pendingSends.delete(draftKey);
+      }
+    })();
+    const pending = { promise, outgoing };
+    pendingSends.set(draftKey, pending);
+    await showPendingSend(pending);
   };
+  const pendingSend = pendingSends.get(draftKey);
+  if (pendingSend) showPendingSend(pendingSend);
+  const pendingEdit = pendingEdits.get(draftKey);
+  if (pendingEdit) showPendingEdit(pendingEdit);
   latestButton.onclick = jumpToLatest;
   container.querySelector('#comments-retry').onclick = refreshComments;
   const onVisibility = () => { if (!document.hidden) { refreshComments(); refreshActivity().catch(() => {}); } };
@@ -666,6 +772,7 @@ export async function renderComments(container, ctx) {
     if (visibleNow()) { refreshComments(); if (!container.querySelector('#comments-activity details[open]')) refreshActivity().catch(() => {}); }
   }, 10000);
   cleanup = () => {
+    saveDraft();
     clearInterval(poll);
     unsubscribe();
     document.removeEventListener('visibilitychange', onVisibility);
