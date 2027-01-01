@@ -8,7 +8,7 @@ Typing in **What do you feel like doing?** now opens up to eight matching dictio
 
 Validation: **400/400 tests passed**, with **22/22 focused discovery/prefill tests** passing after the final UI corrections. Isolated DemoStore checks at **390 / 320 px** verified scrolling, combined selections, removable pills, reset behavior, dictionary suggestions, keyboard flow, ordinary search, no page overflow including Filters and no browser warnings/errors. No production data was written. Evidence: `/home/johan/meetapp/outputs/web-category-row-2027-01-01/`.
 
-Delivery pending verification. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend or native changes, review actions or scheduled monitoring.
+Delivery verified: canonical **`c5b0cd6`**, public **`489cf8f`**, [Pages run `53171424338`](https://github.com/Regularjohans/wannajoin/actions/runs/53171424338) succeeded. All **four deployed web files** match the tested source byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend or native changes, review actions or scheduled monitoring.
 
 ## Comments connected to each plan — 1 January 2027
 
