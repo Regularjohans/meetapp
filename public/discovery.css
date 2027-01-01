@@ -65,22 +65,7 @@
   touch-action: manipulation;
   transition: box-shadow .12s ease;
 }
-/* Tinted categories inherit the shared palette. All remains within reach. */
-.discovery-interest-all {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-.discovery-interest.is-active {
-  box-shadow: inset 0 0 0 1.5px currentColor;
-  font-weight: 750;
-}
-.discovery-interest-all.is-active {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: white;
-  box-shadow: none;
-}
+/* Chosen categories move into the removable selection pills below. */
 .discovery-interest:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
@@ -105,15 +90,11 @@
 .discovery-interest-cycle { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 7px; padding-right: 7px; }
 .discovery-interest-scroll .discovery-interest { touch-action: auto; cursor: inherit; transition: transform .15s ease-out, box-shadow .15s ease-out; }
 .discovery-interest-scroll .discovery-interest.is-centered { position: relative; z-index: 1; transform: scale(1.05); box-shadow: 0 0 0 2px rgba(50, 106, 78, .07), 0 2px 8px rgba(50, 106, 78, .18); }
-.discovery-interest-scroll .discovery-interest.is-centered.is-active { box-shadow: inset 0 0 0 1.5px currentColor, 0 0 0 2px rgba(50, 106, 78, .07), 0 2px 8px rgba(50, 106, 78, .18); }
 @media (prefers-reduced-motion: reduce) {
   .discovery-interest-scroll .discovery-interest { transition: none; }
 }
 .discovery-interest-scroll.is-dragging { cursor: grabbing; }
 .discovery-interest-scroll .discovery-interest:focus-visible { outline-offset: -3px; }
-.discovery-interest-mark { width: 13px; height: 13px; display: inline-flex; opacity: 0; }
-.discovery-interest-mark svg { width: 100%; height: 100%; }
-.discovery-interest.is-active .discovery-interest-mark { opacity: 1; }
 
 .discovery-view .explore-quick-bar {
   align-items: flex-start;

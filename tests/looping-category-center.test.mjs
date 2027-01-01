@@ -14,13 +14,13 @@ test('centering chooses the nearest variable-width pill across either looping se
   assert.deepEqual(nearestStripItem(centers, 100, 0), { index: -1, delta: 0 });
 });
 
-function mount({ reducedMotion = false } = {}) {
+function mount({ reducedMotion = false, count = 3 } = {}) {
   const timers = new Map(), frames = new Map();
   const resizeObservers = [];
   let serial = 0, now = 0;
   class Node {
     constructor() {
-      this.children = []; this.dataset = {}; this.attributes = new Map(); this.handlers = new Map();
+      this.children = []; this.dataset = {}; this.attributes = new Map(); this.handlers = new Map(); this.style = {};
       this.classes = new Set(); this.isConnected = true; this.offsetWidth = 80;
       this.classList = { add: value => this.classes.add(value), remove: value => this.classes.delete(value) };
     }
@@ -31,6 +31,7 @@ function mount({ reducedMotion = false } = {}) {
     prepend(node) { this.children.unshift(node); }
     append(node) { this.children.push(node); }
     replaceChildren(...nodes) { this.children = nodes; }
+    contains(node) { return this === node || this.children.some(child => child.contains(node)); }
     querySelector() { return content; }
     querySelectorAll(selector) { const key = selector.match(/data-loop-index="(\d+)"/)?.[1]; return this.children.flatMap(child => child.children).filter(item => String(item.dataset.loopIndex) === key); }
     cloneNode() { const clone = new Node(); clone.dataset = { ...this.dataset }; clone.classes = new Set(this.classes); clone.offsetWidth = this.offsetWidth; return clone; }
@@ -41,7 +42,8 @@ function mount({ reducedMotion = false } = {}) {
   }
   const scroller = new Node(), content = new Node(), window = new Node();
   scroller.clientWidth = 160; scroller.scrollLeft = 0; scroller.children = [content];
-  content.children = Array.from({ length: 3 }, (_, index) => { const item = new Node(); Object.defineProperty(item, 'offsetLeft', { get: () => content.children.slice(0, index).reduce((sum, sibling) => sum + sibling.offsetWidth + 7, 0) }); item.setAttribute('aria-pressed', 'false'); return item; });
+  content.children = Array.from({ length: count }, () => { const item = new Node(); Object.defineProperty(item, 'offsetLeft', { get: () => content.children.slice(0, Math.max(0, content.children.indexOf(item))).reduce((sum, sibling) => sum + sibling.offsetWidth + 7, 0) }); item.setAttribute('aria-pressed', 'false'); return item; });
+  const originals = [...content.children];
   const cycleWidth = node => node.children.reduce((sum, item) => sum + item.offsetWidth + 7, 0);
   scroller.getBoundingClientRect = () => ({ left: 0, width: 160 });
   content.getBoundingClientRect = () => ({ left: cycleWidth(scroller.children[0]) - scroller.scrollLeft, width: cycleWidth(content) });
@@ -60,11 +62,11 @@ function mount({ reducedMotion = false } = {}) {
   const flushFrames = () => { for (let count = 0; frames.size && count < 200; count++) flushFrame(); assert.equal(frames.size, 0); };
   const centeredDelta = index => {
     const width = cycleWidth(content), start = cycleWidth(scroller.children[0]);
-    const center = content.children[index].offsetLeft + content.children[index].offsetWidth / 2;
+    const center = originals[index].offsetLeft + originals[index].offsetWidth / 2;
     const difference = center - (scroller.scrollLeft - start + scroller.clientWidth / 2);
     return ((difference + width / 2) % width + width) % width - width / 2;
   };
-  return { scroller, content, window, document, frames, timers, controller, wheel, flushTimers, flushFrame, flushFrames, centeredDelta,
+  return { scroller, content, originals, window, document, frames, timers, controller, wheel, flushTimers, flushFrame, flushFrames, centeredDelta,
     triggerResize: () => resizeObservers.forEach(callback => callback()),
   };
 }
@@ -151,21 +153,24 @@ test('tapping a visual seam copy centers its category and focuses the original o
   assert.equal(f.content.children.filter(item => item.tabIndex === 0).length, 1);
 });
 
-test('repeated taps reach the selection handler once each without extra toggles from centering', () => {
+test('a tapped selection leaves the wheel immediately and its pending animation cannot restore it', () => {
   const f = mount();
   let calls = 0;
+  const selected = new Set();
   f.scroller.addEventListener('click', event => {
     calls++;
-    const original = f.content.children[Number(event.target.dataset.loopIndex)];
-    original.setAttribute('aria-pressed', original.attributes.get('aria-pressed') === 'true' ? 'false' : 'true');
+    selected.add(Number(event.target.dataset.loopIndex));
+    f.wheel.setAvailable(item => !selected.has(Number(item.dataset.loopIndex)));
   });
-  for (const selected of ['true', 'false']) {
-    f.scroller.fire('click', { target: f.content.children[1], detail: 1 });
-    f.flushFrames(); f.flushTimers(); f.flushFrames();
-    assert.equal(f.content.children[1].attributes.get('aria-pressed'), selected);
-    assert.ok(Math.abs(f.centeredDelta(1)) < 0.001);
-  }
-  assert.equal(calls, 2);
+  f.scroller.fire('click', { target: f.originals[1], detail: 1 });
+  assert.equal(f.content.children.includes(f.originals[1]), false);
+  assert.equal(f.scroller.querySelectorAll('[data-loop-index="1"]').length, 0);
+  assert.notEqual(f.document.activeElement, f.originals[1]);
+  assert.ok(f.content.children.includes(f.document.activeElement));
+  f.flushFrames(); f.flushTimers(); f.flushFrames();
+  assert.equal(calls, 1);
+  assert.equal(f.scroller.querySelectorAll('[data-loop-index="1"]').length, 0);
+  assert.equal(f.originals[1].tabIndex, -1);
 });
 
 test('reduced-motion taps center after measurement without an animation frame loop', () => {
@@ -185,4 +190,90 @@ test('remeasurement during tap centering preserves the tapped target', () => {
   assert.ok(Math.abs(f.centeredDelta(1)) < 0.001);
   assert.equal(f.document.activeElement, f.content.children[1]);
   assert.equal(f.content.children[1].attributes.get('aria-pressed'), 'false');
+});
+
+test('available categories retain source order and a surviving scroll anchor through removal and restoration', () => {
+  const f = mount();
+  f.scroller.scrollLeft += 120; f.scroller.fire('scroll');
+  const anchorBefore = f.centeredDelta(2);
+  assert.equal(f.wheel.setAvailable(item => Number(item.dataset.loopIndex) !== 0), 2);
+  assert.deepEqual(f.content.children.map(item => Number(item.dataset.loopIndex)), [1, 2]);
+  assert.ok(Math.abs(f.centeredDelta(2) - anchorBefore) < 0.001);
+  assert.equal(f.scroller.querySelectorAll('[data-loop-index="0"]').length, 0);
+  assert.equal(f.originals[0].tabIndex, -1);
+  f.wheel.setAvailable(() => true);
+  assert.deepEqual(f.content.children, f.originals);
+  assert.ok(Math.abs(f.centeredDelta(2) - anchorBefore) < 0.001);
+  assert.equal(new Set(f.content.children).size, 3);
+  assert.equal(f.content.children.filter(item => item.tabIndex === 0).length, 1);
+  for (const buffer of [f.scroller.children[0], f.scroller.children[2]]) {
+    assert.equal(buffer.attributes.get('aria-hidden'), 'true');
+    assert.ok(buffer.children.every(item => item.tabIndex === -1));
+  }
+});
+
+test('restoring with the selected-pill remove button or search focused never steals focus', () => {
+  const f = mount();
+  const searchOrRemoveButton = { id: 'outside-wheel' };
+  f.document.activeElement = searchOrRemoveButton;
+  f.wheel.setAvailable(item => Number(item.dataset.loopIndex) !== 1);
+  assert.equal(f.document.activeElement, searchOrRemoveButton);
+  f.wheel.setAvailable(() => true);
+  f.flushTimers(); f.flushFrames();
+  assert.equal(f.document.activeElement, searchOrRemoveButton);
+  assert.deepEqual(f.content.children, f.originals);
+});
+
+test('keyboard navigation skips unavailable categories and one or zero choices stay safe', () => {
+  const f = mount();
+  f.wheel.setAvailable(item => Number(item.dataset.loopIndex) !== 1);
+  f.scroller.fire('keydown', { target: f.originals[0], key: 'ArrowRight' });
+  assert.equal(f.document.activeElement, f.originals[2]);
+  f.wheel.setAvailable(item => Number(item.dataset.loopIndex) === 0);
+  assert.deepEqual(f.content.children, [f.originals[0]]);
+  assert.equal(f.document.activeElement, f.originals[0]);
+  assert.equal(f.scroller.children[0].children.length + f.scroller.children[2].children.length, 0);
+  f.scroller.fire('keydown', { target: f.originals[0], key: 'ArrowRight' });
+  assert.equal(f.document.activeElement, f.originals[0]);
+  f.wheel.setAvailable(() => false);
+  assert.equal(f.content.children.length, 0);
+  assert.equal(f.document.activeElement, f.scroller);
+  assert.equal(f.scroller.scrollLeft, 0);
+  f.scroller.fire('wheel', { deltaX: 80, deltaY: 0, deltaMode: 0 });
+  f.flushTimers(); f.flushFrames();
+  f.wheel.setAvailable(() => true);
+  assert.equal(f.content.children.length, 3);
+  assert.equal(f.document.activeElement, f.originals[0]);
+  assert.ok(Number.isFinite(f.scroller.scrollLeft));
+});
+
+test('unchanged availability does not rebuild clones, move focus, or interrupt scrolling', () => {
+  const f = mount();
+  const copies = [...f.scroller.children[2].children];
+  f.scroller.scrollLeft += 30; f.scroller.fire('scroll');
+  const before = f.scroller.scrollLeft;
+  f.wheel.setAvailable(() => true);
+  assert.equal(f.scroller.scrollLeft, before);
+  assert.deepEqual(f.scroller.children[2].children, copies);
+  assert.equal(f.document.activeElement, null);
+  f.flushTimers(); f.flushFrames();
+  assert.ok(Math.abs(f.centeredDelta(1)) < 0.001);
+});
+
+test('replacing every available item uses fresh geometry and keeps focus on an available category', () => {
+  const f = mount({ count: 4 });
+  f.originals[0].focus();
+  f.wheel.setAvailable(item => Number(item.dataset.loopIndex) < 2);
+  f.scroller.scrollLeft += 40; f.scroller.fire('scroll');
+  f.originals[2].offsetWidth = 130;
+  f.wheel.setAvailable(item => Number(item.dataset.loopIndex) >= 2);
+  assert.deepEqual(f.content.children, f.originals.slice(2));
+  assert.equal(f.scroller.querySelectorAll('[data-loop-index="0"]').length, 0);
+  assert.equal(f.scroller.querySelectorAll('[data-loop-index="1"]').length, 0);
+  assert.equal(f.document.activeElement, f.originals[2]);
+  assert.ok(Number.isFinite(f.scroller.scrollLeft));
+  f.flushTimers(); f.flushFrames();
+  assert.ok([2, 3].some(index => Math.abs(f.centeredDelta(index)) < 0.001));
+  f.scroller.fire('keydown', { target: f.originals[2], key: 'ArrowRight' });
+  assert.equal(f.document.activeElement, f.originals[3]);
 });

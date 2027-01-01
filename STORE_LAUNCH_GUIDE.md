@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Full-width wheel and removable selections — 1 January 2027
+
+Johan explicitly removed **All** from the discovery wheel and replaced its selected-state toggles with a move-and-return interaction. Web **v136** shows only unselected categories in the full-width wheel. Choosing one immediately moves it to the existing selected pills and removes the original and every looping copy; its **×** returns it to the original catalog order. Removing the last activity-type selection restores all types while preserving other filters. This supersedes v135’s selected pill remaining centered in the wheel.
+
+Wheel, search suggestions, Filters and activity-card categories stay synchronized through the existing matching helpers. Music/Movies aliases and broad-category equivalents remain consistent; modifiers such as Free still use AND. The wheel keeps a nearby surviving category as its scroll anchor, skips removed choices with keyboard arrows, preserves useful focus, and handles empty/single-choice states. Unchanged selections do not rebuild it. The 52 px row, subtle center emphasis, native swipe/mouse wheel behavior and reduced-motion support remain. Removed unused wheel checkmark space and selected/All styles.
+
+Validation: **447/447 unit tests passed**, including dynamic wheel membership, stable ordering, visual-copy removal, restoration, keyboard/focus, no-op updates and disjoint/empty/single-choice states. Isolated DemoStore browser checks at **390 / 320 px** verified Leatherwork add/remove, search selection, Music alias, Free in Filters, preserved dates/modifiers, keyboard skipping, loop-copy selection, returning all 365 choices, no horizontal overflow, fixed row height and no console warnings/errors. No real activity data was written. Evidence: `/home/johan/meetapp/outputs/web-selected-wheel-2027-01-01/`.
+
+Website delivery pending verification. **No backend, native or store submission changes; Android 23 / iOS 24 remain frozen.**
+
 ## Tap-to-center category selection — 1 January 2027
 
 Johan requested that tapping an off-center category such as **Leatherwork** also slide it to the wheel's center. Web **v135** centers the tapped category after selection styles update its width, retains the target through layout remeasurement, and supports visual copies at the loop boundary. Tapping again deselects and centers it; ordinary scrolling does not toggle filters. Reduced motion centers immediately. The fixed **All** reset, existing catalog order and 52 px row remain. A stable mixed-color sequence was recommended in discussion; no new randomization or color-sorting behavior was introduced.
