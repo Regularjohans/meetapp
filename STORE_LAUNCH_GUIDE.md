@@ -6,7 +6,7 @@ Web **v141** gives Create and Edit the same compact date row as Activities, with
 
 Validation: **465/465 automated tests passed**, including fixed-date/year-boundary and past/future retention cases. The obsolete Next week source assertion was removed while retaining its flexible-prefill check. Syntax and scoped diff checks passed. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified the 52 px row and 44 px targets, no horizontal overflow, selection/repeated selection, drag and keyboard browsing without selection, calendar cancellation and keyboard entry, Flexible roundtrips, future/past save-and-edit persistence, and Activities date prefill/reset. Zero browser warnings/errors. These are responsive browser checks, not physical-phone tests. Only local demo data was written. Evidence: `/home/johan/meetapp/outputs/web-create-dates-2027-01-01/`.
 
-**Website only; Android 23 / iOS 24 and store submissions stay frozen.** No native, backend, disclosure or scheduled-monitoring changes. Deployment verification will be recorded after publication.
+Delivery verified: canonical **`e341bf4`**, public **`f51a35e`**, [Pages run `53188603722`](https://github.com/Regularjohans/wannajoin/actions/runs/53188603722) succeeded. All **four deployed web files** match the tested source byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No native, backend, disclosure or scheduled-monitoring changes.
 
 ## Shared category wheel in Activities and Create — 1 January 2027
 
