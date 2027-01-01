@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Tap-to-center category selection — 1 January 2027
+
+Johan requested that tapping an off-center category such as **Leatherwork** also slide it to the wheel's center. Web **v135** centers the tapped category after selection styles update its width, retains the target through layout remeasurement, and supports visual copies at the loop boundary. Tapping again deselects and centers it; ordinary scrolling does not toggle filters. Reduced motion centers immediately. The fixed **All** reset, existing catalog order and 52 px row remain. A stable mixed-color sequence was recommended in discussion; no new randomization or color-sorting behavior was introduced.
+
+Validation: **33/33 focused wheel/discovery tests passed**, including five new regressions for off-center tap, selected-width changes, clone selection, one toggle per tap, reduced motion and remeasurement during animation. Isolated DemoStore browser checks at **390 / 320 px** verified Leatherwork select/deselect centering (within 0.5 px), loop-copy centering (within 1.1 px), no horizontal overflow, fixed row height and no console warnings/errors. Evidence: `/home/johan/meetapp/outputs/web-tap-centering-2027-01-01/`.
+
+Website delivery pending verification. **No backend, native or store submission changes; Android 23 / iOS 24 remain frozen.**
+
 ## Retained cancellation and centered category wheel — 1 January 2027
 
 Johan approved web **v134**. The category strip now highlights the nearest center pill with a 5% scale and soft glow, settles gently after scrolling, and removes the previous left/right edge effects. The same 52 px row, native touch scrolling, mouse drag/wheel, endless buffers, keyboard navigation and reduced-motion behavior remain. Scrolling does not select filters; tap to add/remove and **All** remains the activity-type reset.
