@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Looping time and duration wheels — 2 January 2027
+
+Web **v149** replaces Create/Edit's time input and preset/select duration controls with matching compact vertical wheels. Hours and minutes loop independently in both directions; only one picker opens at a time. Both displayed values can be tapped and typed, including compact numeric input. Duration is labelled h:mm; time changes preserve duration and automatically recalculate the end. Partial/invalid typing remains editable, exact short durations survive editing, and pending wheel selections are flushed before mode changes and saving. Flexible and existing same-day validation remain intact.
+
+Validation: **534/534 automated tests passed**, including 29 new helper, wheel and controller tests covering both seams, hidden/reopen lifecycle, pending-column flush, keyboard/touch event handling, cleanup, compact/partial typing, zero/midnight validation and Flexible preservation. Isolated DemoStore browser checks verified keyboard wrapping in both directions for all four columns, mouse-wheel wrap and drag, direct typing, invalid submission blocking, Flexible roundtrip, create/save/reopen of a 5-minute activity and editing it to 1:45. The controls were visually and interactively checked in **320 px and 390 px constrained app layouts**, plus the normal desktop browser; no control overflow and 45 px editable targets. The browser viewport override was ineffective, so these are constrained-layout checks, not physical-phone or full mobile-viewport tests. No browser warnings/errors. Existing browser test scripts were updated for the new fields and syntax checked; they were not executed. Evidence: `/home/johan/meetapp/outputs/web-time-wheels-2027-01-02/`.
+
+**Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes. Deployment verification follows below.
+
 ## Compact empty-results card — 1 January 2027
 
 Web **v148** replaces the two introductory lines with one contextual no-match heading and removes the three-step creation guide. The existing Create shortcut, category/date prefills, Clear filters, starter suggestions and other-day/distance recovery remain intact. Compact padding, 44 px buttons and long-label wrapping make the card fit narrow screens. No search/filter behavior changes.
