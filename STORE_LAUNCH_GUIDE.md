@@ -6,7 +6,7 @@ Following Johan’s question-workflow answers, web **v129** connects finding a p
 
 The web month-end helper now honors **This month** through the actual calendar month’s end; its old last-five-days extension into the next month would otherwise make a new plan disappear under the original filter. Existing stored plans were not rewritten. All **384 unit tests passed**, including late-night, leap-year, year-boundary and month-filter checks. Isolated browser checks at **390 / 320 px** verified both Create paths for Swimming + Tomorrow, a music starter retaining a specific date, editable drafts, mobile wrapping and no console warnings/errors. No production activities were created. Evidence: `/home/johan/meetapp/outputs/web-first-plan-2027-01-01/`.
 
-**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend migration, native build, review action or monitoring. Review states were not rechecked.
+Delivery verified: canonical **`3feb480`**, public **`686ad1e`**, [Pages run `53160345023`](https://github.com/Regularjohans/wannajoin/actions/runs/53160345023) succeeded. All **four deployed files** match tested source byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend migration, native build, review action or monitoring. Review states were not rechecked.
 
 ## Approved discovery and Help flow — 1 January 2027
 
