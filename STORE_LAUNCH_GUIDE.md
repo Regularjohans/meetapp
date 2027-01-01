@@ -8,7 +8,7 @@ The row is 52 px high with 44 px date targets, soft edges that clear at real end
 
 Validation: **456/456 unit tests passed**, including ten date-strip cases for local calendar boundaries, Oslo DST, labels, clamped scrolling, drag suppression, keyboard/reduced-motion and lifecycle cleanup. Removed one obsolete source-string assertion requiring the old quick-date layout; behavior is covered by date tests and browser checks. Isolated DemoStore checks at **320 / 390 / 836 px** verified single-row layout, no horizontal overflow, search suggestions, date-only resets, mouse scroll/drag, keyboard exit, later-date selection and Create handoff. No console warnings/errors. Evidence: `/home/johan/meetapp/outputs/web-date-strip-2027-01-01/`. These are responsive browser checks, not physical-device tests.
 
-**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend or production-data changes.
+Delivery verified: canonical **`fd2a48e`**, public **`884c6a2`**, [Pages run `53179600003`](https://github.com/Regularjohans/wannajoin/actions/runs/53179600003) succeeded. All four deployed web files match the tested source byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend or production-data changes.
 
 ## Soft category-wheel edges — 1 January 2027
 
