@@ -1738,37 +1738,6 @@ details.compact-card[open] .post-headline {
   font-weight: 600;
   color: var(--primary);
 }
-.empty-create-guide {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(45, 90, 61, 0.05);
-  border: 1px dashed rgba(45, 90, 61, 0.18);
-  font-size: 0.76rem;
-  color: var(--text-muted);
-}
-.empty-create-guide strong {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-right: 3px;
-  border-radius: 999px;
-  background: var(--primary);
-  color: #FFFFFF;
-  font-size: 0.66rem;
-  font-weight: 700;
-  vertical-align: -1px;
-}
-.empty-guide-sep {
-  opacity: 0.45;
-  font-weight: 700;
-}
 .booking-date-line {
   font-size: 0.78rem;
   font-weight: 700;

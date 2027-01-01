@@ -243,8 +243,9 @@
 .discovery-view .explore-active-chips { margin: 0; gap: 6px; }
 .discovery-view .active-filters-bar { margin: 0; }
 .discovery-view .date-group-heading { margin-top: 5px; }
-.discovery-view .empty-state-title { margin: 0; font-size: 1.1rem; line-height: 1.35; }
-.discovery-view .empty-state > p { margin: 0; }
+.discovery-view .empty-state { padding: 20px 16px; }
+.discovery-view .empty-state-title { margin: 0; font-size: 1.1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.discovery-view .empty-state .btn { min-height: 44px; min-width: 0; overflow-wrap: anywhere; }
 
 .discovery-view .discovery-card {
   background: var(--surface);

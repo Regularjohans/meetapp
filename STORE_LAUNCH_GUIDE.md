@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Compact empty-results card — 1 January 2027
+
+Web **v148** replaces the two introductory lines with one contextual no-match heading and removes the three-step creation guide. The existing Create shortcut, category/date prefills, Clear filters, starter suggestions and other-day/distance recovery remain intact. Compact padding, 44 px buttons and long-label wrapping make the card fit narrow screens. No search/filter behavior changes.
+
+Validation: **505/505 automated tests passed**. Isolated DemoStore browser checks at **390 and 320 px** verified the compact card, retained Mountain biking prefill when opening Create, Clear filters restoring the activity list and no horizontal overflow, including a long unbroken search label. The final CSS wrapping fix was rechecked at 320 px. No browser warnings/errors. Responsive browser checks only; no production activity writes. Evidence: `/home/johan/meetapp/outputs/empty-state-walkthrough-2027-01-01/`.
+
+Delivery: tested and ready for website publication. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+
 ## Inline comments and precise category filtering — 1 January 2027
 
 Web **v147** replaces the large green conversation band with a compact Comments/count/unread action inside each white Activities/Meetups card. It expands one shared thread beneath the same card, with no list navigation, duplicate plan header or automatic keyboard. Reply/edit drafts, pending sends/edits, retries, older comments and moderation remain in the existing conversation implementation. Only visible comments are acknowledged; unrelated activity notices remain unread. Existing external conversation links and grouped Meetup Options remain available.
