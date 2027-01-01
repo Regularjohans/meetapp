@@ -2,7 +2,7 @@ import { MAX_ACTIVITY_CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO }
 import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_START_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, UNLIMITED_GROUP_SIZE, defaultMeetupSlot, formatActivitySchedule, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isUnlimitedGroupSize } from '../activity-order.js';
 import { cleanupCategoryPickers, registerCategoryPickerCleanup } from './category-picker.js';
 import { mountCreateCategoryInput } from './create-category-input.js';
-import { buildDateChoices, mountDateStrip } from './date-strip.js';
+import { buildDateChoices, mountDateStrip, renderDateChoices as renderDateWheelChoices } from './date-strip.js';
 import { getCardToneMeta } from '../categories.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
 import { attachAddressAutocomplete } from '../address-search.js';
@@ -147,7 +147,7 @@ export async function renderPost(container, ctx) {
       : null);
   const getDateChoices = selectedDate => buildDateChoices({ today: new Date(`${today}T12:00:00`), selectedDate, fixedDates: true });
   let dateChoices = getDateChoices(date);
-  const renderDateChoices = selectedDate => dateChoices.map(({ key, label, ariaLabel }) => `<button type="button" class="explore-day-chip${key === selectedDate ? ' is-active' : ''}" data-quick-day="${escapeHtml(key)}" aria-label="${escapeHtml(ariaLabel)}" aria-pressed="${key === selectedDate}">${escapeHtml(label)}</button>`).join('');
+  const renderDateChoices = selectedDate => renderDateWheelChoices(dateChoices, selectedDate);
 
   container.innerHTML = `
     <button type="button" id="post-back" class="back-btn">${BACK_ICON}<span>${editing ? helpRequested ? 'Request' : 'Activity' : ctx.params?.from === 'active' ? 'Meetups' : 'Activities'}</span></button>
@@ -566,7 +566,7 @@ export async function renderPost(container, ctx) {
       const hadDateFocus = dateScroller.contains(document.activeElement);
       dateChoices = nextDateChoices;
       dateScroller.innerHTML = renderDateChoices(dateInput.value);
-      if (hadDateFocus) dateScroller.querySelector(`[data-quick-day="${dateInput.value}"]`)?.focus({ preventScroll: true });
+      if (hadDateFocus) dateScroller.querySelector(`[data-loop-content] [data-quick-day="${dateInput.value}"]`)?.focus({ preventScroll: true });
       syncedDate = null;
     }
     dateScroller.querySelectorAll('[data-quick-day]').forEach(button => {

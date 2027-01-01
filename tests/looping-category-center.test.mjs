@@ -14,7 +14,7 @@ test('centering chooses the nearest variable-width pill across either looping se
   assert.deepEqual(nearestStripItem(centers, 100, 0), { index: -1, delta: 0 });
 });
 
-function mount({ reducedMotion = false, count = 3 } = {}) {
+function mount({ reducedMotion = false, count = 3, viewportWidth = 160 } = {}) {
   const timers = new Map(), frames = new Map();
   const resizeObservers = [];
   let serial = 0, now = 0;
@@ -34,18 +34,18 @@ function mount({ reducedMotion = false, count = 3 } = {}) {
     contains(node) { return this === node || this.children.some(child => child.contains(node)); }
     querySelector() { return content; }
     querySelectorAll(selector) { const key = selector.match(/data-loop-index="(\d+)"/)?.[1]; return this.children.flatMap(child => child.children).filter(item => String(item.dataset.loopIndex) === key); }
-    cloneNode() { const clone = new Node(); clone.dataset = { ...this.dataset }; clone.classes = new Set(this.classes); clone.offsetWidth = this.offsetWidth; return clone; }
+    cloneNode() { const clone = new Node(); clone.dataset = { ...this.dataset }; clone.attributes = new Map(this.attributes); clone.classes = new Set(this.classes); clone.offsetWidth = this.offsetWidth; return clone; }
     closest() { return this.dataset.loopIndex == null ? null : this; }
     focus() { document.activeElement = this; }
     setPointerCapture() {}
     hasPointerCapture() { return false; }
   }
   const scroller = new Node(), content = new Node(), window = new Node();
-  scroller.clientWidth = 160; scroller.scrollLeft = 0; scroller.children = [content];
+  scroller.clientWidth = viewportWidth; scroller.scrollLeft = 0; scroller.children = [content];
   content.children = Array.from({ length: count }, () => { const item = new Node(); Object.defineProperty(item, 'offsetLeft', { get: () => content.children.slice(0, Math.max(0, content.children.indexOf(item))).reduce((sum, sibling) => sum + sibling.offsetWidth + 7, 0) }); item.setAttribute('aria-pressed', 'false'); return item; });
   const originals = [...content.children];
   const cycleWidth = node => node.children.reduce((sum, item) => sum + item.offsetWidth + 7, 0);
-  scroller.getBoundingClientRect = () => ({ left: 0, width: 160 });
+  scroller.getBoundingClientRect = () => ({ left: 0, width: scroller.clientWidth });
   content.getBoundingClientRect = () => ({ left: cycleWidth(scroller.children[0]) - scroller.scrollLeft, width: cycleWidth(content) });
   window.matchMedia = () => ({ matches: reducedMotion });
   const document = { createElement: () => new Node(), activeElement: null };
@@ -276,4 +276,102 @@ test('replacing every available item uses fresh geometry and keeps focus on an a
   assert.ok([2, 3].some(index => Math.abs(f.centeredDelta(index)) < 0.001));
   f.scroller.fire('keydown', { target: f.originals[2], key: 'ArrowRight' });
   assert.equal(f.document.activeElement, f.originals[3]);
+});
+
+test('programmatic centering crosses either seam by the shortest path without focusing or selecting', () => {
+  const f = mount({ count: 4 });
+  const calendarButton = { id: 'outside-wheel' };
+  f.document.activeElement = calendarButton;
+  f.wheel.center(item => item === f.originals[0], { smooth: false });
+  assert.ok(Math.abs(f.centeredDelta(0)) < 0.001);
+  for (const [index, direction] of [[1, 1], [0, -1]]) {
+    const before = f.scroller.scrollLeft;
+    let remaining = direction * f.centeredDelta(index);
+    assert.ok(Math.abs(remaining - 87) < 0.001);
+    f.wheel.center(item => item === f.originals[index]);
+    assert.ok(f.frames.size > 0);
+    for (let frame = 0; f.frames.size && frame < 200; frame++) {
+      f.flushFrame();
+      const next = direction * f.centeredDelta(index);
+      assert.ok(next >= -0.001 && next <= remaining + 0.001);
+      remaining = next;
+    }
+    assert.equal(f.frames.size, 0);
+    assert.ok(Math.abs(f.centeredDelta(index)) < 0.001);
+    assert.ok(direction * (f.scroller.scrollLeft - before) < 0, 'physical scroll position wraps at the seam');
+    assert.equal(f.document.activeElement, calendarButton);
+    assert.ok(f.originals.every(item => item.attributes.get('aria-pressed') === 'false'));
+    assert.equal(f.originals.filter(item => item.tabIndex === 0).length, 1);
+    assert.equal(f.originals[index].tabIndex, 0);
+  }
+});
+
+test('programmatic centering respects reduced motion and an explicit immediate request', () => {
+  for (const reducedMotion of [false, true]) {
+    const f = mount({ reducedMotion });
+    const options = reducedMotion ? undefined : { smooth: false };
+    f.wheel.center(item => item === f.originals[2], options);
+    assert.ok(Math.abs(f.centeredDelta(2)) < 0.001);
+    assert.equal(f.frames.size, 0);
+    assert.equal(f.timers.size, 0);
+    assert.equal(f.document.activeElement, null);
+    assert.ok(f.originals.every(item => item.attributes.get('aria-pressed') === 'false'));
+  }
+});
+
+test('a hidden wheel retains programmatic centering until visible geometry is measured', () => {
+  const f = mount({ count: 4, viewportWidth: 0 });
+  const flexibleButton = { id: 'flexible-mode' };
+  f.document.activeElement = flexibleButton;
+  f.wheel.center(item => item === f.originals[3]);
+  f.wheel.refresh();
+  assert.equal(f.scroller.scrollLeft, 0);
+  assert.equal(f.frames.size, 0);
+  assert.equal(f.scroller.children[0].children.length, 0);
+  f.scroller.clientWidth = 160;
+  f.triggerResize();
+  f.flushFrames();
+  assert.ok(Math.abs(f.centeredDelta(3)) < 0.001);
+  assert.equal(f.document.activeElement, flexibleButton);
+  assert.equal(f.originals[3].tabIndex, 0);
+  assert.ok(f.scroller.children[0].children.length > 0);
+  assert.ok(f.originals.every(item => item.attributes.get('aria-pressed') === 'false'));
+});
+
+test('refresh preserves the focused center through width changes and updates visual copies', () => {
+  const f = mount();
+  f.scroller.fire('keydown', { target: f.originals[0], key: 'ArrowRight' });
+  const focused = f.originals[1];
+  const oldCopies = [...f.scroller.children[0].children, ...f.scroller.children[2].children];
+  assert.ok(Math.abs(f.centeredDelta(1)) < 0.001);
+  f.originals[0].offsetWidth = 120;
+  focused.setAttribute('aria-pressed', 'true');
+  focused.classList.add('is-active');
+  f.wheel.refresh();
+  assert.equal(f.document.activeElement, focused);
+  assert.ok(Math.abs(f.centeredDelta(1)) < 0.001);
+  assert.equal(focused.tabIndex, 0);
+  assert.equal(f.originals.filter(item => item.tabIndex === 0).length, 1);
+  const copies = [...f.scroller.children[0].children, ...f.scroller.children[2].children];
+  assert.ok(copies.every(item => !oldCopies.includes(item)));
+  const focusedCopies = copies.filter(item => item.dataset.loopIndex === focused.dataset.loopIndex);
+  assert.ok(focusedCopies.length > 0);
+  assert.ok(focusedCopies.every(item => item.attributes.get('aria-pressed') === 'true' && item.classes.has('is-active') && item.classes.has('is-centered')));
+  assert.ok(copies.every(item => item.tabIndex === -1));
+  assert.equal(f.scroller.children[0].attributes.get('aria-hidden'), 'true');
+  assert.equal(f.scroller.children[2].attributes.get('aria-hidden'), 'true');
+});
+
+test('programmatic centering preserves restored keyboard focus and repairs its roving tab stop', () => {
+  const f = mount();
+  // A caller can restore focus after replacing and remounting the date content.
+  f.originals[1].focus();
+  f.wheel.center(item => item === f.originals[2], { smooth: false });
+  assert.ok(Math.abs(f.centeredDelta(2)) < 0.001);
+  assert.equal(f.document.activeElement, f.originals[1]);
+  assert.deepEqual(f.originals.map(item => item.tabIndex), [-1, 0, -1]);
+  f.scroller.fire('keydown', { target: f.originals[1], key: 'ArrowLeft' });
+  assert.equal(f.document.activeElement, f.originals[0]);
+  assert.ok(Math.abs(f.centeredDelta(0)) < 0.001);
+  assert.ok(f.originals.every(item => item.attributes.get('aria-pressed') === 'false'));
 });
