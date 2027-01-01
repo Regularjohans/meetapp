@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { store } from '../public/js/store.js';
-import { bindActivityLike } from '../public/js/ui/activity-likes.js';
+import { bindActivityLike, renderActivityLike } from '../public/js/ui/activity-likes.js';
 
-function fixture({ user = { id: 'visitor' }, from = 'explore' } = {}) {
-  const activity = { id: 'walk', title: 'Riverside walk', like_count: 2, liked_by_me: false, my_participation: null };
+function fixture({ user = { id: 'visitor' }, from = 'explore', id = 'walk' } = {}) {
+  const activity = { id, title: 'Riverside walk', like_count: 2, liked_by_me: false, my_participation: null };
   const attributes = new Map([
     ['aria-pressed', 'false'],
     ['aria-label', 'Like Riverside walk. 2 likes'],
@@ -119,4 +119,40 @@ test('signed-out likes request sign-in without writing or activating the card su
   assert.equal(activity.liked_by_me, false);
   assert.equal(activity.my_participation, null);
   assert.deepEqual(calls, [['auth', 'comments', { activityId: 'walk', from: 'calendar' }]]);
+});
+
+
+test('successful likes keep one color through rerenders and choose a new color after re-liking', async t => {
+  const random = t.mock.method(Math, 'random', () => 0.5);
+  t.mock.method(store, 'setActivityLiked', async (_id, liked) => ({ liked_by_me: liked, like_count: liked ? 3 : 2 }));
+  const { activity, button, click } = fixture({ id: 'stable-color' });
+  const color = markup => markup.match(/--like-heart-color:([^";]+)/)?.[1];
+  await click().pending;
+  const first = color(button.innerHTML);
+  assert.match(first, /^hsl\(\d+ 72% 32%\)$/);
+  assert.equal(color(renderActivityLike({ ...activity })), first);
+  assert.equal(random.mock.callCount(), 1, 'Rendering the same liked plan must not shuffle its color');
+  await click().pending;
+  assert.equal(color(button.innerHTML), undefined, 'An unliked heart returns to its neutral outline');
+  assert.equal(random.mock.callCount(), 1, 'Unliking does not choose a color');
+  await click().pending;
+  assert.notEqual(color(button.innerHTML), first);
+  assert.equal(random.mock.callCount(), 2);
+});
+
+test('failed likes do not choose a color and first likes can span the whole spectrum', async t => {
+  let draw = 0;
+  const random = t.mock.method(Math, 'random', () => draw);
+  const request = t.mock.method(store, 'setActivityLiked', async () => { throw new Error('Offline'); });
+  await fixture({ id: 'failed-color' }).click().pending;
+  assert.equal(random.mock.callCount(), 0);
+  request.mock.mockImplementation(async () => ({ liked_by_me: true, like_count: 3 }));
+  const hues = [];
+  for (let index = 0; index < 6; index++) {
+    draw = index / 6;
+    const { button, click } = fixture({ id: `spectrum-${index}` });
+    await click().pending;
+    hues.push(Number(button.innerHTML.match(/--like-heart-color:hsl\((\d+)/)[1]));
+  }
+  assert.equal(new Set(hues.map(hue => Math.floor(hue / 60))).size, 6);
 });

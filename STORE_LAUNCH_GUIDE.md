@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Heart-only random like colors — 1 January 2027
+
+Web **v145** gives each successful new activity like a random hue across the full color spectrum, kept in bounded local cosmetic memory so re-rendering and reload do not reshuffle it. Unlike restores the neutral outline; re-like chooses a visibly different hue. Only the heart fill/stroke changes: the count stays neutral, the background and border stay transparent, and there is no animation, pending fade, tap flash or parent-card press scaling. Existing 44 px targets, keyboard focus, accessible pressed/pending states and like counts remain intact. View meetup already opens Meetups with the requested activity expanded, including its location, details and comments entry; that route was verified and left unchanged.
+
+Validation: **6/6 focused like-action tests passed**, covering duplicate-request guards, success/failure/retry, signed-out routing, stable color on re-render, neutral unlike, fresh re-like color and all six hue sectors. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified transparent backgrounds/borders, unchanged count styling, no transitions, closed-card click/Enter behavior, retained focus, reload persistence, shared detail color and existing View meetup navigation. No horizontal overflow or browser warnings/errors. Responsive browser checks only; no physical-device test or production activity writes. Evidence: `/home/johan/meetapp/outputs/web-heart-colors-2027-01-01/`.
+
+Delivery pending. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+
 ## Visible activity likes; Saved filter removed — 1 January 2027
 
 Web **v144** removes the Saved filter and its state/count/chip/empty-state/style paths. Activities retain the same list order and ordinary search/date/category/location filters. Every Activities card now has one heart/count in its collapsed summary beside host/attendance; it remains visible when expanded. A viewer's own like is filled pink. The shared like action updates the existing button in place, prevents summary activation, retains keyboard focus, and uses an accessible pending guard to avoid duplicate writes. No extra likes section or Calendar entries are created. Calendar and Meetups behavior/data remain unchanged.
