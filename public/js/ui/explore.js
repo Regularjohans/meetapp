@@ -4,7 +4,7 @@ import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
 import { store } from '../store.js';
 import { canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivitySearch, searchCategories } from '../categories.js';
-import { DISCOVERY_INTERESTS, PINNED_DISCOVERY_KEYS, discoveryInterestForCategory, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest } from '../discovery.js';
+import { DISCOVERY_INTERESTS, isDiscoveryInterestSelected, toggleDiscoveryInterest, clearDiscoveryInterests, getDiscoveryCategorySuggestions, discoveryInterestForCategory, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest } from '../discovery.js';
 import { getActivityIntentLabels, formatParticipationLabel, visibleActivityCategories } from '../activity-intent.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { SHARE_ICON, renderActivityConversationLink, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
@@ -26,7 +26,6 @@ import { requestLiveGPS } from '../safety.js';
 const PLUS_ICON = '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const SEARCH_ICON = '<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 const CLOSE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-const CHEVRON_ICON = '<svg class="icon-svg icon-sm date-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const CHAT_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 const SLIDERS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>';
@@ -53,7 +52,7 @@ const exploreState = {
   savedOnly: false,
   sortBy: 'soonest', // 'soonest' | 'nearest'
   filtersOpen: false,
-  moreInterestsOpen: false,
+  interestScrollLeft: 0,
 };
 
 function hasInterestFilters() {
@@ -100,9 +99,9 @@ export function buildDiscoveryCreateParams({ search = '', interests = [], catego
 }
 
 function renderInterestChip(interest) {
-  const active = exploreState.selectedInterests.has(interest.key);
+  const active = isDiscoveryInterestSelected(interest.key, exploreState.selectedInterests, exploreState.categories);
   const tone = interest.tone || interest.tones?.[0] || 'green';
-  return `<button type="button" class="discovery-interest tone-${tone}${active ? ' is-active' : ''}" data-discovery-interest="${escapeHtml(interest.key)}" aria-pressed="${active}">${escapeHtml(interest.label)}</button>`;
+  return `<button type="button" class="discovery-interest tone-${tone}${active ? ' is-active' : ''}" data-discovery-interest="${escapeHtml(interest.key)}" aria-pressed="${active}">${escapeHtml(interest.label)}<span class="discovery-interest-mark" aria-hidden="true">${CHECK_ICON}</span></button>`;
 }
 
 function matchesSearch(a, rawQuery) {
@@ -167,6 +166,10 @@ export async function renderExplore(container, ctx) {
           id="explore-search-input"
           class="input search-input"
           type="search"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="explore-search-suggestions"
           placeholder="What do you feel like doing?"
           value="${escapeHtml(exploreState.search)}"
           autocomplete="off"
@@ -177,14 +180,13 @@ export async function renderExplore(container, ctx) {
           class="search-clear-btn ${exploreState.search ? '' : 'hidden'}"
           aria-label="Clear search"
         >${CLOSE_ICON}</button>
+        <div id="explore-search-suggestions" class="discovery-search-suggestions hidden" role="listbox" aria-label="Matching categories"></div>
       </div>
-    <div class="discovery-interests" role="group" aria-label="Activity interests">
-      <button type="button" class="discovery-interest discovery-interest-all${hasInterestFilters() ? '' : ' is-active'}" data-discovery-interest="" aria-pressed="${!hasInterestFilters()}">All</button>
-      ${PINNED_DISCOVERY_KEYS.map(key => DISCOVERY_INTERESTS.find(interest => interest.key === key)).filter(Boolean).map(renderInterestChip).join('')}
-      <button type="button" class="discovery-interest discovery-more-button" id="explore-more-interests" aria-expanded="${exploreState.moreInterestsOpen}" aria-controls="explore-more-interest-list">More ${CHEVRON_ICON}</button>
-    </div>
-    <div class="discovery-interests discovery-more-interests${exploreState.moreInterestsOpen ? '' : ' hidden'}" id="explore-more-interest-list" role="group" aria-label="More activity interests">
-      ${DISCOVERY_INTERESTS.filter(interest => !PINNED_DISCOVERY_KEYS.includes(interest.key)).map(renderInterestChip).join('')}
+    <div class="discovery-interests" role="group" aria-label="Activity categories">
+      <button type="button" class="discovery-interest discovery-interest-all${hasInterestFilters() ? '' : ' is-active'}" data-discovery-interest="" aria-pressed="${!hasInterestFilters()}" title="Show all activity types">All</button>
+      <div class="discovery-interest-scroll" id="explore-interest-scroll" role="group" aria-label="Activity types">
+        ${DISCOVERY_INTERESTS.map(renderInterestChip).join('')}
+      </div>
     </div>
     <div class="explore-quick-bar">
       <div class="explore-day-strip" role="group" aria-label="Quick day filter">
@@ -428,36 +430,103 @@ export async function renderExplore(container, ctx) {
 
   const searchInput = container.querySelector('#explore-search-input');
   const clearBtn = container.querySelector('#explore-search-clear');
-  const moreInterestsButton = container.querySelector('#explore-more-interests');
-  const moreInterestsList = container.querySelector('#explore-more-interest-list');
+  const searchWrap = container.querySelector('.discovery-search');
+  const suggestionsEl = container.querySelector('#explore-search-suggestions');
+  let suggestedCategories = [];
+  let activeSuggestion = -1;
+  let suggestionsDismissed = false;
+
+  function closeSuggestions() {
+    suggestedCategories = [];
+    activeSuggestion = -1;
+    suggestionsEl.innerHTML = '';
+    suggestionsEl.classList.add('hidden');
+    searchInput.setAttribute('aria-expanded', 'false');
+    searchInput.removeAttribute('aria-activedescendant');
+  }
+  function paintActiveSuggestion() {
+    suggestionsEl.querySelectorAll('[data-category-suggestion]').forEach((button, index) => {
+      const active = index === activeSuggestion;
+      button.classList.toggle('is-highlighted', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    if (activeSuggestion >= 0) {
+      searchInput.setAttribute('aria-activedescendant', `explore-suggestion-${activeSuggestion}`);
+      suggestionsEl.children[activeSuggestion]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else searchInput.removeAttribute('aria-activedescendant');
+  }
+  function addSuggestedCategory(category) {
+    const interest = discoveryInterestForCategory(category);
+    if (interest) exploreState.selectedInterests.add(interest);
+    else exploreState.categories.add(category);
+    exploreState.search = '';
+    searchInput.value = '';
+    categoryPicker.refresh();
+    closeSuggestions();
+    updateResults();
+    searchInput.focus({ preventScroll: true });
+  }
+  function renderSearchSuggestions() {
+    if (suggestionsDismissed || document.activeElement !== searchInput) { closeSuggestions(); return; }
+    suggestedCategories = getDiscoveryCategorySuggestions(exploreState.search, exploreState.selectedInterests, exploreState.categories);
+    activeSuggestion = -1;
+    if (!suggestedCategories.length) { closeSuggestions(); return; }
+    suggestionsEl.innerHTML = suggestedCategories.map((category, index) => `<button type="button" role="option" tabindex="-1" aria-selected="false" aria-label="Add ${escapeHtml(category)}" id="explore-suggestion-${index}" class="pill discovery-suggestion tone-${getCategoryTone(category)}" data-category-suggestion="${escapeHtml(category)}">${escapeHtml(category)}<span aria-hidden="true">+</span></button>`).join('');
+    suggestionsEl.classList.remove('hidden');
+    searchInput.setAttribute('aria-expanded', 'true');
+    searchInput.removeAttribute('aria-activedescendant');
+    suggestionsEl.querySelectorAll('[data-category-suggestion]').forEach(button => {
+      button.addEventListener('mousedown', event => event.preventDefault());
+      button.addEventListener('click', () => addSuggestedCategory(button.dataset.categorySuggestion));
+    });
+  }
+  searchInput.addEventListener('focus', () => { suggestionsDismissed = false; renderSearchSuggestions(); }, { signal });
+  searchInput.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Tab') {
+      closeSuggestions();
+    } else if (event.key === 'Escape' && !suggestionsEl.classList.contains('hidden')) {
+      event.preventDefault(); event.stopPropagation(); suggestionsDismissed = true; closeSuggestions();
+    } else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      if (suggestionsEl.classList.contains('hidden')) { suggestionsDismissed = false; renderSearchSuggestions(); }
+      if (!suggestedCategories.length) return;
+      event.preventDefault();
+      activeSuggestion = event.key === 'ArrowDown' ? (activeSuggestion + 1) % suggestedCategories.length
+        : activeSuggestion < 0 ? suggestedCategories.length - 1 : (activeSuggestion - 1 + suggestedCategories.length) % suggestedCategories.length;
+      paintActiveSuggestion();
+    } else if (event.key === 'Enter' && activeSuggestion >= 0) {
+      event.preventDefault(); addSuggestedCategory(suggestedCategories[activeSuggestion]);
+    }
+  }, { signal });
+  searchWrap.addEventListener('focusout', event => {
+    if (event.relatedTarget && !searchWrap.contains(event.relatedTarget)) closeSuggestions();
+  }, { signal });
+  document.addEventListener('pointerdown', event => {
+    if (!searchWrap.contains(event.target)) { suggestionsDismissed = true; closeSuggestions(); }
+  }, { signal });
+
+  const interestScroll = container.querySelector('#explore-interest-scroll');
+  interestScroll.scrollLeft = exploreState.interestScrollLeft;
+  interestScroll.addEventListener('scroll', () => {
+    exploreState.interestScrollLeft = interestScroll.scrollLeft;
+  }, { signal, passive: true });
   const syncInterestChips = () => {
     container.querySelectorAll('[data-discovery-interest]').forEach(chip => {
       const key = chip.dataset.discoveryInterest;
-      const active = key ? exploreState.selectedInterests.has(key) : !hasInterestFilters();
+      const active = key ? isDiscoveryInterestSelected(key, exploreState.selectedInterests, exploreState.categories) : !hasInterestFilters();
       chip.classList.toggle('is-active', active);
       chip.setAttribute('aria-pressed', String(active));
     });
-    const hiddenSelection = [...exploreState.selectedInterests].some(key => !PINNED_DISCOVERY_KEYS.includes(key));
-    moreInterestsButton?.classList.toggle('has-selection', hiddenSelection);
   };
-  moreInterestsButton?.addEventListener('click', () => {
-    exploreState.moreInterestsOpen = !exploreState.moreInterestsOpen;
-    moreInterestsList.classList.toggle('hidden', !exploreState.moreInterestsOpen);
-    moreInterestsButton.setAttribute('aria-expanded', String(exploreState.moreInterestsOpen));
-  }, { signal });
   container.querySelectorAll('[data-discovery-interest]').forEach(chip => {
     chip.addEventListener('click', () => {
       const key = chip.dataset.discoveryInterest;
       if (!key) {
-        exploreState.selectedInterests.clear();
-        for (const category of exploreState.categories) {
-          if (!isDiscoveryModifier(category)) exploreState.categories.delete(category);
-        }
-        categoryPicker.refresh();
-      }
-      else if (exploreState.selectedInterests.has(key)) exploreState.selectedInterests.delete(key);
-      else exploreState.selectedInterests.add(key);
-      syncInterestChips();
+        clearDiscoveryInterests(exploreState.selectedInterests, exploreState.categories);
+        interestScroll.scrollLeft = 0;
+        exploreState.interestScrollLeft = 0;
+      } else toggleDiscoveryInterest(key, exploreState.selectedInterests, exploreState.categories);
+      categoryPicker.refresh();
       updateResults();
     }, { signal });
   });
@@ -523,6 +592,7 @@ export async function renderExplore(container, ctx) {
   function resetAllFilters() {
     exploreState.search = '';
     searchInput.value = '';
+    closeSuggestions();
     exploreState.selectedInterests.clear();
     syncInterestChips();
     exploreState.categories.clear();
@@ -595,7 +665,9 @@ export async function renderExplore(container, ctx) {
         if (!vibe) return '';
         return `<button type="button" class="pill category-selected-pill tone-${vibe.tone || vibe.tones?.[0] || 'green'}" data-remove-tone="${escapeHtml(tone)}" aria-label="Remove ${escapeHtml(vibe.label)}">${escapeHtml(vibe.label)}${CLOSE_ICON}</button>`;
       }).join('');
-      const catChips = [...exploreState.categories].map(cat =>
+      const catChips = [...exploreState.categories]
+        .filter(cat => !exploreState.selectedInterests.has(discoveryInterestForCategory(cat)))
+        .map(cat =>
         `<button type="button" class="pill category-selected-pill tone-${getCategoryTone(cat)}" data-remove-cat="${escapeHtml(cat)}" aria-label="Remove ${escapeHtml(cat)}">${escapeHtml(cat)}${CLOSE_ICON}</button>`
       ).join('');
       const savedChip = exploreState.savedOnly
@@ -617,8 +689,8 @@ export async function renderExplore(container, ctx) {
       });
       activeChipsBar.querySelectorAll('[data-remove-tone]').forEach(btn => {
         btn.addEventListener('click', () => {
-          exploreState.selectedInterests.delete(btn.dataset.removeTone);
-          syncInterestChips();
+          toggleDiscoveryInterest(btn.dataset.removeTone, exploreState.selectedInterests, exploreState.categories);
+          categoryPicker.refresh();
           updateResults();
         });
       });
@@ -690,11 +762,12 @@ export async function renderExplore(container, ctx) {
         const cat = btn.dataset.filterCategory;
         if (!cat) return;
         const interestKey = discoveryInterestForCategory(cat);
-        const selected = interestKey ? exploreState.selectedInterests : exploreState.categories;
-        const key = interestKey || cat;
-        const removed = selected.has(key);
-        if (removed) selected.delete(key);
-        else selected.add(key);
+        const removed = interestKey
+          ? isDiscoveryInterestSelected(interestKey, exploreState.selectedInterests, exploreState.categories)
+          : exploreState.categories.has(cat);
+        if (interestKey) toggleDiscoveryInterest(interestKey, exploreState.selectedInterests, exploreState.categories);
+        else if (removed) exploreState.categories.delete(cat);
+        else exploreState.categories.add(cat);
         syncInterestChips();
         categoryPicker.refresh();
         updateResults();
@@ -855,15 +928,18 @@ export async function renderExplore(container, ctx) {
 
   searchInput.addEventListener('input', (e) => {
     exploreState.search = e.target.value;
+    suggestionsDismissed = false;
     updateResults();
-  });
+    renderSearchSuggestions();
+  }, { signal });
 
   clearBtn.addEventListener('click', () => {
     exploreState.search = '';
     searchInput.value = '';
+    closeSuggestions();
     searchInput.focus();
     updateResults();
-  });
+  }, { signal });
 
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || !container.isConnected || silentRefreshing) return;
