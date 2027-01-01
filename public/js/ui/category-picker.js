@@ -12,6 +12,11 @@ export function cleanupCategoryPickers() {
   for (const destroy of [...mountedPickers]) destroy();
 }
 
+export function registerCategoryPickerCleanup(destroy) {
+  mountedPickers.add(destroy);
+  return () => mountedPickers.delete(destroy);
+}
+
 /** A shared, searchable checkbox picker. The caller owns the selected Set. */
 export function mountCategoryPicker(container, {
   id, selected, label = 'Add category', exclude = [], limit = () => Infinity,

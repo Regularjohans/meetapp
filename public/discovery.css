@@ -53,6 +53,39 @@
 .discovery-suggestion.is-highlighted { outline: 2px solid var(--primary); outline-offset: 1px; }
 .discovery-suggestion > span { font-size: 1.1rem; font-weight: 500; }
 
+/* Both finding and creating a plan use the same category pills and wheel. */
+.category-dot {
+  display: inline-block;
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tone-green > .category-dot { background: var(--accent-green); }
+.tone-teal > .category-dot { background: var(--accent-teal); }
+.tone-amber > .category-dot { background: var(--accent-amber); }
+.tone-blue > .category-dot { background: var(--accent-blue); }
+.tone-gold > .category-dot { background: var(--accent-gold); }
+.tone-plum > .category-dot { background: var(--accent-plum); }
+.tone-brown > .category-dot { background: var(--accent-brown); }
+.tone-pink > .category-dot { background: var(--accent-pink); }
+.tone-red > .category-dot { background: var(--accent-red); }
+.tone-orange > .category-dot { background: var(--accent-orange); }
+.tone-magenta > .category-dot { background: var(--accent-magenta); }
+.tone-indigo > .category-dot { background: var(--accent-indigo); }
+.category-choice > .category-dot { margin: 0; }
+.category-choice > .category-pill-label,
+.discovery-suggestion > .category-pill-label { min-width: 0; margin: 0; font: inherit; overflow-wrap: anywhere; }
+.category-choice { gap: 7px; }
+.category-choice > svg { flex-shrink: 0; }
+.create-category-input { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.create-category-input > [data-create-category-wheel] { min-width: 0; }
+.create-category-selection { margin: 0; }
+.create-category-search { width: 100%; }
+.create-category-search .search-input { padding-right: 42px; }
+.create-category-search .discovery-search-suggestions { max-height: min(38dvh, 270px); }
+
 .discovery-interests {
   display: flex;
   align-items: center;
@@ -64,7 +97,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 7px;
   min-height: 44px;
   flex-shrink: 0;
   max-width: 100%;

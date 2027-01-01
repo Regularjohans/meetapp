@@ -1,17 +1,16 @@
-import { MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
+import { MAX_ACTIVITY_CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_START_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, UNLIMITED_GROUP_SIZE, defaultMeetupSlot, formatActivitySchedule, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isUnlimitedGroupSize } from '../activity-order.js';
-import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { getCardToneMeta, getCategoryTone, normalizeCategoryTag } from '../categories.js';
+import { cleanupCategoryPickers } from './category-picker.js';
+import { mountCreateCategoryInput } from './create-category-input.js';
+import { getCardToneMeta } from '../categories.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
 import { attachAddressAutocomplete } from '../address-search.js';
 import { cityCoordinates, getAreaFilter } from '../distance-filter.js';
 import { store } from '../store.js';
-import { HELP_REQUEST_TAG, isHelpRequest, supportsHelpRequest, visibleActivityCategories, withHelpRequest, getActivityIntentLabels } from '../activity-intent.js';
+import { isHelpRequest, supportsHelpRequest, visibleActivityCategories, withHelpRequest, getActivityIntentLabels } from '../activity-intent.js';
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-const CHEVRON_LEFT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
-const CHEVRON_RIGHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 let postWheelAbort = null;
 const LAST_CITY_STORAGE_KEY = 'wannajoin_last_city_v1';
 const QUICK_GROUP_SIZES = [2, 4, 6, 8, 12];
@@ -35,22 +34,6 @@ export function postGroupCapacity(value, limited, requested = false) {
 export function postActivityCategories(categories, requested = false) {
   const visible = visibleActivityCategories({ categories });
   return withHelpRequest(visible.length ? visible : ['Other'], requested);
-}
-const QUICK_STARTER_CATS = [
-  'Coffee walk', 'Walk', 'Cold plunge', 'Bathing', 'Sauna', 'Hiking', 'Sunset watching', 'Bonfire',
-  'Scavenger hunt', 'Sunrise swim', 'Padel', 'Badminton', 'Climbing', 'Bouldering', 'Running', 'Yoga',
-  'Ice skating', 'Kayaking', 'Step challenge', 'Board games', 'Book club', 'Study', 'Blind book swap', 'Bowling',
-  'Coffee crawl', 'Food challenge', 'Cooking', 'Waffles', 'Picnic', 'Challenge', 'Dare', 'Bucket list',
-  'Try something new', 'Thrift challenge', 'Pub quiz', 'Live music', 'Language exchange', 'Photo challenge',
-  'Skill swap', 'Pottery', 'Dog walk', 'Horse care', 'Moving help', 'Bike repair',
-];
-function shuffleArray(items) {
-  const arr = [...items];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
 }
 const TITLE_PLACEHOLDERS = {
   Walk: 'e.g. Evening walk by the river',
@@ -109,7 +92,6 @@ export async function renderPost(container, ctx) {
   postWheelAbort?.abort();
   postWheelAbort = new AbortController();
   const wheelSignal = postWheelAbort.signal;
-  const shuffledStarters = shuffleArray(QUICK_STARTER_CATS);
   const user = await store.getSessionUser();
   const activityId = ctx.params?.activityId;
   const editing = Boolean(activityId);
@@ -133,7 +115,8 @@ export async function renderPost(container, ctx) {
   const nextWeek = localDateISO(7);
   const initialCategories = existing?.categories || (existing?.category ? [existing.category] : ctx.params?.prefillCategories?.length ? ctx.params.prefillCategories : ctx.params?.prefillCategory ? [ctx.params.prefillCategory] : []);
   let helpRequested = isHelpRequest({ categories: initialCategories });
-  const selectedCategories = new Set(visibleActivityCategories({ categories: initialCategories }));
+  const selectedCategories = new Set(!editing && initialCategories.length === 0
+    ? [] : visibleActivityCategories({ categories: initialCategories }));
   const slot = defaultMeetupSlot();
   const date = existing?.activity_date || ctx.params?.prefillDate || slot.date;
   const start = String(existing?.start_time || ctx.params?.prefillStart || slot.start).slice(0, 5);
@@ -166,33 +149,6 @@ export async function renderPost(container, ctx) {
       <div class="field post-category-section">
         <span class="label">Category</span>
         <div id="post-category-picker"></div>
-        ${!editing ? `<div class="post-quick-wrap" id="post-quick-starters" aria-label="Quick pick categories">
-          <span class="post-quick-label">Quick pick</span>
-          <div class="quick-vibe-bar post-quick-bar">
-            <button type="button" class="vibe-chip vibe-tone-rainbow vibe-pinned-all" id="post-custom-pill-btn" aria-expanded="false" aria-controls="post-custom-inline"><span class="vibe-dot" aria-hidden="true"></span><span>Custom</span></button>
-            <div class="quick-vibe-scroll-wrap" id="post-quick-scroll-wrap">
-              <button type="button" class="vibe-nav-btn vibe-nav-left" id="post-quick-left" aria-label="Scroll quick picks left">${CHEVRON_LEFT_ICON}</button>
-              <div class="quick-vibe-strip" id="post-quick-scroll">
-                ${[0, 1, 2].map((copyIdx) => shuffledStarters.map((cat) => {
-                  const tone = getCategoryTone(cat);
-                  const active = selectedCategories.has(cat);
-                  const tabAttr = copyIdx === 1 ? '' : ' tabindex="-1"';
-                  return `<button type="button" class="vibe-chip vibe-tone-${tone}${active ? ' is-active' : ''}" data-starter-cat="${escapeHtml(cat)}" aria-pressed="${active}"${tabAttr}><span class="vibe-dot" aria-hidden="true"></span><span>${escapeHtml(cat)}</span></button>`;
-                }).join('')).join('')}
-              </div>
-              <button type="button" class="vibe-nav-btn vibe-nav-right" id="post-quick-right" aria-label="Scroll quick picks right">${CHEVRON_RIGHT_ICON}</button>
-            </div>
-          </div>
-          <div class="post-custom-inline hidden" id="post-custom-inline">
-            <div class="post-custom-pill-editor">
-              <span class="vibe-dot post-custom-dot" aria-hidden="true"></span>
-              <input type="text" id="post-custom-pill-input" class="post-custom-input" maxlength="${MAX_CATEGORY_LENGTH}" placeholder="Name your pill…" autocomplete="off" aria-label="Custom category name" />
-              <button type="button" class="post-custom-confirm" id="post-custom-pill-add">Add</button>
-              <button type="button" class="post-custom-cancel" id="post-custom-pill-cancel" aria-label="Cancel custom category">×</button>
-            </div>
-            <p class="hint compact-copy hidden" id="post-custom-pill-error" role="alert"></p>
-          </div>
-        </div>` : ''}
       </div>
       <div id="post-help-choice" class="help-request-choice${helpRequested || supportsHelpRequest([...selectedCategories]) ? '' : ' hidden'}">
         <label class="help-request-toggle" for="post-looking-for-help">
@@ -304,14 +260,6 @@ export async function renderPost(container, ctx) {
     if (!firstCat) titleInput.placeholder = 'e.g. A walk by the river';
     else titleInput.placeholder = TITLE_PLACEHOLDERS[firstCat] || `e.g. ${firstCat} together`;
   };
-  const quickStartersEl = container.querySelector('#post-quick-starters');
-  const syncStarterChips = () => {
-    quickStartersEl?.querySelectorAll('[data-starter-cat]').forEach(chip => {
-      const active = selectedCategories.has(chip.dataset.starterCat);
-      chip.classList.toggle('is-active', active);
-      chip.setAttribute('aria-pressed', String(active));
-    });
-  };
   const syncFormTone = () => {
     if (selectedCategories.size > 0) {
       const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta({ categories: [...selectedCategories] });
@@ -323,13 +271,20 @@ export async function renderPost(container, ctx) {
       delete form.dataset.stripeCount;
       form.removeAttribute('style');
     }
-    syncStarterChips();
     syncTitlePlaceholder();
   };
-  const categoryPicker = mountCategoryPicker(container.querySelector('#post-category-picker'), {
+  const categoryPicker = mountCreateCategoryInput(container.querySelector('#post-category-picker'), {
     id: 'post-categories', selected: selectedCategories,
-    label: 'Choose or add a category', exclude: [HELP_REQUEST_TAG],
-    limit: () => MAX_ACTIVITY_CATEGORIES - (helpRequested ? 1 : 0), allowCustom: true,
+    signal: wheelSignal,
+    limit: () => MAX_ACTIVITY_CATEGORIES - (helpRequested ? 1 : 0),
+    onIntent: () => {
+      if (!supportsHelpRequest([...selectedCategories])) {
+        ctx.showToast('Choose a help-related category first.', true);
+        return false;
+      }
+      setHelpRequested(true);
+      return true;
+    },
     onChange: () => {
       // Custom entry can use any casing. Reserve the intent tag rather than displaying it as a category.
       const enteredIntent = isHelpRequest({ categories: [...selectedCategories] });
@@ -350,225 +305,6 @@ export async function renderPost(container, ctx) {
       categoryPicker.refresh();
     },
   });
-  const quickScrollWrap = container.querySelector('#post-quick-scroll-wrap');
-  const quickScroll = container.querySelector('#post-quick-scroll');
-  let suppressStarterClick = false;
-  if (quickScroll && quickScrollWrap) {
-    const leftBtn = container.querySelector('#post-quick-left');
-    const rightBtn = container.querySelector('#post-quick-right');
-    const litTimers = new WeakMap();
-    const pulseBtn = (btn) => {
-      if (!btn) return;
-      btn.classList.add('is-lit');
-      clearTimeout(litTimers.get(btn));
-      litTimers.set(btn, setTimeout(() => { btn.classList.remove('is-lit'); }, 260));
-    };
-    const getSetWidth = () => quickScroll.scrollWidth / 3;
-    let lastScrollLeft = 0;
-    let momentumRaf = null;
-    let velocity = 0;
-    let startScroll = 0;
-    let dragging = false;
-    let startX = 0;
-    let lastX = 0;
-    let lastTime = 0;
-    let dragVelocity = 0;
-    let moved = false;
-    const stopMomentum = () => {
-      if (momentumRaf !== null) { cancelAnimationFrame(momentumRaf); momentumRaf = null; }
-      velocity = 0;
-    };
-    const wrapLoop = () => {
-      const w = getSetWidth();
-      if (!w) return;
-      if (quickScroll.scrollLeft < w * 0.5) {
-        quickScroll.scrollLeft += w;
-        lastScrollLeft += w;
-        if (dragging) startScroll += w;
-      } else if (quickScroll.scrollLeft >= w * 1.5) {
-        quickScroll.scrollLeft -= w;
-        lastScrollLeft -= w;
-        if (dragging) startScroll -= w;
-      }
-    };
-    const syncScrollFades = (fromScroll = false) => {
-      const overflows = quickScroll.scrollWidth > quickScroll.clientWidth + 4;
-      quickScrollWrap.classList.toggle('can-scroll-left', overflows);
-      quickScrollWrap.classList.toggle('can-scroll-right', overflows);
-      if (leftBtn) leftBtn.disabled = !overflows;
-      if (rightBtn) rightBtn.disabled = !overflows;
-      if (fromScroll) {
-        wrapLoop();
-        if (quickScroll.scrollLeft < lastScrollLeft - 2) pulseBtn(leftBtn);
-        else if (quickScroll.scrollLeft > lastScrollLeft + 2) pulseBtn(rightBtn);
-      }
-      lastScrollLeft = quickScroll.scrollLeft;
-    };
-    const startMomentum = (initialVelocity) => {
-      stopMomentum();
-      velocity = Math.max(-3.2, Math.min(3.2, initialVelocity));
-      let prevTime = performance.now();
-      const step = (now) => {
-        if (wheelSignal.aborted || !quickScroll.isConnected) { momentumRaf = null; return; }
-        const dt = Math.min(32, Math.max(1, now - prevTime));
-        prevTime = now;
-        quickScroll.scrollLeft += velocity * dt;
-        wrapLoop();
-        velocity *= Math.pow(0.94, dt / 16.67);
-        if (Math.abs(velocity) < 0.025) { momentumRaf = null; velocity = 0; return; }
-        momentumRaf = requestAnimationFrame(step);
-      };
-      momentumRaf = requestAnimationFrame(step);
-    };
-    requestAnimationFrame(() => {
-      const w = getSetWidth();
-      if (w) { quickScroll.scrollLeft = w; lastScrollLeft = w; }
-      syncScrollFades(false);
-    });
-    syncScrollFades(false);
-    quickScroll.addEventListener('scroll', () => syncScrollFades(true), { signal: wheelSignal, passive: true });
-    quickScroll.addEventListener('touchstart', stopMomentum, { signal: wheelSignal, passive: true });
-    window.addEventListener('resize', () => { if (quickScroll.isConnected) syncScrollFades(false); }, { signal: wheelSignal, passive: true });
-    wheelSignal.addEventListener('abort', stopMomentum);
-    leftBtn?.addEventListener('click', () => { pulseBtn(leftBtn); startMomentum(Math.min(-1.05, velocity - 0.65)); }, { signal: wheelSignal });
-    rightBtn?.addEventListener('click', () => { pulseBtn(rightBtn); startMomentum(Math.max(1.05, velocity + 0.65)); }, { signal: wheelSignal });
-    quickScroll.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch' || e.button !== 0) return;
-      stopMomentum(); dragging = true; moved = false;
-      startX = e.clientX; lastX = e.clientX; lastTime = performance.now();
-      dragVelocity = 0; startScroll = quickScroll.scrollLeft;
-    }, { signal: wheelSignal });
-    window.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
-      const now = performance.now();
-      const dt = Math.max(1, now - lastTime);
-      dragVelocity = dragVelocity * 0.4 + ((lastX - e.clientX) / dt) * 0.6;
-      lastX = e.clientX; lastTime = now;
-      const dx = e.clientX - startX;
-      if (!moved && Math.abs(dx) > 6) { moved = true; quickScroll.classList.add('is-dragging'); }
-      if (moved) { quickScroll.scrollLeft = startScroll - dx; wrapLoop(); }
-    }, { signal: wheelSignal });
-    const endDrag = () => {
-      if (!dragging) return;
-      dragging = false; quickScroll.classList.remove('is-dragging');
-      if (moved) {
-        suppressStarterClick = true;
-        setTimeout(() => { suppressStarterClick = false; }, 0);
-        if (Math.abs(dragVelocity) > 0.08) startMomentum(dragVelocity);
-      }
-    };
-    window.addEventListener('pointerup', endDrag, { signal: wheelSignal });
-    window.addEventListener('pointercancel', endDrag, { signal: wheelSignal });
-    quickScroll.addEventListener('wheel', (e) => {
-      if (quickScroll.scrollWidth > quickScroll.clientWidth) {
-        stopMomentum();
-        const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-        e.preventDefault();
-        quickScroll.scrollLeft += delta;
-        wrapLoop();
-      }
-    }, { signal: wheelSignal, passive: false });
-  }
-  quickStartersEl?.querySelectorAll('[data-starter-cat]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      if (suppressStarterClick) { e.preventDefault(); e.stopPropagation(); return; }
-      categoryPicker.toggle(btn.dataset.starterCat);
-      if (quickScroll?.contains(btn)) btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }, { signal: wheelSignal });
-  });
-  const customPillBtn = container.querySelector('#post-custom-pill-btn');
-  const customInline = container.querySelector('#post-custom-inline');
-  const customInput = container.querySelector('#post-custom-pill-input');
-  const customAddBtn = container.querySelector('#post-custom-pill-add');
-  const customCancelBtn = container.querySelector('#post-custom-pill-cancel');
-  const customError = container.querySelector('#post-custom-pill-error');
-  const closeCustomEditor = (returnFocus = false) => {
-    if (!customInline || !customPillBtn) return;
-    customInline.classList.add('hidden');
-    customPillBtn.setAttribute('aria-expanded', 'false');
-    customPillBtn.classList.remove('is-active');
-    if (customError) { customError.textContent = ''; customError.classList.add('hidden'); }
-    if (returnFocus) customPillBtn.focus({ preventScroll: true });
-  };
-  const openCustomEditor = () => {
-    if (!customInline || !customPillBtn || !customInput) return;
-    customInline.classList.remove('hidden');
-    customPillBtn.setAttribute('aria-expanded', 'true');
-    customPillBtn.classList.add('is-active');
-    if (customError) { customError.textContent = ''; customError.classList.add('hidden'); }
-    customInput.focus({ preventScroll: true });
-  };
-  const commitCustomPill = () => {
-    if (!customInput) return;
-    const raw = customInput.value.replace(/\s+/g, ' ').trim();
-    const stripped = raw.replace(/^#+/, '').trim();
-    const tag = normalizeCategoryTag(stripped);
-    if (!tag) {
-      if (customError) {
-        customError.textContent = stripped.includes('#')
-          ? 'Leave out # in custom categories.'
-          : `Name your pill (max ${MAX_CATEGORY_LENGTH} characters).`;
-        customError.classList.remove('hidden');
-      }
-      customInput.focus({ preventScroll: true });
-      return;
-    }
-    if (isHelpRequest({ categories: [tag] })) {
-      if (supportsHelpRequest([...selectedCategories])) {
-        setHelpRequested(true);
-        customInput.value = '';
-        closeCustomEditor();
-      } else {
-        customError.textContent = 'Choose a help-related category first.';
-        customError.classList.remove('hidden');
-        customInput.focus({ preventScroll: true });
-      }
-      return;
-    }
-    const categoryLimit = MAX_ACTIVITY_CATEGORIES - (helpRequested ? 1 : 0);
-    if (selectedCategories.size >= categoryLimit) {
-      ctx.showToast(`Choose up to ${categoryLimit} categories.`, true);
-      closeCustomEditor();
-      return;
-    }
-    const already = [...selectedCategories].some(c => c.toLowerCase() === tag.toLowerCase());
-    if (already) {
-      ctx.showToast(`${tag} is already added.`);
-      customInput.value = '';
-      closeCustomEditor();
-      return;
-    }
-    categoryPicker.toggle(tag);
-    customInput.value = '';
-    closeCustomEditor();
-    ctx.showToast(`Added “${tag}”.`);
-  };
-  customPillBtn?.addEventListener('click', () => {
-    if (customInline?.classList.contains('hidden')) openCustomEditor();
-    else closeCustomEditor();
-  }, { signal: wheelSignal });
-  customInput?.addEventListener('input', () => {
-    if (customError && !customError.classList.contains('hidden')) {
-      customError.textContent = '';
-      customError.classList.add('hidden');
-    }
-  }, { signal: wheelSignal });
-  customInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      e.stopPropagation();
-      commitCustomPill();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      closeCustomEditor(true);
-    }
-  }, { signal: wheelSignal });
-  customAddBtn?.addEventListener('click', commitCustomPill, { signal: wheelSignal });
-  customCancelBtn?.addEventListener('click', () => {
-    if (customInput) customInput.value = '';
-    closeCustomEditor(true);
-  }, { signal: wheelSignal });
   const cityInput = container.querySelector('#post-city');
   const spotInput = container.querySelector('#post-spot');
   const limitCheckbox = container.querySelector('#post-limit-group-size');
