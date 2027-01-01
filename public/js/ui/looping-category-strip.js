@@ -54,6 +54,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   let centers = [];
   let centeredIndex = -1;
   let centeredItems = [];
+  let tappedIndex = -1;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   items.forEach((item, index) => {
     item.dataset.loopIndex = index;
@@ -65,10 +66,11 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     momentumFrame = 0;
     velocity = 0;
   }
-  function stopSettling() {
+  function stopSettling(keepTappedTarget = false) {
     clearTimeout(settleTimer);
     cancelAnimationFrame(snapFrame);
     snapFrame = 0;
+    if (!keepTappedTarget) tappedIndex = -1;
   }
   function paintCenter() {
     const nearest = nearestStripItem(centers, logicalOffset + scroller.clientWidth / 2, width);
@@ -84,9 +86,10 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   }
   function settle() {
     if (signal?.aborted || !scroller.isConnected || pointer || touching || momentumFrame || snapFrame) return;
-    const { delta } = nearestStripItem(centers, logicalOffset + scroller.clientWidth / 2, width);
-    if (Math.abs(delta) < 0.5) return;
-    if (reducedMotion.matches) { moveBy(delta, false); return; }
+    const position = logicalOffset + scroller.clientWidth / 2;
+    const { delta } = nearestStripItem(tappedIndex < 0 ? centers : [centers[tappedIndex]], position, width);
+    if (Math.abs(delta) < 0.5) { tappedIndex = -1; return; }
+    if (reducedMotion.matches) { moveBy(delta, false); tappedIndex = -1; return; }
     const began = performance.now();
     let moved = 0;
     function step(now) {
@@ -96,7 +99,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
       moveBy(distance - moved, false);
       moved = distance;
       if (progress < 1) snapFrame = requestAnimationFrame(step);
-      else snapFrame = 0;
+      else { snapFrame = 0; tappedIndex = -1; }
     }
     snapFrame = requestAnimationFrame(step);
   }
@@ -137,7 +140,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   }
   function measure() {
     if (signal?.aborted || !scroller.isConnected || !scroller.clientWidth) return;
-    stopSettling();
+    stopSettling(true);
     const oldWidth = width;
     fillBuffer(before, true);
     fillBuffer(after, false);
@@ -150,6 +153,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     if (oldWidth) logicalOffset = logicalOffset / oldWidth * width;
     scroller.scrollLeft = wrapStripPosition(start + logicalOffset, start, width);
     normalize(false);
+    if (tappedIndex >= 0) settle();
   }
   function scheduleMeasure() {
     cancelAnimationFrame(resizeFrame);
@@ -249,7 +253,15 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
       return;
     }
     const item = event.target.closest('[data-loop-index]');
-    if (item) focusItem(Number(item.dataset.loopIndex), false);
+    if (item) {
+      stopMomentum();
+      stopSettling();
+      focusItem(Number(item.dataset.loopIndex), false);
+      tappedIndex = activeIndex;
+      // Selection changes font weight. Measure after the filter handler updates
+      // the originals and copies, then center the tapped pill at its new width.
+      scheduleMeasure();
+    }
   }, { signal, capture: true });
   scroller.addEventListener('keydown', event => {
     const item = event.target.closest('[data-loop-index]');
