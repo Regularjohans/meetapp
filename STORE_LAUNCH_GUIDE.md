@@ -8,7 +8,7 @@ Fresh Create starts with **zero selected categories**, fixing the automatic Othe
 
 Browser validation in isolated DemoStore at **320 / 390 / 836 px** checked empty initial selection, shared 52 px row and 44 px targets, no horizontal overflow, search aliases, custom add/remove/return, keyboard selection, mouse drag/scroll without selection, 12/11 limits without discarded choices, Help eligibility reset, Create prefill, and saving/reopening/editing custom categories. Testing caught and fixed the Create grid wrapper's intrinsic-width feedback; the final layout has bounded wheel buffers and zero console warnings/errors in a fresh test tab. Responsive browser checks are not physical-phone tests. Only local demo data was written. Evidence: `/home/johan/meetapp/outputs/web-shared-category-wheel-2027-01-01/`.
 
-All **463/463 automated tests passed**, including seven new search/custom validation cases. Syntax and scoped diff checks passed. Delivery verification follows after publication. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** Multi-day activities remain deferred.
+All **463/463 automated tests passed**, including seven new search/custom validation cases. Syntax and scoped diff checks passed. Delivery verified: canonical **`6ca3429`**, public **`f7b27c8`**, [Pages run `53183497026`](https://github.com/Regularjohans/wannajoin/actions/runs/53183497026) succeeded. All **eight deployed web files** match the tested commit byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** Multi-day activities remain deferred.
 
 ## Broader welcome copy and activity ideas — 1 January 2027
 
