@@ -3,6 +3,7 @@ import { uuid } from './constants.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { authRedirectUrl, isAuthCallback, isNativeApp } from './auth.js';
 import { activityChanges, normalizeNewActivity } from './activity-data.js';
+import { normalizeCancellationMessage } from './activity-cancellation.js';
 
 const endedSessionCodes = new Set([
   'refresh_token_not_found', 'refresh_token_already_used', 'session_expired', 'session_not_found',
@@ -283,7 +284,7 @@ export class LiveStore {
     const { data: activities, error } = await this.supabase
       .from('activities')
       .select(
-        'id, creator_id, title, description, category, categories, city, meeting_spot, meeting_lat, meeting_lng, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, created_at, updated_at, host:profiles!creator_id(display_name, completed_count)'
+        'id, creator_id, title, description, category, categories, city, meeting_spot, meeting_lat, meeting_lng, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, cancelled_at, cancellation_message, cancellation_comment_id, created_at, updated_at, host:profiles!creator_id(display_name, completed_count)'
       )
       .is('deleted_at', null)
       .order('activity_date', { ascending: true })
@@ -892,6 +893,16 @@ export class LiveStore {
       .delete().eq('id', momentId).eq('author_id', this.user.id).select('id').maybeSingle();
     if (error) throw error;
     if (!data?.id) throw new Error('Post unavailable, or you are not its author.');
+    return data;
+  }
+
+  async cancelActivity(activityId, { message = '' } = {}) {
+    if (!this.user) throw new Error('Sign in to cancel your activity.');
+    const { data, error } = await this.supabase.rpc('cancel_activity', {
+      p_activity_id: activityId,
+      p_message: normalizeCancellationMessage(message),
+    });
+    if (error) throw error;
     return data;
   }
 

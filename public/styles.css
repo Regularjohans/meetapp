@@ -2829,6 +2829,7 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .comment-actions{position:absolute;right:0;top:100%;z-index:10;min-width:160px;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow-md);display:flex;flex-direction:column}
 .comment-actions .btn-link{text-align:left;white-space:nowrap}
 .comment-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.cancellation-notice{padding:12px 14px;border:1px solid var(--border,#ddd7cd);border-radius:12px;background:var(--surface-soft,#f3f1ec);font-size:.92rem;line-height:1.5}
 .comment-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .comment-composer{scroll-margin-bottom:calc(var(--nav-height) + 24px)}
 .comment-composer-row{display:flex;align-items:flex-end;gap:8px}
