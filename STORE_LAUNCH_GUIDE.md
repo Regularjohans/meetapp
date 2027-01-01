@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Visible activity likes; Saved filter removed — 1 January 2027
+
+Web **v144** removes the Saved filter and its state/count/chip/empty-state/style paths. Activities retain the same list order and ordinary search/date/category/location filters. Every Activities card now has one heart/count in its collapsed summary beside host/attendance; it remains visible when expanded. A viewer's own like is filled pink. The shared like action updates the existing button in place, prevents summary activation, retains keyboard focus, and uses an accessible pending guard to avoid duplicate writes. No extra likes section or Calendar entries are created. Calendar and Meetups behavior/data remain unchanged.
+
+Validation: **485/485 automated tests passed**, including four focused like-action tests covering click cancellation, single pending request, server counts/pressed state, failure/retry and signed-out routing without a like write. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified no Saved controls, one visible heart per closed/open card, 44 px heart targets, colored liked state, click/Enter/Space without toggling the card, retained focus, reload persistence, category filtering and clear, joined-card/comments layout and roundtrip consistency with the shared activity details. A liked-only plan was absent from Calendar; after joining the same local test plan it appeared as Joined. No horizontal overflow or browser warnings/errors. These are responsive browser checks, not physical-device tests; only local demo data changed. Evidence: `/home/johan/meetapp/outputs/web-visible-likes-2027-01-01/`.
+
+Delivery pending verification. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+
 ## Collapsed filters and first-visit tour — 1 January 2027
 
 Web **v143** starts Activities with its filters collapsed, following Johan's corrected preference. A five-step, skippable tooltip tour highlights finding/joining, Create/help requests, Meetups/comments, Calendar and Posts. It uses existing controls without navigating or taking app actions, with Back/Next, Skip/Got it, keyboard focus/Escape and safe local persistence. Explicit completion or dismissal prevents repetition on that browser; interrupted navigation does not falsely mark the tour complete. Storage failures degrade safely. The tour is not enabled inside native Capacitor.

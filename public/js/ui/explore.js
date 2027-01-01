@@ -35,7 +35,6 @@ const CHAT_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none"
 const SLIDERS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>';
 const FILTER_CHEVRON_ICON = '<svg class="filter-expand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const PIN_SMALL_ICON = '<svg class="icon-svg icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
-const HEART_ICON = '<svg class="icon-svg icon-sm saved-filter-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>';
 
 const CALENDAR_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
 const DATE_PRESETS = [
@@ -65,7 +64,6 @@ const exploreState = {
   selectedDate: 'ALL', // 'ALL' | 'TODAY' | 'TOMORROW' | 'WEEKEND' | 'WEEK' | 'MONTH' | 'YYYY-MM-DD'
   selectedInterests: new Set(),
   categories: new Set(),
-  savedOnly: false,
   sortBy: 'soonest', // 'soonest' | 'nearest'
   filtersOpen: readDiscoveryFiltersExpanded(),
   interestScrollLeft: 0,
@@ -139,7 +137,6 @@ export async function renderExplore(container, ctx) {
     exploreState.search = '';
     exploreState.selectedInterests.clear();
     exploreState.categories.clear();
-    exploreState.savedOnly = false;
   }
   if (ctx.params?.filterCategory) {
     exploreState.categories.clear();
@@ -149,7 +146,6 @@ export async function renderExplore(container, ctx) {
     else exploreState.categories.add(ctx.params.filterCategory);
     exploreState.search = '';
     exploreState.selectedDate = 'ALL';
-    exploreState.savedOnly = false;
   }
 
   const [activities, user, profile] = await Promise.all([
@@ -222,9 +218,6 @@ export async function renderExplore(container, ctx) {
     </div>
       <div class="explore-filter-row">
         <div id="explore-category-picker"></div>
-        <button type="button" id="explore-saved-toggle" class="saved-filter-btn ${exploreState.savedOnly ? 'is-active' : ''}" aria-pressed="${exploreState.savedOnly}">
-          ${HEART_ICON}<span>Saved</span><span class="saved-filter-count hidden" id="explore-saved-count">0</span>
-        </button>
       </div>
       <div id="explore-date-options" class="field stack-sm hidden">
         <span class="label">Dates</span>
@@ -552,18 +545,11 @@ export async function renderExplore(container, ctx) {
   const distanceOptions = container.querySelector('#explore-distance-bar');
   const activeChipsBar = container.querySelector('#explore-active-chips');
   const activeFiltersBar = container.querySelector('#explore-active-filters');
-  const savedToggle = container.querySelector('#explore-saved-toggle');
-  const savedCountEl = container.querySelector('#explore-saved-count');
   const resultsEl = container.querySelector('#explore-results');
   const categoryPicker = mountCategoryPicker(container.querySelector('#explore-category-picker'), {
     id: 'explore-categories', selected: exploreState.categories,
     label: 'Categories', clearable: true, showSelection: false, onChange: updateResults,
   });
-  savedToggle?.addEventListener('click', () => {
-    exploreState.savedOnly = !exploreState.savedOnly;
-    updateResults();
-  }, { signal });
-
   function syncFiltersToggle() {
     const label = `${exploreState.filtersOpen ? 'Hide' : 'Show'} filters`;
     const count = Number(filtersBadge?.textContent) || 0;
@@ -652,7 +638,6 @@ export async function renderExplore(container, ctx) {
     exploreState.categories.clear();
     categoryPicker.refresh();
     exploreState.selectedDate = 'ALL';
-    exploreState.savedOnly = false;
     exploreState.sortBy = 'soonest';
     areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: null });
     distanceSlider.value = String(distanceStopToIndex(null));
@@ -697,18 +682,8 @@ export async function renderExplore(container, ctx) {
     clearBtn.classList.toggle('hidden', !exploreState.search);
 
     const today = localDateISO(0);
-    const savedCount = allUpcoming.filter(a => Boolean(a.liked_by_me)).length;
-    if (savedToggle) {
-      savedToggle.classList.toggle('is-active', exploreState.savedOnly);
-      savedToggle.setAttribute('aria-pressed', String(exploreState.savedOnly));
-    }
-    if (savedCountEl) {
-      savedCountEl.textContent = String(savedCount);
-      savedCountEl.classList.toggle('hidden', savedCount === 0);
-    }
     const upcoming = allUpcoming.filter(a => matchesAreaFilter(a, areaFilter, effectiveCity));
     const searchMatched = upcoming.filter(a =>
-      (!exploreState.savedOnly || Boolean(a.liked_by_me)) &&
       matchesSearch(a, exploreState.search) &&
       matchesDiscoveryFilters(a, { interests: exploreState.selectedInterests, categories: exploreState.categories })
     );
@@ -718,7 +693,6 @@ export async function renderExplore(container, ctx) {
     const activeLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
     const extraFilterCount = exploreState.selectedInterests.size
       + [...exploreState.categories].filter(cat => !isDiscoveryCategorySelected(cat, exploreState.selectedInterests, new Set())).length
-      + (exploreState.savedOnly ? 1 : 0)
       + (areaFilter.radiusKm != null ? 1 : 0)
       + (hasUserLocation(areaFilter) && exploreState.sortBy === 'nearest' ? 1 : 0)
       + (hasSelectedDate ? 1 : 0);
@@ -755,9 +729,6 @@ export async function renderExplore(container, ctx) {
         .map(cat =>
         renderSelectedCategoryPill(cat, { dataName: 'remove-cat' })
       ).join('');
-      const savedChip = exploreState.savedOnly
-        ? `<button type="button" class="pill category-selected-pill tone-pink" data-remove-saved aria-label="Remove Saved filter">Saved${CLOSE_ICON}</button>`
-        : '';
       const dateChip = hasSelectedDate
         ? `<button type="button" class="pill category-selected-pill tone-green" data-remove-date aria-label="Remove ${escapeHtml(activeLabel)} filter">${escapeHtml(activeLabel)}${CLOSE_ICON}</button>`
         : '';
@@ -767,11 +738,10 @@ export async function renderExplore(container, ctx) {
       const sortChip = hasUserLocation(areaFilter) && exploreState.sortBy === 'nearest'
         ? `<button type="button" class="pill category-selected-pill tone-blue" data-remove-sort aria-label="Remove Nearest sorting">Nearest${CLOSE_ICON}</button>`
         : '';
-      const hasChips = Boolean(toneChips || catChips || savedChip || dateChip || radiusChip || sortChip);
+      const hasChips = Boolean(toneChips || catChips || dateChip || radiusChip || sortChip);
       activeChipsBar.classList.toggle('hidden', !hasChips);
-      activeChipsBar.innerHTML = hasChips ? `${savedChip}${dateChip}${radiusChip}${sortChip}${toneChips}${catChips}` : '';
+      activeChipsBar.innerHTML = hasChips ? `${dateChip}${radiusChip}${sortChip}${toneChips}${catChips}` : '';
       const removals = {
-        saved: () => { exploreState.savedOnly = false; },
         date: () => { exploreState.selectedDate = 'ALL'; },
         radius: () => {
           areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: null });
@@ -804,7 +774,6 @@ export async function renderExplore(container, ctx) {
       exploreState.selectedInterests.size > 0 ||
       exploreState.categories.size > 0 ||
       exploreState.selectedDate !== 'ALL' ||
-      exploreState.savedOnly ||
       (hasUserLocation(areaFilter) && exploreState.sortBy === 'nearest') ||
       areaFilter.radiusKm != null
     );
@@ -827,7 +796,7 @@ export async function renderExplore(container, ctx) {
           return da - db || activityStart(a) - activityStart(b);
         })
       : visible;
-    const similarInfo = visible.length === 0 && !exploreState.savedOnly
+    const similarInfo = visible.length === 0
       ? findSimilarActivities(allUpcoming, areaFilter, effectiveCity)
       : null;
     resultsEl.innerHTML = `
@@ -941,7 +910,7 @@ export async function renderExplore(container, ctx) {
 
     resultsEl.querySelectorAll('[data-like-activity]').forEach(button => {
       const activity = allUpcoming.find(item => item.id === button.dataset.likeActivity);
-      if (activity) bindActivityLike(button, activity, user, ctx, { onChange: () => updateResults() });
+      if (activity) bindActivityLike(button, activity, user, ctx);
     });
 
     resultsEl.querySelectorAll('[data-share-activity]').forEach((btn) => {
@@ -973,14 +942,6 @@ export async function renderExplore(container, ctx) {
     const postPrefillBtn = resultsEl.querySelector('#btn-post-prefill');
     if (postPrefillBtn) {
       postPrefillBtn.addEventListener('click', () => openCreate());
-    }
-
-    const clearSavedBtn = resultsEl.querySelector('#btn-clear-saved-filter');
-    if (clearSavedBtn) {
-      clearSavedBtn.addEventListener('click', () => {
-        exploreState.savedOnly = false;
-        updateResults();
-      });
     }
 
     resultsEl.querySelectorAll('[data-quick-start-cat]').forEach((btn) => {
@@ -1124,9 +1085,12 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
           </div>
         </div>
         <div class="discovery-host-row">
-          <span class="discovery-host">${renderAvatar(a.host_name || 'Member', 'xs')}<span>${escapeHtml(labels.host)} <strong>${escapeHtml(a.host_name || 'Member')}</strong></span></span>
+          <div class="discovery-host-details">
+            <span class="discovery-host">${renderAvatar(a.host_name || 'Member', 'xs')}<span>${escapeHtml(labels.host)} <strong>${escapeHtml(a.host_name || 'Member')}</strong></span></span>
+            ${isHost ? `<span class="discovery-membership">${labels.isHelp ? 'Your request' : 'Hosting'}</span>` : joined ? `<span class="discovery-membership">✓ ${escapeHtml(labels.joined)}</span>` : ''}
+          </div>
           <span class="discovery-capacity">${escapeHtml(capacityLabel)}</span>
-          ${isHost ? `<span class="discovery-membership">${labels.isHelp ? 'Your request' : 'Hosting'}</span>` : joined ? `<span class="discovery-membership">✓ ${escapeHtml(labels.joined)}</span>` : ''}
+          ${renderActivityLike(a)}
         </div>
       </summary>
       <div class="compact-card-body stack-sm">
@@ -1140,7 +1104,6 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
         }).join('')}</div>` : ''}
         <div class="row-between">
           ${!joined && !full && !isHost ? `<button type="button" class="btn btn-primary btn-sm" data-join-activity="${escapeHtml(a.id)}">${escapeHtml(labels.join)}</button>` : joined && !isHost ? `<button type="button" class="btn btn-outline btn-sm" data-leave-activity="${escapeHtml(a.id)}">${escapeHtml(labels.leave)}</button>` : '<span></span>'}
-          ${renderActivityLike(a)}
         </div>
         <div class="content-actions">
           ${!joined && !isHost ? `<button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">Ask a question${a.comment_count ? ` · ${a.comment_count}` : ''}</button>` : ''}
@@ -1188,16 +1151,6 @@ function findSimilarActivities(allUpcoming, areaFilter, effectiveCity) {
 }
 
 function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false, similarInfo = null, userId = null, expandedIds = new Set(), areaFilter = null, effectiveCity = '') {
-  if (exploreState.savedOnly) {
-    return `
-      <div class="card empty-state stack-md">
-        <div>No saved activities yet. Tap the heart on any plan to save it here.</div>
-        <div class="stack-sm">
-          <button type="button" id="btn-clear-saved-filter" class="btn btn-outline btn-full">Show all activities</button>
-        </div>
-      </div>
-    `;
-  }
   const q = exploreState.search.trim();
   const hasCategoryFilters = exploreState.categories.size > 0;
   const hasToneFilter = exploreState.selectedInterests.size > 0;

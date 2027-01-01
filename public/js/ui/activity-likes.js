@@ -12,11 +12,15 @@ export function renderActivityLike(activity) {
 
 export function bindActivityLike(button, activity, user, ctx, { from = 'explore', onChange } = {}) {
   if (!button) return;
+  let pending = false;
   button.onclick = async event => {
+    event.preventDefault();
     event.stopPropagation();
     if (!user) { ctx.requireAuth('comments', { activityId: activity.id, from }); return; }
-    if (button.disabled) return;
-    button.disabled = true;
+    if (pending || button.disabled) return;
+    pending = true;
+    button.setAttribute('aria-disabled', 'true');
+    button.setAttribute('aria-busy', 'true');
     try {
       const liked = !activity.liked_by_me;
       const result = await store.setActivityLiked(activity.id, liked);
@@ -28,6 +32,10 @@ export function bindActivityLike(button, activity, user, ctx, { from = 'explore'
       if (liked && activity.liked_by_me) Promise.resolve(ctx.onJoined?.()).catch(() => {});
       await onChange?.(activity);
     } catch (err) { ctx.showToast(err.message || 'Could not change your like. Try again.', true); }
-    finally { button.disabled = false; }
+    finally {
+      pending = false;
+      button.removeAttribute('aria-disabled');
+      button.removeAttribute('aria-busy');
+    }
   };
 }
