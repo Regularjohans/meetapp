@@ -1,6 +1,7 @@
-import { CATEGORIES, CATEGORY_GROUPS, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH } from './constants.js';
+import { CATEGORIES, CATEGORY_GROUPS, DISCOVERY_CATEGORIES, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH } from './constants.js';
+import { ACTIVITY_DICTIONARY, CATEGORY_ALIAS_EXTENSIONS } from './activity-dictionary.js';
 
-// Aliases help discovery; only the predefined category names are stored.
+// Aliases help discovery; selected category names (never aliases) are stored.
 const ALIASES = {
   Walk: ['walking', 'stroll', 'gåtur', 'tur', 'promenad', 'caminar', 'paseo', 'مشي', 'تمشية', 'socod', 'lugayn', 'چلنا', 'سیر'],
   'Phone Call': ['phonecall', 'call', 'remote', 'telephone', 'ring', 'telefonsamtale', 'ringa', 'llamada', 'مكالمة', 'اتصال', 'wac', 'telefoon', 'فون', 'کال'],
@@ -369,6 +370,8 @@ const STONE_CATEGORIES = new Set([
 ]);
 
 const PREDEFINED_MAP = new Map(CATEGORIES.map(category => [category.toLowerCase(), category]));
+const DICTIONARY_MAP = new Map(ACTIVITY_DICTIONARY.map(entry => [entry.name.toLowerCase(), entry]));
+const EXTENDED_ALIASES = new Map(Object.entries(CATEGORY_ALIAS_EXTENSIONS).map(([name, aliases]) => [name.toLowerCase(), aliases]));
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
 
 export function normalizeCategoryTag(raw) {
@@ -402,6 +405,8 @@ export function canonicalizeCategories(rawValues, fallbackCategory = null) {
 
 export function getCategoryTone(category) {
   const normalized = PREDEFINED_MAP.get(String(category ?? '').trim().toLowerCase()) || String(category ?? '').trim();
+  const suggestion = DICTIONARY_MAP.get(normalized.toLowerCase());
+  if (suggestion) return suggestion.tone;
   if (INDIGO_CATEGORIES.has(normalized)) return 'indigo';
   if (ORANGE_CATEGORIES.has(normalized)) return 'orange';
   if (MAGENTA_CATEGORIES.has(normalized)) return 'magenta';
@@ -461,11 +466,13 @@ export function getCardToneMeta(activity) {
 }
 
 export function getCategoryFilterTones(category) {
-  const normalized = PREDEFINED_MAP.get(String(category ?? '').trim().toLowerCase()) || String(category ?? '').trim();
+  const raw = String(category ?? '').trim();
+  const suggestion = DICTIONARY_MAP.get(raw.toLowerCase());
+  const normalized = PREDEFINED_MAP.get(raw.toLowerCase()) || suggestion?.name || raw;
   if (META_MODIFIER_CATEGORIES.has(normalized)) return [];
   const primary = getCategoryTone(normalized);
-  const extras = EXTRA_TONES[normalized] || [];
-  return [primary, ...extras];
+  const extras = [...(EXTRA_TONES[normalized] || []), ...(suggestion?.extraTones || [])];
+  return [...new Set([primary, ...extras])];
 }
 
 export const QUICK_VIBE_FILTERS = [
@@ -534,7 +541,7 @@ function orderSectionCategories(list, section) {
 
 export function buildCategoryPickerSections(matchedCategories, activeTone = '') {
   const matchedSet = matchedCategories instanceof Set ? matchedCategories : new Set(matchedCategories);
-  const activityGroup = CATEGORY_GROUPS[0];
+  const activityGroup = { ...CATEGORY_GROUPS[0], categories: [...CATEGORY_GROUPS[0].categories, ...ACTIVITY_DICTIONARY.map(entry => entry.name)] };
   const metaGroups = CATEGORY_GROUPS.slice(1);
   if (activeTone) {
     const meta = ACTIVITY_TONE_SECTIONS.find(s => s.tone === activeTone);
@@ -595,10 +602,11 @@ export function matchesActivityCategories(activity, selected = []) {
 }
 
 export function searchCategories(query = '', extraCategories = []) {
-  const terms = searchText(query).split(/\s+/).filter(Boolean);
+  const normalizedQuery = searchText(query);
+  const terms = normalizedQuery.split(/\s+/).filter(Boolean);
   const seen = new Set();
   const pool = [];
-  for (const category of CATEGORIES) {
+  for (const category of DISCOVERY_CATEGORIES) {
     if (HIDDEN_CATEGORIES.has(category)) continue;
     const key = category.toLowerCase();
     if (seen.has(key)) continue;
@@ -613,10 +621,15 @@ export function searchCategories(query = '', extraCategories = []) {
     seen.add(key);
     pool.push(tag);
   }
-  return pool.filter(category => {
-    const text = searchText([category, ...(ALIASES[category] || [])].join(' '));
+  const matches = pool.filter(category => {
+    const key = category.toLowerCase();
+    const canonical = PREDEFINED_MAP.get(key) || category;
+    const text = searchText([category, ...(ALIASES[canonical] || []), ...(EXTENDED_ALIASES.get(key) || []), ...(DICTIONARY_MAP.get(key)?.aliases || [])].join(' '));
     return terms.every(term => text.includes(term));
   });
+  if (!normalizedQuery) return matches;
+  // Exact names lead substring/alias matches, without changing browse order.
+  return matches.sort((a, b) => Number(searchText(b) === normalizedQuery) - Number(searchText(a) === normalizedQuery));
 }
 
 export function matchesActivitySearch(activity, rawQuery = '') {

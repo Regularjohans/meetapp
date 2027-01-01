@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v126';
+const CACHE_NAME = 'wannajoin-shell-v127';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -26,6 +26,7 @@ const APP_SHELL_ASSETS = [
   './vendor/leaflet/leaflet.css',
   './js/constants.js',
   './js/categories.js',
+  './js/activity-dictionary.js',
   './js/activity-order.js',
   './js/activity-links.js',
   './js/address-search.js',

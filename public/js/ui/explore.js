@@ -1,4 +1,4 @@
-import { CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
+import { DISCOVERY_CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, formatCardDateLabel, formatGroupCapacityLabel, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, isUnlimitedGroupSize, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
@@ -951,7 +951,7 @@ export async function renderExplore(container, ctx) {
     if (postPrefillBtn) {
       postPrefillBtn.addEventListener('click', () => {
         const q = exploreState.search.trim();
-        const exactCat = q ? CATEGORIES.find(c => c.toLowerCase() === q.toLowerCase()) : null;
+        const exactCat = q ? DISCOVERY_CATEGORIES.find(c => c.toLowerCase() === q.toLowerCase()) : null;
         const prefillCategories = exploreState.categories.size > 0
           ? [...exploreState.categories]
           : exploreState.selectedTones.size > 0

@@ -1,4 +1,4 @@
-import { CATEGORIES, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml } from '../constants.js';
+import { DISCOVERY_CATEGORIES, HIDDEN_CATEGORIES, MAX_CATEGORY_LENGTH, escapeHtml } from '../constants.js';
 import { MAIN_PICKER_CATEGORIES, PICKER_TONE_TABS, buildCategoryPickerSections, getCategoryFilterTones, getCategoryTone, normalizeCategoryTag, searchCategories } from '../categories.js';
 
 const mountedPickers = new Set();
@@ -23,7 +23,7 @@ export function mountCategoryPicker(container, {
   let activeTone = '';
   let customOpen = false;
   const excluded = new Set([...HIDDEN_CATEGORIES, ...exclude]);
-  const predefinedLower = new Set(CATEGORIES.map(category => category.toLowerCase()));
+  const predefinedLower = new Set(DISCOVERY_CATEGORIES.map(category => category.toLowerCase()));
   container.classList.add('category-picker');
   container.innerHTML = `
     <div class="category-selection hidden" data-category-selection></div>
@@ -299,7 +299,7 @@ export function mountCategoryPicker(container, {
           </span>
           <span class="category-group-right">
             <span class="category-group-count" aria-hidden="true">${section.categories.length}</span>
-            <input id="${id}-option-${groupIndex}-main" type="checkbox" value="${escapeHtml(section.mainCategory)}" aria-label="${escapeHtml(section.mainCategory)}" data-category-option="${escapeHtml(section.mainCategory)}" ${selected.has(section.mainCategory) ? 'checked' : ''} ${atLimit && !selected.has(section.mainCategory) ? 'disabled' : ''} />
+            <input id="${id}-option-${groupIndex}-main" type="checkbox" value="${escapeHtml(section.mainCategory)}" aria-label="${escapeHtml(section.mainCategory)}" data-category-option="${escapeHtml(section.mainCategory)}" ${selectedLower.has(section.mainCategory.toLowerCase()) ? 'checked' : ''} ${atLimit && !selectedLower.has(section.mainCategory.toLowerCase()) ? 'disabled' : ''} />
           </span>
         </label>`
         : `<legend class="category-group-banner tone-${section.tone}">
@@ -313,7 +313,7 @@ export function mountCategoryPicker(container, {
         ${headerHtml}
         ${rest.map((category, index) => `<label class="category-option option-tone-${getCategoryTone(category)}" for="${id}-option-${groupIndex}-${index}">
           <span class="category-option-label"><span class="category-option-dot tone-${getCategoryTone(category)}" aria-hidden="true"></span><span>${escapeHtml(category)}</span></span>
-          <input id="${id}-option-${groupIndex}-${index}" type="checkbox" value="${escapeHtml(category)}" data-category-option="${escapeHtml(category)}" ${selected.has(category) ? 'checked' : ''} ${atLimit && !selected.has(category) ? 'disabled' : ''} />
+          <input id="${id}-option-${groupIndex}-${index}" type="checkbox" value="${escapeHtml(category)}" data-category-option="${escapeHtml(category)}" ${selectedLower.has(category.toLowerCase()) ? 'checked' : ''} ${atLimit && !selectedLower.has(category.toLowerCase()) ? 'disabled' : ''} />
         </label>`).join('')}
       </fieldset>`;
     }).join('');
@@ -360,9 +360,11 @@ export function mountCategoryPicker(container, {
   }
 
   function change(category, checked) {
+    const existing = [...selected].filter(value => value.toLowerCase() === category.toLowerCase());
+    if (checked && existing.length) return;
     if (checked && selected.size >= limit()) return;
     if (checked) selected.add(category);
-    else selected.delete(category);
+    else existing.forEach(value => selected.delete(value));
     renderSelection();
     renderOptions();
     onChange(selected);
@@ -542,5 +544,5 @@ export function mountCategoryPicker(container, {
   mountedPickers.add(destroy);
   renderSelection();
   renderOptions();
-  return { clear, toggle: (category) => change(category, !selected.has(category)), refresh: () => { renderSelection(); renderOptions(); }, destroy };
+  return { clear, toggle: (category) => change(category, ![...selected].some(value => value.toLowerCase() === category.toLowerCase())), refresh: () => { renderSelection(); renderOptions(); }, destroy };
 }
