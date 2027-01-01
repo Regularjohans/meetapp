@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Broader welcome copy and activity ideas — 1 January 2027
+
+Web **v139** replaces “Make a plan. Meet people.” with **“Good company. Whatever you’re into.”** and the supporting line **“Create or join activities nearby. Meet new people and make a story worth sharing.”** Nine small idea pills balance Swimming, Make music, Paintball, Dancing, Movies and Help out with Coffee, Walk and Board games. They remain static examples, now readable as an accessible list. Consent and Google/Apple sign-in behavior are unchanged.
+
+Inspiration was checked read-only against the actual App Store Connect and Google Play Console listing descriptions on 1 January. Both describe spontaneous activities and good company, creating/joining, shared comments and posting experiences afterwards. Google’s current short description is “Post activities you’re about to start and let people nearby join.” No store metadata or submission was modified. Older listing-copy text later in this document is historical.
+
+Verification: syntax and task-scoped diff checks passed; isolated browser rendering of the actual component at **320 / 390 px** showed all nine ideas, unchanged unchecked consent, both sign-in buttons above bottom navigation, no horizontal overflow and no console warnings/errors. No auth session was changed. Evidence: `/home/johan/meetapp/outputs/web-welcome-2027-01-01/`. This copy-only change did not require new unit tests.
+
+**Website only; Android 23 / iOS 24 and store submissions remain frozen.** Multi-day activities remain deferred.
+
 ## Deferred future-build reminder — 1 January 2027
 
 Johan stopped the proposed multi-day activity work and asked to keep it as a reminder for a **future build**, giving the current app time first. Desired flow: optional end date for a continuous trip, with a short start–end date label. **Do not resume or deploy now.** Web v138 remains the live version; Android 23 / iOS 24 and store submissions remain untouched. No backend or production-data changes were made.

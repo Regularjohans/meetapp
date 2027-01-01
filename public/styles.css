@@ -2195,7 +2195,16 @@ details.compact-card[open] .post-headline {
 }
 .signin-hero-sub {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.94rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--primary);
+}
+.signin-hero-description {
+  max-width: 34ch;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
   color: var(--text-muted);
 }
 .signin-vibe-pills {
