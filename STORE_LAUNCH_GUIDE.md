@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Soft category-wheel edges — 1 January 2027
+
+Web **v137** adds a stationary 24 px transparency fade at both ends of the category wheel, softening pills as they enter and leave. The row stays 52 px high with the same width, center emphasis, scrolling and select/remove behavior. Both prefixed and standard CSS masks are provided; keyboard-visible focus temporarily removes the mask so labels and outlines remain readable. No overlay intercepts clicks.
+
+Validation: **48/48 focused wheel/discovery tests passed**. Isolated DemoStore browser checks at **390 / 320 px** confirmed both scroll directions, selection/removal, keyboard focus, no horizontal page overflow and no console warnings/errors. Evidence: `/home/johan/meetapp/outputs/web-wheel-edges-2027-01-01/`. These are responsive browser checks, not physical-device tests.
+
+**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend or production-data changes.
+
 ## Full-width wheel and removable selections — 1 January 2027
 
 Johan explicitly removed **All** from the discovery wheel and replaced its selected-state toggles with a move-and-return interaction. Web **v136** shows only unselected categories in the full-width wheel. Choosing one immediately moves it to the existing selected pills and removes the original and every looping copy; its **×** returns it to the original catalog order. Removing the last activity-type selection restores all types while preserving other filters. This supersedes v135’s selected pill remaining centered in the wheel.
