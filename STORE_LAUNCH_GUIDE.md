@@ -6,7 +6,7 @@ Johan requested that tapping an off-center category such as **Leatherwork** also
 
 Validation: **33/33 focused wheel/discovery tests passed**, including five new regressions for off-center tap, selected-width changes, clone selection, one toggle per tap, reduced motion and remeasurement during animation. Isolated DemoStore browser checks at **390 / 320 px** verified Leatherwork select/deselect centering (within 0.5 px), loop-copy centering (within 1.1 px), no horizontal overflow, fixed row height and no console warnings/errors. Evidence: `/home/johan/meetapp/outputs/web-tap-centering-2027-01-01/`.
 
-Website delivery pending verification. **No backend, native or store submission changes; Android 23 / iOS 24 remain frozen.**
+Delivery verified: canonical **`776a1d3`**, public **`1624b6b`**, [Pages run `53175961115`](https://github.com/Regularjohans/wannajoin/actions/runs/53175961115). Both deployed web files match the tested source byte-for-byte. **No backend, native or store submission changes; Android 23 / iOS 24 remain frozen.**
 
 ## Retained cancellation and centered category wheel — 1 January 2027
 
