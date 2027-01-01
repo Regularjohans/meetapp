@@ -70,7 +70,19 @@
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
-.discovery-interest-window { position: relative; flex: 1; min-width: 0; }
+.discovery-interest-window {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  /* Fade on the stationary window so pills soften as they enter and leave. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.discovery-interest-window:has(.discovery-interest:focus-visible) {
+  /* Keep a keyboard user's focused label and outline fully visible. */
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 .discovery-interest-scroll {
   display: flex;
   align-items: center;
