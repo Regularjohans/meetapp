@@ -206,7 +206,7 @@ export async function renderPost(container, ctx) {
         <input id="post-title" class="input" name="title" type="text" maxlength="90" required
           value="${escapeHtml(existing?.title || ctx.params?.prefillTitle || '')}" placeholder="e.g. A walk by the river" /></div>
       <div class="field"><label class="label" for="post-description">Description <span class="hint">optional</span></label>
-        <textarea id="post-description" class="textarea" name="description" maxlength="2000" rows="2" placeholder="Anything people should know?">${escapeHtml(existing?.description || ctx.params?.prefillDescription || '')}</textarea></div>
+        <textarea id="post-description" class="textarea" name="description" maxlength="2000" rows="3" placeholder="What’s the plan? For example: what you’ll do, what to bring, and any cost.">${escapeHtml(existing?.description || ctx.params?.prefillDescription || '')}</textarea></div>
       <div id="in-person-fields" class="stack-sm post-form-section">
         <div class="field"><label class="label" for="post-city">City</label>
           <div class="address-input-wrap">
@@ -757,6 +757,9 @@ export async function renderPost(container, ctx) {
     if (intro) intro.textContent = helpRequested ? 'Say what you need, where, and when.' : 'Say what, where, and when. Someone can join.';
     if (editing) container.querySelector('#post-back span').textContent = helpRequested ? 'Request' : 'Activity';
     container.querySelector('#post-title-label').textContent = helpRequested ? 'Help needed' : 'Activity';
+    container.querySelector('#post-description').placeholder = helpRequested
+      ? 'What help do you need? Mention roughly how long it will take and anything to bring.'
+      : 'What’s the plan? For example: what you’ll do, what to bring, and any cost.';
     container.querySelector('#post-group-size-title').textContent = helpRequested ? 'Limit helpers' : 'Limit group size';
     container.querySelector('#post-max-label').textContent = helpRequested ? 'Helpers needed (1–11)' : 'Custom (2–12, including you)';
     maxInput.min = helpRequested ? '1' : '2';
