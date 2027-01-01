@@ -1738,58 +1738,6 @@ details.compact-card[open] .post-headline {
   font-weight: 600;
   color: var(--primary);
 }
-.saved-filter-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 600;
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.saved-filter-heart {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.saved-filter-btn:hover {
-  border-color: rgba(196, 36, 102, 0.35);
-  color: #C42466;
-}
-.saved-filter-btn.is-active {
-  background: #FFF1F5;
-  border-color: rgba(196, 36, 102, 0.42);
-  color: #C42466;
-}
-.saved-filter-btn.is-active .saved-filter-heart {
-  fill: #C42466;
-  stroke: #C42466;
-}
-.saved-filter-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: rgba(196, 36, 102, 0.12);
-  color: #C42466;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1;
-}
 .empty-create-guide {
   display: flex;
   flex-wrap: wrap;
@@ -3062,11 +3010,11 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   overflow-y: auto;
   max-height: 120px;
 }
-.activity-like { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 40px; padding: 6px 12px; border: 1px solid transparent; background: transparent; color: var(--text-muted); border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+.activity-like { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 44px; padding: 6px 10px; border: 1px solid transparent; background: transparent; color: var(--text-muted); border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
 .activity-like svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-.activity-like[aria-pressed="true"] { background: var(--primary-soft); border-color: rgba(45, 90, 61, 0.22); color: var(--primary); font-weight: 600; }
+.activity-like[aria-pressed="true"] { background: #FFF1F5; border-color: rgba(196, 36, 102, .26); color: #C42466; font-weight: 600; }
 .activity-like[aria-pressed="true"] svg { fill: currentColor; }
-.activity-like:disabled { opacity: .5; cursor: wait; }
+.activity-like:disabled, .activity-like[aria-disabled="true"] { opacity: .5; cursor: wait; }
 
 @keyframes skeleton-shimmer {
   0% { background-position: 200% 0; }
