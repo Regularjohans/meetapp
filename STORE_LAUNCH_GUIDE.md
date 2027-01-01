@@ -8,7 +8,7 @@ Inspiration was checked read-only against the actual App Store Connect and Googl
 
 Verification: syntax and task-scoped diff checks passed; isolated browser rendering of the actual component at **320 / 390 px** showed all nine ideas, unchanged unchecked consent, both sign-in buttons above bottom navigation, no horizontal overflow and no console warnings/errors. No auth session was changed. Evidence: `/home/johan/meetapp/outputs/web-welcome-2027-01-01/`. This copy-only change did not require new unit tests.
 
-**Website only; Android 23 / iOS 24 and store submissions remain frozen.** Multi-day activities remain deferred.
+Delivery verified: canonical **`b6a1e27`**, public **`067bf4f`**, [Pages run `53182137531`](https://github.com/Regularjohans/wannajoin/actions/runs/53182137531) succeeded. All three deployed web files match the tested source byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** Multi-day activities remain deferred.
 
 ## Deferred future-build reminder — 1 January 2027
 
