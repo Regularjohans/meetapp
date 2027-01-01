@@ -1,5 +1,11 @@
 # Wanna Join? — store release record
 
+## Deferred future-build reminder — 1 January 2027
+
+Johan stopped the proposed multi-day activity work and asked to keep it as a reminder for a **future build**, giving the current app time first. Desired flow: optional end date for a continuous trip, with a short start–end date label. **Do not resume or deploy now.** Web v138 remains the live version; Android 23 / iOS 24 and store submissions remain untouched. No backend or production-data changes were made.
+
+Read-only investigation found that both stored scheduling and the frozen native clients assume a same-day end. Revisit this with coordinated end-date storage, validation, labels, filtering, Calendar/export and client support; merely adding a label would let old clients mark a trip past after its first day. The isolated, unfinished worktree `/home/johan/Documents/Codex/2026-12-27/che/wannajoin-multiday-preview` (`codex/multiday-preview`) is not a ready implementation and must not be merged as one. No scheduled reminder or monitoring was created.
+
 ## Compact search and scrolling dates — 1 January 2027
 
 Web **v138** moves Filters beside search and replaces the wrapping quick-date controls with one finite chronological strip: Any day, Today, Tomorrow, then the next two weeks. One date is selected at a time; tapping it again returns to Any day without clearing categories. Scroll/drag/keyboard navigation does not select. The small calendar shortcut reuses the existing date input and preserves custom dates in the strip, adding month/year labels when needed. Weekend/week/month ranges stay inside Filters. Selected dates remain connected to Create prefill; fixed ISO date selections retain their meaning across day changes.
