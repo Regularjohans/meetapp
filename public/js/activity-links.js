@@ -1,4 +1,5 @@
 import { formatActivitySchedule, isUnlimitedGroupSize } from './activity-order.js';
+import { formatParticipationLabel, isHelpRequest } from './activity-intent.js';
 
 export const PUBLIC_APP_URL = 'https://regularjohans.github.io/wannajoin/';
 
@@ -101,7 +102,9 @@ export function buildActivityPreviewMeta(activity, { formatFriendly, url } = {})
   return {
     title: `${cleanTitle} — Wanna Join?`,
     ogTitle: cleanTitle,
-    description: details ? `${details} — Wanna join?` : DEFAULT_DOCUMENT_META.description,
+    description: isHelpRequest(activity)
+      ? `${[when, place, formatParticipationLabel(activity)].filter(Boolean).join(' · ')} — Can you lend a hand?`
+      : details ? `${details} — Wanna join?` : DEFAULT_DOCUMENT_META.description,
     url: url || buildActivityUrl(activity?.id),
   };
 }

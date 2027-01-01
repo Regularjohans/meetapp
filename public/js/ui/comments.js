@@ -4,6 +4,7 @@ import { DEFAULT_DOCUMENT_META, applyDocumentMeta, buildActivityPreviewMeta, bui
 import { formatDistanceKm, getAreaFilter, userDistanceKm } from '../distance-filter.js';
 import { store } from '../store.js';
 import { getCardToneMeta, getCategoryTone } from '../categories.js';
+import { HELP_REQUEST_TAG, isHelpRequest, visibleActivityCategories, getActivityIntentLabels, formatParticipationLabel } from '../activity-intent.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
 import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
@@ -90,7 +91,7 @@ export async function renderComments(container, ctx) {
         <div id="comment-reply-bar" class="comment-reply-bar hidden"><span id="comment-reply-label"></span><button type="button" id="comment-reply-cancel" class="btn-link" aria-label="Cancel reply">Cancel</button></div>
         <label class="sr-only" for="comment-body">Add a comment</label>
         <div class="comment-composer-row">
-          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="Say hi, let them know you're coming, or share if you're running late…">${escapeHtml(draft.body)}</textarea>
+          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="${isHelpRequest(activity) ? 'Ask a question or share how you can help…' : "Say hi, let them know you're coming, or share if you're running late…"}">${escapeHtml(draft.body)}</textarea>
           <button type="submit" class="btn btn-primary btn-sm comment-send-btn" id="comment-send">Send</button>
         </div>
         <p id="comment-send-error" class="hint comments-error hidden" role="alert"></p>
@@ -112,14 +113,15 @@ export async function renderComments(container, ctx) {
     const flexMode = getFlexibleTimeMode(activity);
     const tile = getActivityTimeTile(activity);
     const isHost = Boolean(user && activity.creator_id === user.id);
+    const intent = getActivityIntentLabels(activity);
     const isJoined = Boolean(joined());
     const currentActivity = isCurrentActivity(activity);
-    const canJoin = currentActivity && !isJoined;
+    const canJoin = currentActivity && !isJoined && !(intent.isHelp && isHost);
     const unlimited = isUnlimitedGroupSize(activity.max_people);
     const full = !unlimited && activity.participant_count >= activity.max_people;
     const spotsLeft = unlimited ? Infinity : Math.max(0, (activity.max_people || 0) - (activity.participant_count || 0));
-    const joinedCountText = unlimited ? `${activity.participant_count} going` : `${activity.participant_count}/${activity.max_people} joined`;
-    const capacityLabel = formatGroupCapacityLabel({ count: activity.participant_count, max: activity.max_people });
+    const joinedCountText = intent.isHelp ? formatParticipationLabel(activity, { showNeeded: false }) : (unlimited ? `${activity.participant_count} going` : `${activity.participant_count}/${activity.max_people} joined`);
+    const capacityLabel = intent.isHelp ? formatParticipationLabel(activity) : formatGroupCapacityLabel({ count: activity.participant_count, max: activity.max_people });
     const startsSoon = currentActivity && !flexMode ? (activityStart(activity) <= Date.now() ? 'Happening now' : formatStartsSoon(activity)) : '';
     const dateSubLine = flexMode === 'today'
       ? 'Any time today · settle time in comments'
@@ -133,9 +135,9 @@ export async function renderComments(container, ctx) {
               ? `Any time · ${formatFriendlyDate(activity.activity_date)} · settle time in comments`
               : formatFriendlyDate(activity.activity_date);
     const statusPill = isHost
-      ? '<span class="card-status-pill card-status-hosting">Hosting</span>'
+      ? `<span class="card-status-pill card-status-hosting">${intent.isHelp ? intent.hostRole : 'Hosting'}</span>`
       : isJoined
-        ? '<span class="card-status-pill card-status-joined"><span aria-hidden="true">✓</span> Joined</span>'
+        ? `<span class="card-status-pill card-status-joined"><span aria-hidden="true">✓</span> ${intent.joined}</span>`
         : !currentActivity
           ? '<span class="pill pill-xs pill-neutral">Ended</span>'
           : full
@@ -153,7 +155,7 @@ export async function renderComments(container, ctx) {
     const spotRow = spotLine || links.length
       ? `<div class="card-spot-row">${spotLine ? `<p class="card-meta compact-copy">${escapeHtml(spotLine)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
       : '';
-    const cats = (activity.categories?.length ? activity.categories : [activity.category]).filter(Boolean);
+    const cats = visibleActivityCategories(activity);
     const practical = getActivityPracticalMeta(cats);
     const detailFacts = practical.summaryParts.join(' · ');
     const activityCard = container.querySelector('#comments-activity');
@@ -168,14 +170,14 @@ export async function renderComments(container, ctx) {
           <span class="booking-time-end">${escapeHtml(tile.bottom)}</span>
         </div>
         <div class="activity-detail-head-copy">
-          <div class="meetup-badges-row">${statusPill}${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}</div>
+          <div class="meetup-badges-row">${intent.isHelp ? `<span class="pill pill-xs tone-pink">${HELP_REQUEST_TAG}</span>` : ''}${statusPill}${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}</div>
           <h1 class="activity-detail-title">${escapeHtml(activity.title)}</h1>
           <p class="card-meta compact-copy">${escapeHtml(dateSubLine)}</p>
         </div>
         ${user ? `<details class="comment-menu"><summary aria-label="Activity options">${MORE_ICON}</summary>
           <div class="comment-actions">
             <button type="button" class="btn-link" id="comments-mute">${muted ? 'Unmute notifications' : 'Mute notifications'}</button>
-            ${isJoined ? '<button type="button" class="btn-link" id="comments-leave">Leave activity</button>' : ''}
+            ${isJoined && !(intent.isHelp && isHost) ? `<button type="button" class="btn-link" id="comments-leave">${intent.leave}</button>` : ''}
           </div></details>` : '<span></span>'}
       </div>
       ${spotRow}
@@ -186,14 +188,14 @@ export async function renderComments(container, ctx) {
         ? `<div class="card-joined-block">
             <div class="card-joined-heading">${joinedCountText}</div>
             <div class="card-joined-list">
-              ${activePeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.display_name || 'Member', 'xs')}<span class="joined-person-name">${escapeHtml(p.display_name || 'Member')}${user && p.user_id === user.id ? ' (You)' : ''}</span>${p.user_id === activity.creator_id ? '<span class="joined-host-tag">Host</span>' : ''}</span>`).join('')}
+              ${activePeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.display_name || 'Member', 'xs')}<span class="joined-person-name">${escapeHtml(p.display_name || 'Member')}${user && p.user_id === user.id ? ' (You)' : ''}</span>${p.user_id === activity.creator_id ? `<span class="joined-host-tag">${intent.hostRole}</span>` : ''}</span>`).join('')}
             </div>
           </div>`
-        : `<div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">Hosted by <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${joinedCountText}</span></div>`}
-      ${isJoined ? `<div class="detail-joined-bar"><span class="detail-joined-note">You’re going to this meetup</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
-        canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? 'Activity full' : 'Join activity'}</button>` : '<span class="pill pill-neutral">Activity ended</span>'}
+        : `<div class="host-chip">${renderAvatar(activity.host_name || 'Member', 'xs')}<span class="hint compact-copy">${intent.host} <strong>${escapeHtml(activity.host_name || 'a member')}</strong> · ${joinedCountText}</span></div>`}
+      ${isJoined ? `<div class="detail-joined-bar"><span class="detail-joined-note">${intent.isHelp ? (isHost ? 'Your help request' : intent.joined) : 'You’re going to this meetup'}</span><button type="button" id="comments-meetup" class="btn btn-outline btn-sm">View meetup</button></div>` :
+        canJoin ? `<button type="button" id="comments-join" class="btn btn-primary btn-full" ${full ? 'disabled' : ''}>${full ? (intent.isHelp ? 'Request full' : 'Activity full') : (intent.isHelp ? intent.join : 'Join activity')}</button>` : `<span class="pill pill-neutral">${intent.isHelp ? 'Request ended' : 'Activity ended'}</span>`}
       <div class="detail-actions-bar">
-        <div class="content-actions">${user ? `<button type="button" class="btn btn-outline btn-sm" id="comments-focus">Comment</button>` : ''}<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="comments-share">${SHARE_ICON}<span>Share invite</span></button>${user ? renderActivityOwnerActions(activity, user.id) : ''}${!isHost ? '<button type="button" class="btn-link report-action-link" data-comments-report-activity>Report / Block</button>' : ''}</div>
+        <div class="content-actions">${user ? `<button type="button" class="btn btn-outline btn-sm" id="comments-focus">${intent.isHelp ? intent.comment : 'Comment'}</button>` : ''}<button type="button" class="btn btn-outline btn-sm inline-icon-btn" id="comments-share">${SHARE_ICON}<span>Share invite</span></button>${user ? renderActivityOwnerActions(activity, user.id) : ''}${!isHost ? '<button type="button" class="btn-link report-action-link" data-comments-report-activity>Report / Block</button>' : ''}</div>
         ${renderActivityLike(activity)}
       </div>`;
     bindActivityLike(container.querySelector('[data-like-activity]'), activity, user, ctx, { from: returnTab });
@@ -218,7 +220,7 @@ export async function renderComments(container, ctx) {
       try {
         await store.joinActivity(activityId);
         if (!current()) return;
-        ctx.showToast('You’re in! Say hi in comments below.');
+        ctx.showToast(`${intent.confirmTitle} Say hi in comments below.`);
         Promise.resolve(ctx.onJoined?.()).catch(() => {});
         await refreshActivity();
         const input = container.querySelector('#comment-body');
@@ -226,7 +228,7 @@ export async function renderComments(container, ctx) {
         input?.focus({ preventScroll: true });
       } catch (err) {
         if (!current()) return;
-        ctx.showToast(err.message || 'Could not join activity.', true);
+        ctx.showToast(err.message || (intent.isHelp ? 'Could not offer your help.' : 'Could not join activity.'), true);
         joinButton.disabled = false;
       }
     };
@@ -247,7 +249,7 @@ export async function renderComments(container, ctx) {
     };
     const leaveButton = container.querySelector('#comments-leave');
     if (leaveButton) leaveButton.onclick = () => {
-      ctx.showModal(`<h3 class="modal-title">Leave activity?</h3><div class="row-between"><button type="button" id="comment-leave-cancel" class="btn btn-outline">Stay</button><button type="button" id="comment-leave-confirm" class="btn btn-primary">Leave</button></div>`);
+      ctx.showModal(`<h3 class="modal-title">${intent.isHelp ? 'Cancel your help?' : 'Leave activity?'}</h3><div class="row-between"><button type="button" id="comment-leave-cancel" class="btn btn-outline">${intent.isHelp ? 'Keep helping' : 'Stay'}</button><button type="button" id="comment-leave-confirm" class="btn btn-primary">${intent.isHelp ? intent.leave : 'Leave'}</button></div>`);
       document.getElementById('comment-leave-cancel').onclick = ctx.closeModal;
       document.getElementById('comment-leave-confirm').onclick = async event => {
         event.currentTarget.disabled = true;
@@ -255,11 +257,11 @@ export async function renderComments(container, ctx) {
           await store.leaveActivity(activityId);
           ctx.closeModal();
           if (!current()) return;
-          ctx.showToast('You left the activity.');
+          ctx.showToast(intent.isHelp ? 'You cancelled your help.' : 'You left the activity.');
           await refreshActivity();
         } catch (err) {
           if (!current()) return;
-          ctx.showToast(err.message || 'Could not leave activity.', true);
+          ctx.showToast(err.message || (intent.isHelp ? 'Could not cancel your help.' : 'Could not leave activity.'), true);
           const button = document.getElementById('comment-leave-confirm');
           if (button) button.disabled = false;
         }
@@ -387,7 +389,7 @@ export async function renderComments(container, ctx) {
       const liked = Boolean(row.liked_by_me);
       const likeCount = Number(row.like_count) || 0;
       return `<article class="card stack-sm comment-entry${own ? ' comment-entry-own' : ''}${isReply ? ' comment-reply-entry' : ''}" data-comment-id="${escapeHtml(row.id)}">
-        <div class="comments-header"><div class="comment-meta">${renderAvatar(row.display_name || 'Member', 'sm')}<strong>${escapeHtml(row.display_name || 'Member')}</strong>${isAuthorHost ? '<span class="joined-host-tag">Host</span>' : ''}
+        <div class="comments-header"><div class="comment-meta">${renderAvatar(row.display_name || 'Member', 'sm')}<strong>${escapeHtml(row.display_name || 'Member')}</strong>${isAuthorHost ? `<span class="joined-host-tag">${getActivityIntentLabels(activity).hostRole}</span>` : ''}
           <time class="hint" datetime="${escapeHtml(row.created_at)}">${escapeHtml(commentTime(row.created_at))}${row.updated_at && row.updated_at !== row.created_at ? ' · edited' : ''}</time></div>
           <details class="comment-menu"><summary aria-label="Comment options for ${escapeHtml(row.display_name || 'Member')}">${MORE_ICON}</summary><div class="comment-actions">
             ${own ? `<button type="button" class="btn-link" data-comment-edit="${escapeHtml(row.id)}">Edit</button><button type="button" class="btn-link" data-comment-delete="${escapeHtml(row.id)}">Delete</button>` : `<button type="button" class="btn-link" data-comment-report="${escapeHtml(row.id)}">Report / Block</button>`}

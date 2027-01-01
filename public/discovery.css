@@ -1,0 +1,200 @@
+/* Activities discovery: stable shortcuts and a compact, readable card summary. */
+.discovery-view {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+
+.discovery-view .explore-top-row { margin-bottom: 1px; }
+.discovery-view .section-heading { margin: 0; }
+.discovery-view .explore-area-chip { box-shadow: none; }
+.discovery-view .explore-create-btn { min-height: 40px; }
+.discovery-search { margin: 0; }
+.discovery-search .search-input {
+  min-height: 48px;
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: none;
+  font-size: 1rem;
+}
+
+.discovery-interests {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.discovery-interest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: .79rem;
+  line-height: 1.2;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: box-shadow .12s ease;
+}
+/* Tinted shortcuts inherit the shared tone palette, including their borders. */
+.discovery-interest-all,
+.discovery-more-button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.discovery-interest.is-active {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  font-weight: 750;
+}
+.discovery-interest-all.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+  box-shadow: none;
+}
+.discovery-interest:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.discovery-more-button[aria-expanded="true"],
+.discovery-more-button.has-selection {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.discovery-more-button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.discovery-more-interests {
+  margin-top: -4px;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .58);
+}
+.discovery-more-interests.hidden { display: none; }
+
+.discovery-view .explore-quick-bar {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+  padding-top: 2px;
+}
+.discovery-view .explore-day-strip {
+  display: contents;
+  overflow: visible;
+}
+.discovery-view .explore-day-chip,
+.discovery-view .explore-filters-btn {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: .76rem;
+  box-shadow: none;
+}
+.discovery-view .explore-filters-panel { margin: 0; }
+.discovery-view .explore-active-chips { margin: 0; gap: 6px; }
+.discovery-view .active-filters-bar { margin: 0; }
+.discovery-view .date-group-heading { margin-top: 5px; }
+
+.discovery-view .discovery-card {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 1px 3px rgba(31, 41, 35, .035);
+}
+.discovery-view .discovery-card:hover { transform: none; }
+.discovery-card > .discovery-card-summary {
+  display: block;
+  padding: 0;
+}
+.discovery-card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 15px 32px 13px 12px;
+  min-width: 0;
+}
+.discovery-card .booking-time {
+  flex: 0 0 51px;
+  min-width: 0;
+  padding: 8px 4px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.discovery-card .booking-body { flex: 1; min-width: 0; gap: 5px; }
+.discovery-card .booking-title {
+  font-size: 1.02rem;
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -.16px;
+  overflow-wrap: anywhere;
+}
+.discovery-card .booking-spot { font-size: .77rem; line-height: 1.4; }
+.discovery-card[open] .booking-spot { white-space: normal; overflow-wrap: anywhere; }
+.discovery-card-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+.discovery-card-tags .pill { font-size: .7rem; max-width: 100%; overflow-wrap: anywhere; }
+.discovery-cost,
+.discovery-new,
+.discovery-soon { font-size: .71rem; line-height: 1.3; color: var(--text-muted); }
+.discovery-new { color: var(--primary); font-weight: 650; }
+.discovery-soon { color: var(--accent-ink); font-weight: 650; }
+.discovery-help-label { font-size: .69rem; font-weight: 750; color: #7E2E51; line-height: 1.3; }
+.discovery-host-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: .74rem;
+  line-height: 1.4;
+}
+.discovery-host {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.discovery-host > span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.discovery-host .avatar { flex-shrink: 0; }
+.discovery-host strong { font-weight: 650; color: var(--text); }
+.discovery-capacity { white-space: nowrap; color: var(--primary); font-weight: 650; }
+.discovery-membership {
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: .68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.discovery-card .card-description { margin: 0; }
+.discovery-card .discovery-map-link { display: flex; }
+.discovery-card .card-tags { margin-top: 3px; }
+.discovery-card .content-actions { gap: 7px; }
+
+@media (max-width: 360px) {
+  .discovery-view { gap: 12px; }
+  .discovery-view .explore-title-group { gap: 6px; }
+  .discovery-view .explore-area-chip { max-width: 105px; }
+  .discovery-interest { padding: 8px 10px; font-size: .77rem; }
+  .discovery-card-main { gap: 9px; padding-left: 10px; padding-right: 28px; }
+  .discovery-card .booking-time { flex-basis: 48px; }
+  .discovery-card .booking-title { font-size: .98rem; }
+  .discovery-host-row { padding-right: 10px; padding-left: 10px; }
+}
+
+@media (pointer: coarse) {
+  .discovery-interest,
+  .discovery-view .explore-day-chip,
+  .discovery-view .explore-filters-btn { min-height: 44px; }
+}

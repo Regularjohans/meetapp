@@ -2,6 +2,7 @@ import { escapeHtml, formatFriendlyDate } from '../constants.js';
 import { buildActivityUrl, buildPostUrl } from '../activity-links.js';
 import { UNLIMITED_GROUP_SIZE, formatActivitySchedule, getFlexibleTimeMode, isUnlimitedGroupSize } from '../activity-order.js';
 import { store } from '../store.js';
+import { formatParticipationLabel, isHelpRequest } from '../activity-intent.js';
 
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
 export const MAP_PIN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
@@ -210,8 +211,8 @@ export function buildShareActivityMessage(activity, formatFriendly = formatFrien
     title,
     when ? `📅 ${when}` : '',
     place ? `📍 ${place}` : '',
-    spotsLine,
-    'Wanna join?',
+    isHelpRequest(activity) ? `👥 ${formatParticipationLabel(activity)}` : spotsLine,
+    isHelpRequest(activity) ? 'Can you lend a hand?' : 'Wanna join?',
   ].filter(Boolean).join('\n');
 }
 
@@ -278,7 +279,7 @@ export async function shareApp(ctx) {
 export function renderActivityOwnerActions(activity, userId, { showDelete = true } = {}) {
   if (!userId || activity.creator_id !== userId) return '';
   return `<button type="button" class="btn btn-outline btn-sm" data-edit-activity="${escapeHtml(activity.id)}">Edit</button>
-    ${showDelete ? `<button type="button" class="btn btn-danger-outline btn-sm" data-delete-activity="${escapeHtml(activity.id)}">Delete</button>` : ''}`;
+    ${showDelete ? `<button type="button" class="btn btn-danger-outline btn-sm" data-delete-activity="${escapeHtml(activity.id)}">${isHelpRequest(activity) ? 'Delete request' : 'Delete'}</button>` : ''}`;
 }
 
 export function bindActivityOwnerActions(container, activities, user, ctx, { from = 'explore', onDeleted } = {}) {
@@ -292,13 +293,14 @@ export function bindActivityOwnerActions(container, activities, user, ctx, { fro
     button.onclick = () => {
       const activity = owned(button.dataset.deleteActivity);
       if (!activity || !button.isConnected) return;
+      const noun = isHelpRequest(activity) ? 'request' : 'activity';
       ctx.showModal(`<div class="stack-md" id="delete-activity-dialog">
-        <h3 class="modal-title">Delete activity?</h3>
-        <p class="compact-copy">This removes the activity from Activities and Meetups. Shared posts stay in Posts.</p>
+        <h3 class="modal-title">Delete ${noun}?</h3>
+        <p class="compact-copy">This removes the ${noun} from Activities and Meetups. Shared posts stay in Posts.</p>
         <p class="card-danger compact-copy hidden" role="alert" data-delete-error></p>
         <div class="row-wrap">
           <button type="button" class="btn btn-outline" data-delete-cancel>Cancel</button>
-          <button type="button" class="btn btn-danger" data-delete-confirm>Delete activity</button>
+          <button type="button" class="btn btn-danger" data-delete-confirm>Delete ${noun}</button>
         </div>
       </div>`);
       const dialog = document.getElementById('delete-activity-dialog');
@@ -321,7 +323,7 @@ export function bindActivityOwnerActions(container, activities, user, ctx, { fro
           error.classList.remove('hidden');
           deleting = false;
           confirm.disabled = cancel.disabled = false;
-          confirm.textContent = 'Delete activity';
+          confirm.textContent = `Delete ${noun}`;
           return;
         }
         if (dialog.isConnected) ctx.closeModal();

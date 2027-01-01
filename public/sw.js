@@ -1,9 +1,11 @@
-const CACHE_NAME = 'wannajoin-shell-v127';
+const CACHE_NAME = 'wannajoin-shell-v128';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './discovery.css',
+  './help-requests.css',
   './calendar.css',
   './meeting-map.css',
   './assets/auth/google-logo.png',
@@ -27,6 +29,8 @@ const APP_SHELL_ASSETS = [
   './js/constants.js',
   './js/categories.js',
   './js/activity-dictionary.js',
+  './js/activity-intent.js',
+  './js/discovery.js',
   './js/activity-order.js',
   './js/activity-links.js',
   './js/address-search.js',

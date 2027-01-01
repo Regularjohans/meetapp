@@ -4,6 +4,7 @@ import { requestLiveGPS, getDemoGPS } from '../safety.js';
 import { activityStart, formatStartsSoon, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, isUnlimitedGroupSize, partitionMeetups } from '../activity-order.js';
 import { store } from '../store.js';
 import { getCardToneMeta } from '../categories.js';
+import { HELP_REQUEST_TAG, isHelpRequest, getActivityIntentLabels, formatParticipationLabel } from '../activity-intent.js';
 import { openModerationModal } from './moderation-modal.js';
 import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, buildHostAgainParams, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
@@ -183,8 +184,9 @@ export async function renderActive(container, ctx) {
     card?.scrollIntoView({ block: 'start' });
   });
   perform('[data-leave]', async button => {
+    const activity = activities.find(item => item.id === button.dataset.leave);
     await store.leaveActivity(button.dataset.leave);
-    ctx.showToast('You left the meetup.');
+    ctx.showToast(isHelpRequest(activity) ? 'You cancelled your help.' : 'You left the meetup.');
   });
   perform('[data-refresh]', async () => {});
   container.querySelectorAll('[data-end]').forEach(button => {
@@ -264,17 +266,21 @@ export async function renderActive(container, ctx) {
 function meetupCard(a, uid, past = false, expanded = false, canShare = false, post = null, isNextUp = false) {
   const mine = a.my_participation;
   const isHost = Boolean(uid && a.creator_id === uid);
+  const intent = getActivityIntentLabels(a);
   const confirmed = Boolean(mine.met_confirmed_at);
   const activePeople = (a.participants || [])
     .filter(p => !['left', 'walked_away'].includes(p.status))
     .sort((x, y) => Number(y.user_id === a.creator_id) - Number(x.user_id === a.creator_id));
   const others = activePeople.filter(p => p.user_id !== uid);
-  const { label: statusLabel, tone: statusTone } = getMeetupStatusMeta({
+  const { label: meetupStatusLabel, tone: statusTone } = getMeetupStatusMeta({
     past,
     confirmed,
     checkedIn: Boolean(mine.checked_in_at),
     hasOthers: others.length > 0,
   });
+  const statusLabel = intent.isHelp && !others.length && !confirmed && !mine.checked_in_at
+    ? (past ? 'Ended · No helpers joined' : 'Waiting for help')
+    : meetupStatusLabel;
   const flexMode = getFlexibleTimeMode(a);
   const tile = getActivityTimeTile(a);
   const startsSoon = !past && !flexMode ? (activityStart(a) <= Date.now() ? 'Happening now' : formatStartsSoon(a)) : '';
@@ -287,12 +293,12 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     ? confirmed
       ? 'This meetup has ended. Tap Complete meetup when you’re done, or share an experience.'
       : others.length
-        ? 'This activity has ended. You can still confirm you met, comment, or host it again.'
-        : 'This activity ended with no other participants. Try another time below.'
+        ? (intent.isHelp ? 'This request has ended. You can still confirm you met, comment, or ask again.' : 'This activity has ended. You can still confirm you met, comment, or host it again.')
+        : (intent.isHelp ? 'This request ended with no helpers. Try another time below.' : 'This activity ended with no other participants. Try another time below.')
     : confirmed
       ? 'Enjoy your time together. Tap complete when you’re done.'
       : !others.length
-        ? 'Your activity is in Activities. Check back here for anyone who joins.'
+        ? (intent.isHelp ? 'Your request is in Activities. Check back here for anyone who can help.' : 'Your activity is in Activities. Check back here for anyone who joins.')
         : mine.checked_in_at
           ? 'Your check-in is saved. The other person needs to confirm within 10 minutes.'
           : 'When you’re together, tap “We’ve met” to confirm.';
@@ -302,7 +308,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
   const spotRow = placeWithDist || links.length
     ? `<div class="card-spot-row">${placeWithDist ? `<p class="card-meta compact-copy">${escapeHtml(placeWithDist)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
     : '';
-  const joinedHeading = !isUnlimitedGroupSize(a.max_people) ? `${activePeople.length}/${a.max_people} joined` : `${activePeople.length} going`;
+  const joinedHeading = intent.isHelp ? formatParticipationLabel(a, { count: activePeople.length, showNeeded: false }) : (!isUnlimitedGroupSize(a.max_people) ? `${activePeople.length}/${a.max_people} joined` : `${activePeople.length} going`);
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   return `<details class="card compact-card card-tone-${primaryTone}${isNextUp && !past ? ' meetup-next-up' : ''}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
     <summary class="booking-card">
@@ -315,6 +321,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
         <div class="booking-title">${escapeHtml(a.title)}</div>
         <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}${distLabel ? ` · <span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>
         <div class="meetup-badges-row">
+          ${intent.isHelp ? `<span class="pill pill-xs tone-pink">${HELP_REQUEST_TAG}</span>` : ''}
           <span class="pill pill-xs ${statusTone}">${statusLabel}</span>
           ${!isNextUp && startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}
           <span class="meetup-updates-badge hidden" data-comment-badge="${escapeHtml(a.id)}"></span>
@@ -329,12 +336,12 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
       <div class="card-joined-heading">${escapeHtml(joinedHeading)}</div>
       <div class="card-joined-list">
         ${activePeople.map(p => `<div class="row-wrap meetup-participant">
-          <span class="joined-person-chip">${renderAvatar(p.display_name || 'Participant', 'xs')}<span class="joined-person-name">${escapeHtml(p.display_name || 'Participant')}${p.user_id === uid ? ' (You)' : ''}</span>${p.user_id === a.creator_id ? '<span class="joined-host-tag">Host</span>' : ''}${p.met_confirmed_at ? '<span class="meetup-confirmed-tick" aria-label="Confirmed">✓</span>' : p.checked_in_at ? '<span class="hint compact-copy">Checked in</span>' : ''}</span>
+          <span class="joined-person-chip">${renderAvatar(p.display_name || 'Participant', 'xs')}<span class="joined-person-name">${escapeHtml(p.display_name || 'Participant')}${p.user_id === uid ? ' (You)' : ''}</span>${p.user_id === a.creator_id ? `<span class="joined-host-tag">${intent.hostRole}</span>` : ''}${p.met_confirmed_at ? '<span class="meetup-confirmed-tick" aria-label="Confirmed">✓</span>' : p.checked_in_at ? '<span class="hint compact-copy">Checked in</span>' : ''}</span>
           ${p.user_id !== uid ? `<button type="button" class="btn-link" data-block="${escapeHtml(p.user_id)}" data-activity="${escapeHtml(a.id)}" aria-label="Report or block ${escapeHtml(p.display_name || 'participant')}">Report / Block</button>` : ''}
         </div>`).join('')}
       </div>
     </div>` : ''}
-    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${past ? '' : `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>`}${renderActivityOwnerActions(a, uid, { showDelete: a.status !== 'open' })}</div>
+    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">${intent.isHelp ? intent.comment : 'Comment'} <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${past ? '' : `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>`}${renderActivityOwnerActions(a, uid, { showDelete: a.status !== 'open' })}</div>
     <div class="${showCheckIn || showComplete ? 'meetup-checkin-panel ' : ''}stack-sm">
       <p class="meetup-next">${next}</p>
       <div class="row-wrap meetup-confirmation-actions">
@@ -349,12 +356,12 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     </div>
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
-    ${past ? `<div class="host-again-nudge"><span>Ready for round two?</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">Run it again →</button></div>` : ''}
+    ${past ? `<div class="host-again-nudge"><span>${intent.isHelp ? 'Need a hand again?' : 'Ready for round two?'}</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">${intent.isHelp ? 'Ask again →' : 'Run it again →'}</button></div>` : ''}
     <div class="row-between">
       ${a.status === 'open'
         ? (isHost
-            ? `<button type="button" class="btn-link report-action-link" data-delete-activity="${escapeHtml(a.id)}">Cancel activity</button>`
-            : `<button type="button" class="btn-link" data-leave="${escapeHtml(a.id)}">Leave meetup</button>`)
+            ? `<button type="button" class="btn-link report-action-link" data-delete-activity="${escapeHtml(a.id)}">${intent.isHelp ? 'Cancel request' : 'Cancel activity'}</button>`
+            : `<button type="button" class="btn-link" data-leave="${escapeHtml(a.id)}">${intent.isHelp ? intent.leave : 'Leave meetup'}</button>`)
         : `<button type="button" class="btn-link" data-end="${escapeHtml(a.id)}">End meetup early</button>`}
       <button class="btn-link" data-report="${escapeHtml(a.id)}">Report a safety issue</button>
     </div>
@@ -364,9 +371,10 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
 
 function historyCard(a, uid, canShare, post, expanded) {
   const left = ['left', 'walked_away'].includes(a.my_participation.status);
+  const intent = getActivityIntentLabels(a);
   const manageable = ['open', 'active'].includes(a.status) && !left;
   if (manageable) return meetupCard(a, uid, true, expanded, canShare, post);
-  const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? 'Left' : 'Past';
+  const label = a.status === 'completed' ? 'Completed' : a.status === 'ended_early' ? 'Ended early' : left ? (intent.isHelp ? 'Help cancelled' : 'Left') : 'Past';
   const flexMode = getFlexibleTimeMode(a);
   const tile = getActivityTimeTile(a);
   const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'weekend' ? 'Any time this weekend' : flexMode === 'week' ? 'Any time this week' : flexMode === 'month' ? 'Any time this month' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
@@ -386,6 +394,7 @@ function historyCard(a, uid, canShare, post, expanded) {
         <div class="booking-title">${escapeHtml(a.title)}</div>
         <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}</div>
         <div class="meetup-badges-row">
+          ${intent.isHelp ? `<span class="pill pill-xs tone-pink">${HELP_REQUEST_TAG}</span>` : ''}
           <span class="pill pill-xs pill-neutral">${label}${canShare ? ' · Share an experience' : ''}</span>
           <span class="meetup-updates-badge hidden" data-comment-badge="${escapeHtml(a.id)}"></span>
         </div>
@@ -394,10 +403,10 @@ function historyCard(a, uid, canShare, post, expanded) {
     <div class="compact-card-body stack-sm">
     ${spotRow}
     ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
-    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comment <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
+    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">${intent.isHelp ? intent.comment : 'Comment'} <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
-    <div class="host-again-nudge"><span>Had a good time?</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">Run it again →</button></div>
+    <div class="host-again-nudge"><span>${intent.isHelp ? 'Need a hand again?' : 'Had a good time?'}</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">${intent.isHelp ? 'Ask again →' : 'Run it again →'}</button></div>
     </div>
   </details>`;
 }
