@@ -6,7 +6,7 @@ Web **v148** replaces the two introductory lines with one contextual no-match he
 
 Validation: **505/505 automated tests passed**. Isolated DemoStore browser checks at **390 and 320 px** verified the compact card, retained Mountain biking prefill when opening Create, Clear filters restoring the activity list and no horizontal overflow, including a long unbroken search label. The final CSS wrapping fix was rechecked at 320 px. No browser warnings/errors. Responsive browser checks only; no production activity writes. Evidence: `/home/johan/meetapp/outputs/empty-state-walkthrough-2027-01-01/`.
 
-Delivery: tested and ready for website publication. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+Delivery verified: canonical **`982d843`**, public **`4f218ac`**, [Pages run `53208550733`](https://github.com/Regularjohans/wannajoin/actions/runs/53208550733) succeeded. All **four deployed web files** match the tested commit byte-for-byte. The live Codex browser was refreshed to v148 and the compact card was visually verified; mobile screenshot saved as `after-live-390.jpg`. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
 
 ## Inline comments and precise category filtering — 1 January 2027
 
