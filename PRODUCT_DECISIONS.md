@@ -10,6 +10,8 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 
 **First-use direction, 1 January 2027:** prioritize “There’s something here for me” and “I can make something happen today.” Browsing, joining and creating should connect naturally across companionship, fun, exercise, creativity and helping others. Do not make people identify as lonely or choose a personal problem before browsing. If a suitable plan is missing, Create should preserve their selected activity/search and day or flexible window; the plan stays editable and nothing is posted automatically. Keep the invitation positive and starter ideas varied. Early Oslo supply can come from Johan, a few dependable hosts and ordinary users together; this is a launch approach, not a new host-management feature.
 
+**Plan-first confidence, 1 January 2027:** lead with the activity and its practical details, then who is hosting and going. Doing things with people you have not met before in public places is a core part of Wanna Join. Coming alone and meeting new friends should feel natural in the design and tone. Keep information simple and guide remaining questions to the existing shared comments. This sets the presentation priority; it does not add mandatory introductions, extra onboarding or a new venue restriction.
+
 ## Navigation and sign-in
 
 - Three main tabs: **Activities**, **Meetups**, **Posts**. Profile stays at the top.
