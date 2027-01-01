@@ -3010,11 +3010,11 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   overflow-y: auto;
   max-height: 120px;
 }
-.activity-like { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 44px; padding: 6px 10px; border: 1px solid transparent; background: transparent; color: var(--text-muted); border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+.activity-like { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 44px; padding: 6px 10px; border: 1px solid transparent; background: transparent; color: var(--text-muted); border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; transition: none; box-shadow: none; -webkit-tap-highlight-color: transparent; }
 .activity-like svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-.activity-like[aria-pressed="true"] { background: #FFF1F5; border-color: rgba(196, 36, 102, .26); color: #C42466; font-weight: 600; }
-.activity-like[aria-pressed="true"] svg { fill: currentColor; }
-.activity-like:disabled, .activity-like[aria-disabled="true"] { opacity: .5; cursor: wait; }
+.activity-like[aria-pressed="true"] svg { color: var(--like-heart-color, currentColor); fill: currentColor; }
+.booking-card:has(.activity-like:active) { transform: none; transition: none; }
+.activity-like:disabled, .activity-like[aria-disabled="true"] { cursor: wait; }
 
 @keyframes skeleton-shimmer {
   0% { background-position: 200% 0; }
