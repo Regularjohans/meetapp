@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Web dictionary delivery — 1 January 2027
+
+Johan requested Bruce and similar apps' sports/activities in the activity dictionary. Web shell **v127** adds **63 discoverable choices** and search aliases, covering Bruce's public activity categories plus relevant ClassPass/Meetup activities and Timeleft social formats. Full scope and source mappings: `ACTIVITY_DICTIONARY_SOURCES.md`. The original 319-category storage catalog and ordering stay unchanged; additional choices use the existing custom-tag path. No backend/schema/MCP deployment, native version bump or store action occurred. **Android 23 / iOS 24 remain frozen.** The separate discovery-layout preview remains unmerged.
+
+All **348 unit tests pass**, including eleven dictionary tests for aliases, tones, picker coverage, storage/casing, filtering and notification limits. An unrelated fixed-date test was made deterministic after January 1 exposed its reliance on the current day. Isolated browser checks verified create/edit/reload/filter with Songwriting, Workshop and Free, Norwegian search, historical lowercase tag selection/removal, and 320/390 px layout. No real user data was written; this is not physical-device testing.
+
+Delivery: canonical implementation **`c7dc373`**, public commit **`13c583a`**, [Pages run `53155182482`](https://github.com/Regularjohans/wannajoin/actions/runs/53155182482) succeeded. All **eight deployed web files** match tested source byte-for-byte. Evidence: `/home/johan/meetapp/outputs/activity-dictionary-2027-01-01/`. Store review states were not rechecked; the latest verified checkpoint follows. No scheduled monitoring was created.
+
 ## Latest read-only checkpoint — 31 December 2026
 
 Johan resumed the project after the web v126 cleanup. The current app changes remain website-only; submitted native builds **Android 23 / iOS 24** are unchanged.
