@@ -6,7 +6,7 @@ Web **v144** removes the Saved filter and its state/count/chip/empty-state/style
 
 Validation: **485/485 automated tests passed**, including four focused like-action tests covering click cancellation, single pending request, server counts/pressed state, failure/retry and signed-out routing without a like write. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified no Saved controls, one visible heart per closed/open card, 44 px heart targets, colored liked state, click/Enter/Space without toggling the card, retained focus, reload persistence, category filtering and clear, joined-card/comments layout and roundtrip consistency with the shared activity details. A liked-only plan was absent from Calendar; after joining the same local test plan it appeared as Joined. No horizontal overflow or browser warnings/errors. These are responsive browser checks, not physical-device tests; only local demo data changed. Evidence: `/home/johan/meetapp/outputs/web-visible-likes-2027-01-01/`.
 
-Delivery pending verification. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+Delivery verified: canonical **`ca94102`**, public **`8f1e1b7`**, [Pages run `53193983864`](https://github.com/Regularjohans/wannajoin/actions/runs/53193983864) succeeded. All **five deployed web files** match the tested commit byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
 
 ## Collapsed filters and first-visit tour — 1 January 2027
 
