@@ -2754,6 +2754,18 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .activity-conversation-link:hover{background:#DFEBE2}
 .activity-conversation-link:focus-visible{outline:2px solid var(--primary);outline-offset:-3px}
 .activity-conversation-link>.icon-svg{width:22px;height:22px;flex-shrink:0}
+/* Expanded meetups keep coordination above their secondary actions. */
+[data-meetup-conversation-slot]>.activity-conversation-link{border:1px solid rgba(45,90,61,.16);border-radius:var(--radius-sm)}
+.meetup-options{min-width:0}
+.meetup-options>summary{display:flex;align-items:center;gap:8px;width:fit-content;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit;font-size:.85rem;font-weight:600;color:var(--text-muted);background:var(--surface);cursor:pointer;list-style:none}
+.meetup-options>summary::-webkit-details-marker{display:none}
+.meetup-options>summary>span{font-size:1.3rem;line-height:1}
+.meetup-options>summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.meetup-options[open]>summary{color:var(--primary);border-color:var(--primary)}
+.meetup-options-list{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface)}
+.meetup-options-list>button{justify-content:flex-start;width:100%;min-height:44px;padding:10px;border:0;border-radius:6px;background:transparent;box-shadow:none;text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:.85rem}
+.meetup-options-list>button:hover{background:var(--primary-soft)}
+.meetup-report-action{align-self:flex-start;min-height:44px}
 .activity-conversation-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:1px}
 .activity-conversation-copy strong{font-size:.9rem}
 .activity-conversation-copy>span{font-size:.76rem;color:var(--text-muted)}

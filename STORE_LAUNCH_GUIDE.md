@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Simpler Meetup actions — 1 January 2027
+
+Web **v146** makes the existing dedicated conversation the obvious next action: one **Comments — Plan together here** button sits beneath participants when a meetup is expanded and remains available beneath the collapsed summary. The same DOM node carries its unread badge and existing focused-comments navigation. An in-flow **Options** menu groups Share invite, Add to phone calendar, Leave meetup and applicable host Edit/Cancel or End early controls, using their existing handlers and eligibility. Reporting, confirmation/Refresh, map links and past/cancelled restrictions are preserved. Menus have 44 px targets, keyboard activation, Escape/focus restoration, outside-click dismissal and cleanup on navigation. No clipped overlay or new chat screen.
+
+Validation: **492/492 automated tests passed**, including five new role/state regressions (20/20 focused Meetup/Help tests). Isolated DemoStore browser checks at **320 / 390 / 836 px** verified one visible Comments action in collapsed/expanded cards, dedicated conversation/composer and View meetup roundtrip, keyboard open/Escape/focus, secondary-action visibility, actual calendar export, leaving/rejoining, manual refresh and past conversation access. Outside dismissal runs on click, preventing an open in-flow menu from moving Report before its tap completes; the one-tap report dialog check passed without submission. No horizontal overflow or browser warnings/errors. Responsive browser checks only; local demo data only. Evidence: `/home/johan/meetapp/outputs/web-meetup-options-2027-01-01/`.
+
+Delivery pending. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+
 ## Heart-only random like colors — 1 January 2027
 
 Web **v145** gives each successful new activity like a random hue across the full color spectrum, kept in bounded local cosmetic memory so re-rendering and reload do not reshuffle it. Unlike restores the neutral outline; re-like chooses a visibly different hue. Only the heart fill/stroke changes: the count stays neutral, the background and border stay transparent, and there is no animation, pending fade, tap flash or parent-card press scaling. Existing 44 px targets, keyboard focus, accessible pressed/pending states and like counts remain intact. View meetup already opens Meetups with the requested activity expanded, including its location, details and comments entry; that route was verified and left unchanged.

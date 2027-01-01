@@ -13,12 +13,15 @@ let refreshTimer = null;
 let activeGeneration = 0;
 let rendering = false;
 let busy = false;
+let meetupActionsController = null;
 const dismissed = new Set();
 const errors = new Map();
 const collapsedSections = new Set();
 
 export function cleanupActiveResources() {
   activeGeneration++;
+  meetupActionsController?.abort();
+  meetupActionsController = null;
   clearInterval(refreshTimer);
   refreshTimer = null;
 }
@@ -80,6 +83,7 @@ export async function renderActive(container, ctx) {
         ${history.length ? history.map(a => historyCard(a, user.id, canShare(a), myPost(a), expanded.has(a.id) || errors.has(a.id))).join('') : '<p class="hint compact-copy">Your past meetups will appear here.</p>'}
       </div>
     </details>`;
+  bindMeetupPresentation(container);
   const upcomingEl = container.querySelector('#upcoming-meetups');
   upcomingEl?.addEventListener('toggle', () => {
     if (upcomingEl.open) collapsedSections.delete('upcoming');
@@ -264,9 +268,50 @@ export async function renderActive(container, ctx) {
   }, 10000);
 }
 
+function bindMeetupPresentation(container) {
+  meetupActionsController = new AbortController();
+  const { signal } = meetupActionsController;
+  const menus = [...container.querySelectorAll('.meetup-options')];
+  const closeMenu = (menu, restoreFocus = false) => {
+    menu.open = false;
+    if (restoreFocus) menu.querySelector('summary').focus({ preventScroll: true });
+  };
+  // Keep one conversation button and its unread badge in the useful position.
+  container.querySelectorAll('[data-meetup-conversation]').forEach(wrapper => {
+    const card = wrapper.querySelector('details.compact-card');
+    const link = wrapper.querySelector('[data-comments]');
+    const slot = wrapper.querySelector('[data-meetup-conversation-slot]');
+    const positionComments = () => {
+      const destination = card.open ? slot : wrapper;
+      if (link.parentElement !== destination) destination.append(link);
+      if (!card.open) card.querySelectorAll('.meetup-options').forEach(menu => closeMenu(menu));
+    };
+    card.addEventListener('toggle', positionComments, { signal });
+    positionComments();
+  });
+  menus.forEach(menu => {
+    menu.addEventListener('toggle', () => {
+      if (menu.open) menus.filter(other => other !== menu).forEach(other => closeMenu(other));
+    }, { signal });
+    // Close before the existing action handler opens a modal or navigates.
+    menu.addEventListener('click', event => {
+      if (event.target.closest('button')) closeMenu(menu, true);
+    }, { capture: true, signal });
+  });
+  document.addEventListener('click', event => {
+    menus.filter(menu => menu.open && !menu.contains(event.target)).forEach(menu => closeMenu(menu));
+  }, { signal });
+  document.addEventListener('keydown', event => {
+    const menu = menus.find(item => item.open);
+    if (event.key !== 'Escape' || !menu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu(menu, true);
+  }, { capture: true, signal });
+}
+
 function meetupCard(a, uid, past = false, expanded = false, canShare = false, post = null, isNextUp = false) {
   const mine = a.my_participation;
-  const isHost = Boolean(uid && a.creator_id === uid);
   const intent = getActivityIntentLabels(a);
   const confirmed = Boolean(mine.met_confirmed_at);
   const activePeople = (a.participants || [])
@@ -305,13 +350,13 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
           : 'When you’re together, tap “We’ve met” to confirm.';
   const showCheckIn = !confirmed && others.length > 0;
   const showComplete = a.status === 'active' && confirmed;
-  const links = [renderOpenInMapsLink(a), !past ? renderAddToCalendarButton(a) : ''].filter(Boolean);
+  const links = [renderOpenInMapsLink(a)].filter(Boolean);
   const spotRow = placeWithDist || links.length
     ? `<div class="card-spot-row">${placeWithDist ? `<p class="card-meta compact-copy">${escapeHtml(placeWithDist)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
     : '';
   const joinedHeading = intent.isHelp ? formatParticipationLabel(a, { count: activePeople.length, showNeeded: false }) : (!isUnlimitedGroupSize(a.max_people) ? `${activePeople.length}/${a.max_people} joined` : `${activePeople.length} going`);
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
-  return `${past ? '' : '<article class="conversation-card">'}<details class="card compact-card card-tone-${primaryTone}${isNextUp && !past ? ' meetup-next-up' : ''}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
+  return `<article class="conversation-card" data-meetup-conversation><details class="card compact-card card-tone-${primaryTone}${isNextUp && !past ? ' meetup-next-up' : ''}" data-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${past ? `data-history-meetup="${escapeHtml(a.id)}"` : ''} ${expanded ? 'open' : ''}>
     <summary class="booking-card">
       <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
         <span class="booking-time-start">${escapeHtml(tile.top)}</span>
@@ -342,7 +387,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
         </div>`).join('')}
       </div>
     </div>` : ''}
-    <div class="content-actions">${past ? `<button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">Comments <span class="conversation-unread hidden" data-conversation-unread="${escapeHtml(a.id)}"></span></button>` : ''}${past ? '' : `<button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>`}${renderActivityOwnerActions(a, uid)}</div>
+    <div data-meetup-conversation-slot></div>
     <div class="${showCheckIn || showComplete ? 'meetup-checkin-panel ' : ''}stack-sm">
       <p class="meetup-next">${next}</p>
       <div class="row-wrap meetup-confirmation-actions">
@@ -358,14 +403,10 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
     ${past ? `<div class="host-again-nudge"><span>${intent.isHelp ? 'Need a hand again?' : 'Ready for round two?'}</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">${intent.isHelp ? 'Ask again →' : 'Run it again →'}</button></div>` : ''}
-    <div class="row-between">
-      ${a.status === 'open'
-        ? (isHost ? '' : `<button type="button" class="btn-link" data-leave="${escapeHtml(a.id)}">${intent.isHelp ? intent.leave : 'Leave meetup'}</button>`)
-        : `<button type="button" class="btn-link" data-end="${escapeHtml(a.id)}">End meetup early</button>`}
-      <button class="btn-link" data-report="${escapeHtml(a.id)}">Report a safety issue</button>
+    ${renderMeetupOptions(a, uid, { past })}
+    <button type="button" class="btn-link meetup-report-action" data-report="${escapeHtml(a.id)}">Report a safety issue</button>
     </div>
-    </div>
-  </details>${past ? '' : `${renderActivityConversationLink(a)}</article>`}`;
+  </details>${renderActivityConversationLink(a)}</article>`;
 }
 
 function historyCard(a, uid, canShare, post, expanded) {
@@ -385,7 +426,7 @@ function historyCard(a, uid, canShare, post, expanded) {
     ? `<div class="card-spot-row">${place ? `<p class="card-meta compact-copy">${escapeHtml(place)}</p>` : '<span></span>'}<div class="inline-action-links">${mapLink}</div></div>`
     : '';
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
-  return `<details class="card compact-card history-entry card-tone-${primaryTone}" data-history-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
+  return `<article class="conversation-card" data-meetup-conversation><details class="card compact-card history-entry card-tone-${primaryTone}" data-history-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
     <summary class="booking-card">
       <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
         <span class="booking-time-start">${escapeHtml(tile.top)}</span>
@@ -405,12 +446,13 @@ function historyCard(a, uid, canShare, post, expanded) {
     ${renderCancellationNotice(a)}
     ${spotRow}
     ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
-    <div class="content-actions"><button type="button" class="btn btn-outline btn-sm" data-comments="${escapeHtml(a.id)}">${intent.isHelp ? intent.comment : 'Comment'} <span class="comment-unread hidden" data-comment-count="${escapeHtml(a.id)}"></span></button>${renderActivityOwnerActions(a, uid)}</div>
+    <div data-meetup-conversation-slot></div>
+    ${renderMeetupOptions(a, uid, { history: true })}
     ${canShare ? shareCard(a) : ''}
     ${post ? `<button type="button" class="btn btn-outline btn-sm" data-view-post="${escapeHtml(post.id)}">View your post</button>` : ''}
     ${!cancelled || a.creator_id === uid ? `<div class="host-again-nudge"><span>${cancelled ? 'Try another time?' : intent.isHelp ? 'Need a hand again?' : 'Had a good time?'}</span><button type="button" class="btn-link host-again-link" data-host-again="${escapeHtml(a.id)}">${cancelled ? 'Plan it again →' : intent.isHelp ? 'Ask again →' : 'Run it again →'}</button></div>` : ''}
     </div>
-  </details>`;
+  </details>${renderActivityConversationLink(a)}</article>`;
 }
 
 function shareCard(a) {
@@ -423,4 +465,22 @@ function shareCard(a) {
         <button type="button" class="btn btn-outline" data-skip="${escapeHtml(a.id)}">Not now</button>
       </form>
     </div></details>`;
+}
+
+function renderMeetupOptions(a, uid, { past = false, history = false } = {}) {
+  const intent = getActivityIntentLabels(a);
+  const isHost = a.creator_id === uid;
+  const leave = history ? '' : a.status === 'open'
+    ? (isHost ? '' : `<button type="button" class="btn-link" data-leave="${escapeHtml(a.id)}">${intent.isHelp ? intent.leave : 'Leave meetup'}</button>`)
+    : `<button type="button" class="btn-link" data-end="${escapeHtml(a.id)}">End meetup early</button>`;
+  const actions = [
+    !past && !history ? `<button type="button" class="btn-link inline-icon-btn" data-share-meetup="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>` : '',
+    !past && !history ? renderAddToCalendarButton(a) : '',
+    renderActivityOwnerActions(a, uid), leave,
+  ].filter(Boolean).join('');
+  if (!actions) return '';
+  return `<details class="meetup-options">
+    <summary aria-label="Options for ${escapeHtml(a.title)}"><span aria-hidden="true">⋯</span> Options</summary>
+    <div class="meetup-options-list">${actions}</div>
+  </details>`;
 }

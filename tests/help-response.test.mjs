@@ -166,6 +166,89 @@ test('Meetups leaves an unflagged pet-care plan as an ordinary activity', () => 
   assert.doesNotMatch(html, /Looking for help|Requester|Cancel my help/);
 });
 
+function optionsParts(html) {
+  const menus = [...html.matchAll(/<details class="meetup-options">[\s\S]*?<\/details>/g)].map(match => match[0]);
+  return { menus, outside: menus.reduce((rest, menu) => rest.replace(menu, ''), html) };
+}
+
+test('upcoming participant options group secondary actions without hiding comments, check-in or reporting', () => {
+  const a = sample({ help: false, joined: true });
+  const html = cards.meetupCard(a, 'helper', false, true);
+  const { menus, outside } = optionsParts(html);
+  assert.equal(menus.length, 1);
+  for (const action of ['share-meetup', 'add-calendar', 'leave']) {
+    assert.match(menus[0], new RegExp(`data-${action}="fixture"`));
+    assert.equal([...html.matchAll(new RegExp(`data-${action}="fixture"`, 'g'))].length, 1);
+    assert.doesNotMatch(outside, new RegExp(`data-${action}=`));
+  }
+  assert.match(menus[0], /aria-label="Options for A hand with the garden"/);
+  assert.match(menus[0], />Leave meetup</);
+  assert.doesNotMatch(menus[0], /data-(?:comments|confirm|refresh|report|block)=/);
+  assert.equal([...outside.matchAll(/data-comments="fixture"/g)].length, 1);
+  assert.match(outside, /data-meetup-conversation-slot/);
+  for (const action of ['confirm', 'refresh', 'report']) assert.match(outside, new RegExp(`data-${action}="fixture"`));
+  assert.match(outside, /data-block="requester"/);
+});
+
+test('host options contain one edit and cancellation action without a participant leave action', () => {
+  for (const help of [false, true]) {
+    const html = cards.meetupCard(sample({ help, joined: true, host: true }), 'requester');
+    const { menus, outside } = optionsParts(html);
+    assert.equal(menus.length, 1);
+    for (const action of ['edit-activity', 'delete-activity']) {
+      assert.match(menus[0], new RegExp(`data-${action}="fixture"`));
+      assert.equal([...html.matchAll(new RegExp(`data-${action}="fixture"`, 'g'))].length, 1);
+      assert.doesNotMatch(outside, new RegExp(`data-${action}=`));
+    }
+    assert.match(menus[0], help ? />Cancel request</ : />Cancel activity</);
+    assert.doesNotMatch(html, /data-leave=/);
+    assert.equal([...outside.matchAll(/data-comments="fixture"/g)].length, 1);
+  }
+});
+
+test('flexible Help options preserve helper wording and omit calendar export', () => {
+  const a = { ...sample({ joined: true }), start_time: '23:58:00', end_time: '23:59:00' };
+  const html = cards.meetupCard(a, 'helper');
+  const { menus, outside } = optionsParts(html);
+  assert.equal(menus.length, 1);
+  assert.match(menus[0], /data-leave="fixture">Cancel my help</);
+  assert.match(menus[0], /data-share-meetup="fixture"/);
+  assert.doesNotMatch(html, /data-add-calendar=|Leave meetup/);
+  assert.match(outside, /Flexible time — agree on the exact time in comments/);
+  assert.match(outside, /data-comments="fixture"/);
+});
+
+test('active and manageable past options keep existing end or leave actions without inappropriate invitations', () => {
+  const active = { ...sample({ help: false, joined: true }), status: 'active' };
+  const activeParts = optionsParts(cards.meetupCard(active, 'helper'));
+  assert.equal(activeParts.menus.length, 1);
+  assert.match(activeParts.menus[0], /data-end="fixture"/);
+  assert.doesNotMatch(activeParts.menus[0], /data-leave=/);
+  assert.doesNotMatch(activeParts.outside, /data-end=/);
+  const past = cards.historyCard(sample({ help: false, joined: true }), 'helper', false, null, true);
+  const pastParts = optionsParts(past);
+  assert.equal(pastParts.menus.length, 1);
+  assert.match(pastParts.menus[0], /data-leave="fixture"/);
+  assert.doesNotMatch(past, /data-share-meetup=|data-add-calendar=/);
+  assert.equal([...pastParts.outside.matchAll(/data-comments="fixture"/g)].length, 1);
+});
+
+test('completed participant and cancelled history omit empty options while preserving the conversation', () => {
+  for (const status of ['completed', 'cancelled']) {
+    for (const host of [false, true]) {
+      const a = { ...sample({ help: false, joined: true, host }), status: status === 'cancelled' ? 'ended_early' : status };
+      if (status === 'cancelled') a.cancelled_at = '2099-01-01T10:00:00Z';
+      const html = cards.historyCard(a, host ? 'requester' : 'helper', false, null, true);
+      const { menus, outside } = optionsParts(html);
+      assert.equal(menus.length, status === 'completed' && host ? 1 : 0);
+      assert.equal([...outside.matchAll(/data-comments="fixture"/g)].length, 1);
+      assert.match(outside, /data-meetup-conversation-slot/);
+      assert.doesNotMatch(html, /data-(?:share-meetup|add-calendar|confirm|complete|end|leave)=/);
+      if (status === 'cancelled') assert.doesNotMatch(html, /data-(?:edit-activity|delete-activity)=/);
+    }
+  }
+});
+
 test('cancelled plan details retain comments and the host message without invitations or attendance controls', () => {
   for (const help of [false, true]) {
     for (const role of ['host', 'participant', 'visitor']) {
