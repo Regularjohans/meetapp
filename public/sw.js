@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v137';
+const CACHE_NAME = 'wannajoin-shell-v138';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -52,6 +52,7 @@ const APP_SHELL_ASSETS = [
   './js/ui/meeting-map.js',
   './js/ui/category-picker.js',
   './js/ui/looping-category-strip.js',
+  './js/ui/date-strip.js',
   './js/ui/active.js',
   './js/ui/feed.js',
   './js/ui/me.js',

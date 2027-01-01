@@ -10,7 +10,21 @@
 .discovery-view .section-heading { margin: 0; }
 .discovery-view .explore-area-chip { box-shadow: none; }
 .discovery-view .explore-create-btn { min-height: 40px; }
-.discovery-search { margin: 0; }
+.discovery-search-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.discovery-search { flex: 1; min-width: 0; margin: 0; }
+.discovery-search .search-input:placeholder-shown { padding-right: 10px; }
+.discovery-search-row .explore-filters-btn {
+  position: relative;
+  justify-content: center;
+  flex: 0 0 48px;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 13px;
+  box-shadow: none;
+}
+.discovery-search-row .explore-filters-btn > svg { width: 20px; height: 20px; }
+.discovery-search-row .explore-filters-badge { position: absolute; top: -5px; right: -4px; }
 .discovery-search .search-input {
   min-height: 48px;
   border-radius: 13px;
@@ -108,23 +122,62 @@
 .discovery-interest-scroll.is-dragging { cursor: grabbing; }
 .discovery-interest-scroll .discovery-interest:focus-visible { outline-offset: -3px; }
 
-.discovery-view .explore-quick-bar {
-  align-items: flex-start;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 6px;
-  padding-top: 2px;
+.discovery-date-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.discovery-date-window {
+  flex: 1;
+  min-width: 0;
+  --date-fade-left: 24px;
+  --date-fade-right: 24px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--date-fade-left), #000 calc(100% - var(--date-fade-right)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--date-fade-left), #000 calc(100% - var(--date-fade-right)), transparent);
 }
+.discovery-date-window:has(.is-at-start) { --date-fade-left: 0px; }
+.discovery-date-window:has(.is-at-end) { --date-fade-right: 0px; }
+.discovery-date-window:has(:focus-visible) { -webkit-mask-image: none; mask-image: none; }
 .discovery-view .explore-day-strip {
-  display: contents;
-  overflow: visible;
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 7px;
+  overflow-x: auto;
+  overflow-anchor: none;
+  padding: 4px 0;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  cursor: grab;
+  user-select: none;
 }
-.discovery-view .explore-day-chip,
-.discovery-view .explore-filters-btn {
-  min-height: 36px;
-  padding: 8px 10px;
-  font-size: .76rem;
+.discovery-view .explore-day-strip.is-dragging { cursor: grabbing; }
+.discovery-view .explore-day-chip {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: .79rem;
   box-shadow: none;
+  cursor: inherit;
+  touch-action: auto;
+}
+.discovery-view .explore-day-chip.is-active {
+  background: var(--primary-soft);
+  border-color: rgba(45, 90, 61, .35);
+  color: var(--primary);
+}
+.discovery-view .explore-day-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+.discovery-date-picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .discovery-view .explore-day-chip { transition: none; }
 }
 .discovery-view .explore-filters-panel { margin: 0; }
 .discovery-view .distance-bar-header,
@@ -218,6 +271,7 @@
   .discovery-view { gap: 12px; }
   .discovery-view .explore-title-group { gap: 6px; }
   .discovery-view .explore-area-chip { max-width: 105px; }
+  .discovery-search .search-input::placeholder { font-size: .82rem; }
   .discovery-interest { padding: 8px 10px; font-size: .77rem; }
   .discovery-card-main { gap: 9px; padding-left: 10px; padding-right: 28px; }
   .discovery-card .booking-time { flex-basis: 48px; }
