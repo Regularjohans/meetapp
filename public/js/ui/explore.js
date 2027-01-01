@@ -8,6 +8,7 @@ import { DISCOVERY_INTERESTS, getDiscoveryBrowseCategories, isDiscoveryCategoryS
 import { getActivityIntentLabels, formatParticipationLabel, visibleActivityCategories } from '../activity-intent.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { mountLoopingCategoryStrip } from './looping-category-strip.js';
+import { renderCategoryDot, renderCategoryWheel, renderSelectedCategoryPill, renderWheelPill } from './category-wheel.js';
 import { buildDateChoices, mountDateStrip } from './date-strip.js';
 import { SHARE_ICON, renderActivityConversationLink, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
@@ -99,11 +100,11 @@ export function buildDiscoveryCreateParams({ search = '', interests = [], catego
 
 function renderInterestChip(interest) {
   const tone = interest.tone || interest.tones?.[0] || 'green';
-  return `<button type="button" class="discovery-interest tone-${tone}" data-discovery-interest="${escapeHtml(interest.key)}" aria-label="Add ${escapeHtml(interest.label)}">${escapeHtml(interest.label)}</button>`;
+  return renderWheelPill(interest.label, { tone, dataName: 'discovery-interest', value: interest.key });
 }
 
 function renderCategoryChip(category) {
-  return `<button type="button" class="discovery-interest tone-${getCategoryTone(category)}" data-discovery-category="${escapeHtml(category)}" aria-label="Add ${escapeHtml(category)}">${escapeHtml(category)}</button>`;
+  return renderWheelPill(category, { dataName: 'discovery-category' });
 }
 
 function matchesSearch(a, rawQuery) {
@@ -193,16 +194,7 @@ export async function renderExplore(container, ctx) {
         ${SLIDERS_ICON}<span class="explore-filters-badge hidden" id="explore-filters-badge" aria-hidden="true">0</span>
       </button>
     </div>
-    <div class="discovery-interests" role="group" aria-label="Activity categories">
-      <div class="discovery-interest-window">
-        <div class="discovery-interest-scroll" id="explore-interest-scroll" role="group" aria-label="Activity types — swipe or use arrow keys">
-          <div class="discovery-interest-cycle" data-loop-content>
-            ${DISCOVERY_INTERESTS.map(renderInterestChip).join('')}
-            ${getDiscoveryBrowseCategories().map(renderCategoryChip).join('')}
-          </div>
-        </div>
-      </div>
-    </div>
+    ${renderCategoryWheel({ id: 'explore-interest-scroll', pills: DISCOVERY_INTERESTS.map(renderInterestChip).join('') + getDiscoveryBrowseCategories().map(renderCategoryChip).join('') })}
     <div class="discovery-date-row">
       <div class="discovery-date-window">
         <div id="explore-day-strip" class="explore-day-strip" role="group" aria-label="When — swipe dates or use arrow keys">
@@ -481,7 +473,7 @@ export async function renderExplore(container, ctx) {
     suggestedCategories = getDiscoveryCategorySuggestions(exploreState.search, exploreState.selectedInterests, exploreState.categories);
     activeSuggestion = -1;
     if (!suggestedCategories.length) { closeSuggestions(); return; }
-    suggestionsEl.innerHTML = suggestedCategories.map((category, index) => `<button type="button" role="option" tabindex="-1" aria-selected="false" aria-label="Add ${escapeHtml(category)}" id="explore-suggestion-${index}" class="pill discovery-suggestion tone-${getCategoryTone(category)}" data-category-suggestion="${escapeHtml(category)}">${escapeHtml(category)}<span aria-hidden="true">+</span></button>`).join('');
+    suggestionsEl.innerHTML = suggestedCategories.map((category, index) => `<button type="button" role="option" tabindex="-1" aria-selected="false" aria-label="Add ${escapeHtml(category)}" id="explore-suggestion-${index}" class="pill discovery-suggestion tone-${getCategoryTone(category)}" data-category-suggestion="${escapeHtml(category)}">${renderCategoryDot()}<span class="category-pill-label">${escapeHtml(category)}</span><span aria-hidden="true">+</span></button>`).join('');
     suggestionsEl.classList.remove('hidden');
     searchInput.setAttribute('aria-expanded', 'true');
     searchInput.removeAttribute('aria-activedescendant');
@@ -726,12 +718,12 @@ export async function renderExplore(container, ctx) {
       const toneChips = [...exploreState.selectedInterests].map(tone => {
         const vibe = DISCOVERY_INTERESTS.find(v => v.key === tone);
         if (!vibe) return '';
-        return `<button type="button" class="pill category-selected-pill tone-${vibe.tone || vibe.tones?.[0] || 'green'}" data-remove-tone="${escapeHtml(tone)}" aria-label="Remove ${escapeHtml(vibe.label)}">${escapeHtml(vibe.label)}${CLOSE_ICON}</button>`;
+        return renderSelectedCategoryPill(vibe.label, { tone: vibe.tone || vibe.tones?.[0] || 'green', dataName: 'remove-tone', value: tone });
       }).join('');
       const catChips = [...exploreState.categories]
         .filter(cat => !isDiscoveryCategorySelected(cat, exploreState.selectedInterests, new Set()))
         .map(cat =>
-        `<button type="button" class="pill category-selected-pill tone-${getCategoryTone(cat)}" data-remove-cat="${escapeHtml(cat)}" aria-label="Remove ${escapeHtml(cat)}">${escapeHtml(cat)}${CLOSE_ICON}</button>`
+        renderSelectedCategoryPill(cat, { dataName: 'remove-cat' })
       ).join('');
       const savedChip = exploreState.savedOnly
         ? `<button type="button" class="pill category-selected-pill tone-pink" data-remove-saved aria-label="Remove Saved filter">Saved${CLOSE_ICON}</button>`

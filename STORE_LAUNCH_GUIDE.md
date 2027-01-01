@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Shared category wheel in Activities and Create — 1 January 2027
+
+Web **v140** gives Activities and Create the same colored-dot pill renderer and endless wheel behavior. Create now has one visible **Search or add a category** field, the full assignable dictionary wheel and removable selected pills below. The old separate category dropdown, Quick pick arrows and pinned Custom control are removed. Custom choices remain available through search and return to the wheel when removed, including while editing saved plans. Ordinary selection updates reuse the existing wheel; only newly introduced custom tags rebuild its contents, preserving the scroll offset.
+
+Fresh Create starts with **zero selected categories**, fixing the automatic Other fallback. Existing categories and deliberate browsing prefills remain intact. Preserve the existing 12-tag limit, 11 visible tags for Help requests, title examples, form colors and explicit Help intent. Keyboard Enter commits the typed value or an explicitly highlighted suggestion, so an already-selected exact category cannot silently select a related fuzzy match. Cleanup unregisters listeners and animation on navigation. No backend/storage, native build or store changes.
+
+Browser validation in isolated DemoStore at **320 / 390 / 836 px** checked empty initial selection, shared 52 px row and 44 px targets, no horizontal overflow, search aliases, custom add/remove/return, keyboard selection, mouse drag/scroll without selection, 12/11 limits without discarded choices, Help eligibility reset, Create prefill, and saving/reopening/editing custom categories. Testing caught and fixed the Create grid wrapper's intrinsic-width feedback; the final layout has bounded wheel buffers and zero console warnings/errors in a fresh test tab. Responsive browser checks are not physical-phone tests. Only local demo data was written. Evidence: `/home/johan/meetapp/outputs/web-shared-category-wheel-2027-01-01/`.
+
+All **463/463 automated tests passed**, including seven new search/custom validation cases. Syntax and scoped diff checks passed. Delivery verification follows after publication. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** Multi-day activities remain deferred.
+
 ## Broader welcome copy and activity ideas — 1 January 2027
 
 Web **v139** replaces “Make a plan. Meet people.” with **“Good company. Whatever you’re into.”** and the supporting line **“Create or join activities nearby. Meet new people and make a story worth sharing.”** Nine small idea pills balance Swimming, Make music, Paintball, Dancing, Movies and Help out with Coffee, Walk and Board games. They remain static examples, now readable as an accessible list. Consent and Google/Apple sign-in behavior are unchanged.
