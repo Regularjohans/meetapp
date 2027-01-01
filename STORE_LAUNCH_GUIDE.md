@@ -8,7 +8,7 @@ Discovery now combines broad-interest choices with specific activity choices: OR
 
 Validation: **505/505 automated tests passed**. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified inline open/close without summary expansion/navigation, one active thread/form, keyboard controls, 44 px targets, no horizontal overflow, reply/edit/draft retention, delayed send/edit collapse-and-reopen without duplicate requests, failed-send retry, exact visible-comment read timestamps, no closed-card fetches and no unrelated notification acknowledgements. Shared activity links still open their existing full details/conversation route. Actual UI selection of Outdoors + Mountain biking showed zero unrelated cards; removing Mountain biking broadened correctly. No browser warnings/errors. These are responsive browser tests, not physical-phone tests; only isolated local demo content was changed. Evidence: `/home/johan/meetapp/outputs/web-inline-comments-2027-01-01/`.
 
-Delivery: tested and ready for website publication. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+Delivery verified: canonical **`7c7217c`**, public **`b731e36`**, [Pages run `53206486067`](https://github.com/Regularjohans/wannajoin/actions/runs/53206486067) succeeded. All **nine deployed web files** match the tested commit byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
 
 ## Simpler Meetup actions — 1 January 2027
 
