@@ -1168,8 +1168,7 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false, s
 
   return `
     <div class="card empty-state stack-md">
-      <h2 class="empty-state-title">Your kind of plan could start here.</h2>
-      <p class="compact-copy">
+      <h2 class="empty-state-title">
         ${
           hasCategoryFilters
             ? `No matching plans${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet.`
@@ -1181,17 +1180,8 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false, s
             ? 'No plans within this distance yet.'
             : `No plans scheduled${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} here yet.`
         }
-      </p>
-      <div class="stack-sm">
-        <button type="button" id="btn-post-prefill" class="btn btn-primary btn-full">${escapeHtml(createLabel)}</button>
-        <div class="empty-create-guide" aria-label="How to create an activity">
-          <span><strong>1</strong> Choose an activity</span>
-          <span class="empty-guide-sep" aria-hidden="true">›</span>
-          <span><strong>2</strong> Choose when</span>
-          <span class="empty-guide-sep" aria-hidden="true">›</span>
-          <span><strong>3</strong> Invite people</span>
-        </div>
-      </div>
+      </h2>
+      <button type="button" id="btn-post-prefill" class="btn btn-primary btn-full">${escapeHtml(createLabel)}</button>
       ${
         !hasCategoryFilters && !hasToneFilter && !q
           ? `<div class="row-wrap quick-start-row">
