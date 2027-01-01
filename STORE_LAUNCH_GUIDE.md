@@ -6,7 +6,7 @@ Web **v146** makes the existing dedicated conversation the obvious next action: 
 
 Validation: **492/492 automated tests passed**, including five new role/state regressions (20/20 focused Meetup/Help tests). Isolated DemoStore browser checks at **320 / 390 / 836 px** verified one visible Comments action in collapsed/expanded cards, dedicated conversation/composer and View meetup roundtrip, keyboard open/Escape/focus, secondary-action visibility, actual calendar export, leaving/rejoining, manual refresh and past conversation access. Outside dismissal runs on click, preventing an open in-flow menu from moving Report before its tap completes; the one-tap report dialog check passed without submission. No horizontal overflow or browser warnings/errors. Responsive browser checks only; local demo data only. Evidence: `/home/johan/meetapp/outputs/web-meetup-options-2027-01-01/`.
 
-Delivery pending. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+Delivery verified: canonical **`cd229db`**, public **`5eea55e`**, [Pages run `53200646457`](https://github.com/Regularjohans/wannajoin/actions/runs/53200646457) succeeded. All **three deployed web files** match the tested commit byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
 
 ## Heart-only random like colors — 1 January 2027
 
