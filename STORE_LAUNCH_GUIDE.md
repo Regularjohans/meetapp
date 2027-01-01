@@ -6,7 +6,7 @@ Following Johan’s preference for transparent, obvious descriptions and easy qu
 
 Verification: **384/384 existing tests passed**. Isolated DemoStore browser checks confirmed sending a question without joining, direct composer focus, optional description guidance, Help placeholder switching without changing typed text, restoration of the ordinary prompt, no horizontal overflow at **390 / 320 px**, and no console warnings/errors. No production activity was written. Evidence: `/home/johan/meetapp/outputs/web-question-flow-2027-01-01/`.
 
-**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No native, backend, review or monitoring work. Deployment verification will be recorded after publication; store review states were not rechecked.
+Delivery verified: canonical **`1067f90`**, public **`e41be75`**, [Pages run `53165328641`](https://github.com/Regularjohans/wannajoin/actions/runs/53165328641) succeeded. All **four deployed web files** match tested source byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** No native, backend, review or monitoring work; store review states were not rechecked.
 
 ## First-plan flow — 1 January 2027
 
