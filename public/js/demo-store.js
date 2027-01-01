@@ -1,5 +1,6 @@
-import { CATEGORIES, localDateISO, uuid } from './constants.js';
+import { localDateISO, uuid } from './constants.js';
 import { activityChanges, normalizeActivity, normalizeNewActivity, changedActivityFields, activityChangeSummary } from './activity-data.js';
+import { canonicalizeCategories, normalizeCategoryTag } from './categories.js';
 
 const STORAGE_KEY = 'wannajoin_demo_state_v2';
 
@@ -932,10 +933,12 @@ export class DemoStore {
     this.#commentData();
     if (!this.state.profile?.id) throw new Error('Sign in to change notifications.');
     if (['enabled', 'new_activities', 'new_posts'].some(key => typeof preferences[key] !== 'boolean') ||
-      !Array.isArray(preferences.activity_categories) || preferences.activity_categories.length > CATEGORIES.length ||
-      preferences.activity_categories.some(category => !CATEGORIES.includes(category))) throw new Error('Choose valid notification preferences.');
+      !Array.isArray(preferences.activity_categories) || preferences.activity_categories.length > 500 ||
+      preferences.activity_categories.some(category => normalizeCategoryTag(category) === null)) throw new Error('Choose valid notification preferences.');
+    const categories = canonicalizeCategories(preferences.activity_categories);
+    if (categories.length !== preferences.activity_categories.length) throw new Error('Choose valid notification preferences.');
     const saved = { user_id: this.state.profile.id, enabled: preferences.enabled, new_activities: preferences.new_activities,
-      new_posts: preferences.new_posts, activity_categories: CATEGORIES.filter(category => preferences.activity_categories.includes(category)) };
+      new_posts: preferences.new_posts, activity_categories: categories };
     this.state.notification_preferences = this.state.notification_preferences.filter(item => item.user_id !== saved.user_id);
     this.state.notification_preferences.push(saved);
     for (const note of this.state.activity_notifications) if (note.user_id === saved.user_id && !note.read_at && !this.#allowsNotification(note)) note.read_at = new Date().toISOString();

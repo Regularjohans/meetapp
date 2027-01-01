@@ -273,7 +273,7 @@ export async function renderMe(container, ctx) {
     const hint = container.querySelector('#me-notification-category-hint');
     const updateHint = () => { hint.textContent = categories.size ? 'Any selected category.' : 'All categories.'; };
     mountCategoryPicker(container.querySelector('#me-notification-category-picker'), {
-      id: 'me-notification-category', selected: categories, label: 'Choose categories', clearable: true, onChange: updateHint,
+      id: 'me-notification-category', selected: categories, label: 'Choose categories', limit: () => 500, clearable: true, onChange: updateHint,
     });
     const updateEnabled = () => { options.disabled = !enabled.checked; categoryFields.disabled = !activities.checked; };
     enabled.onchange = updateEnabled; activities.onchange = updateEnabled; updateHint();

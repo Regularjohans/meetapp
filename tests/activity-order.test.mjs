@@ -180,17 +180,24 @@ test('isNewActivity flags plans created within the last 6 hours only', () => {
   assert.equal(isNewActivity({}, ref), false);
 });
 
-test('formatCardDateLabel and formatFriendlyDate keep weekdays and fallback dates consistent', () => {
+test('formatCardDateLabel and formatFriendlyDate keep weekdays and fallback dates consistent', (t) => {
   const todayISO = '2026-12-20';
-  assert.equal(formatFriendlyDate('2027-01-02'), 'Sat, Jan 2');
-  assert.equal(formatFriendlyDate('2027-01-03'), 'Sun, Jan 3');
-  assert.equal(formatFriendlyDate('2027-01-10'), 'Sun, Jan 10');
-  assert.equal(formatCardDateLabel({ activity_date: '2027-01-02', start_time: '12:00', end_time: '13:30' }, formatFriendlyDate, todayISO), 'Sat, Jan 2');
-  assert.equal(formatCardDateLabel({ activity_date: '2026-12-20', start_time: FLEX_TODAY_TIMES.start, end_time: FLEX_TODAY_TIMES.end }, formatFriendlyDate, todayISO), 'Any time today');
-  assert.equal(formatCardDateLabel({ activity_date: '2026-12-23', start_time: FLEX_DAY_TIMES.start, end_time: FLEX_DAY_TIMES.end }, formatFriendlyDate, todayISO), 'Any time · Wed, Dec 23');
-  assert.equal(formatCardDateLabel({ activity_date: '2026-12-27', start_time: FLEX_WEEKEND_TIMES.start, end_time: FLEX_WEEKEND_TIMES.end }, formatFriendlyDate, todayISO), 'This weekend');
-  assert.equal(formatCardDateLabel({ activity_date: '2026-12-26', start_time: FLEX_WEEK_TIMES.start, end_time: FLEX_WEEK_TIMES.end }, formatFriendlyDate, todayISO), 'Any time this week');
-  assert.equal(formatCardDateLabel({ activity_date: '2026-12-31', start_time: FLEX_MONTH_TIMES.start, end_time: FLEX_MONTH_TIMES.end }, formatFriendlyDate, todayISO), 'Any time this month');
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 20, 12).getTime() });
+  try {
+    assert.equal(formatFriendlyDate(todayISO), 'Today');
+    assert.equal(formatFriendlyDate('2026-12-21'), 'Tomorrow');
+    assert.equal(formatFriendlyDate('2027-01-02'), 'Sat, Jan 2');
+    assert.equal(formatFriendlyDate('2027-01-03'), 'Sun, Jan 3');
+    assert.equal(formatFriendlyDate('2027-01-10'), 'Sun, Jan 10');
+    assert.equal(formatCardDateLabel({ activity_date: '2027-01-02', start_time: '12:00', end_time: '13:30' }, formatFriendlyDate, todayISO), 'Sat, Jan 2');
+    assert.equal(formatCardDateLabel({ activity_date: '2026-12-20', start_time: FLEX_TODAY_TIMES.start, end_time: FLEX_TODAY_TIMES.end }, formatFriendlyDate, todayISO), 'Any time today');
+    assert.equal(formatCardDateLabel({ activity_date: '2026-12-23', start_time: FLEX_DAY_TIMES.start, end_time: FLEX_DAY_TIMES.end }, formatFriendlyDate, todayISO), 'Any time · Wed, Dec 23');
+    assert.equal(formatCardDateLabel({ activity_date: '2026-12-27', start_time: FLEX_WEEKEND_TIMES.start, end_time: FLEX_WEEKEND_TIMES.end }, formatFriendlyDate, todayISO), 'This weekend');
+    assert.equal(formatCardDateLabel({ activity_date: '2026-12-26', start_time: FLEX_WEEK_TIMES.start, end_time: FLEX_WEEK_TIMES.end }, formatFriendlyDate, todayISO), 'Any time this week');
+    assert.equal(formatCardDateLabel({ activity_date: '2026-12-31', start_time: FLEX_MONTH_TIMES.start, end_time: FLEX_MONTH_TIMES.end }, formatFriendlyDate, todayISO), 'Any time this month');
+  } finally {
+    t.mock.timers.reset();
+  }
 });
 
 test('getMeetupStatusMeta gives expired meetups clear final statuses', () => {

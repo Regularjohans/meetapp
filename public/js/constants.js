@@ -1,3 +1,5 @@
+import { ACTIVITY_DICTIONARY } from './activity-dictionary.js';
+
 export const CATEGORY_GROUPS = [
   { label: 'Activity', categories: [
     // Keep the original seven first so existing category sets retain their primary category.
@@ -61,6 +63,8 @@ export const CATEGORY_GROUPS = [
 ];
 
 export const CATEGORIES = CATEGORY_GROUPS.flatMap(group => group.categories);
+// Discovery suggestions remain custom tags in the persisted 319-category schema.
+export const DISCOVERY_CATEGORIES = [...CATEGORIES, ...ACTIVITY_DICTIONARY.map(entry => entry.name)];
 export const MAX_ACTIVITY_CATEGORIES = 12;
 export const MAX_CATEGORY_LENGTH = 30;
 export const HIDDEN_CATEGORIES = new Set(['Humane Help']);

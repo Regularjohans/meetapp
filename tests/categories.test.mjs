@@ -1,6 +1,6 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATEGORY_GROUPS, CATEGORIES, HIDDEN_CATEGORIES, MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH } from '../public/js/constants.js';
+import { CATEGORY_GROUPS, CATEGORIES, DISCOVERY_CATEGORIES, HIDDEN_CATEGORIES, MAX_ACTIVITY_CATEGORIES, MAX_CATEGORY_LENGTH } from '../public/js/constants.js';
 import { PICKER_TONE_TABS, QUICK_VIBE_FILTERS, buildCategoryPickerSections, canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryTone, matchesActivityCategories, matchesActivitySearch, matchesActivityTone, normalizeCategoryTag, searchCategories } from '../public/js/categories.js';
 import { activityChanges, normalizeActivity, normalizeNewActivity, parseCreateLinkParams } from '../public/js/activity-data.js';
 import { DemoStore } from '../public/js/demo-store.js';
@@ -174,8 +174,8 @@ test('search finds predefined categories through case, punctuation and common al
   assert.ok(searchCategories('jogging').includes('Running'));
   assert.ok(searchCategories('beginner').includes('Beginner'));
   assert.deepEqual(searchCategories('not-a-real-category'), []);
-  assert.equal(searchCategories('').length, CATEGORIES.length - HIDDEN_CATEGORIES.size);
-  assert.ok(searchCategories('tennis').every(category => CATEGORIES.includes(category)));
+  assert.equal(searchCategories('').length, DISCOVERY_CATEGORIES.length - HIDDEN_CATEGORIES.size);
+  assert.ok(searchCategories('tennis').every(category => DISCOVERY_CATEGORIES.includes(category)));
   assert.deepEqual(searchCategories('glassblowing', ['Glassblowing']), ['Glassblowing']);
 });
 
@@ -284,7 +284,7 @@ test('getCardToneMeta orders urgent red first, skips stone secondary tones, and 
   assert.equal(getCardToneMeta({ categories: ['Free'] }).primaryTone, 'green');
 });
 
-test('category picker groups 319 tags into color sections sorted A-Z and supports tone filtering with crossovers', () => {
+test('category picker groups discovery tags into color sections sorted A-Z and supports tone filtering with crossovers', () => {
   assert.equal(PICKER_TONE_TABS.length, 10);
   assert.deepEqual(PICKER_TONE_TABS.map(t => t.key), ['', 'green', 'teal', 'plum', 'amber', 'blue', 'gold', 'brown', 'pink', 'red']);
   const sections = buildCategoryPickerSections(searchCategories(''));
@@ -293,7 +293,7 @@ test('category picker groups 319 tags into color sections sorted A-Z and support
     ['Outdoors', 'Physical activity', 'Indoors', 'Food & Drink', 'Social', 'Creative', 'Animals / Pets', 'Help', 'Urgent', 'Other', 'People', 'Level', 'Cost', 'Vibe']
   );
   const allItems = sections.flatMap(s => s.categories);
-  assert.equal(allItems.length, CATEGORIES.length - HIDDEN_CATEGORIES.size);
+  assert.equal(allItems.length, DISCOVERY_CATEGORIES.length - HIDDEN_CATEGORIES.size);
   assert.equal(new Set(allItems).size, allItems.length);
   for (const main of ['Outdoors', 'Physical activity', 'Indoors', 'Food & Drink', 'Social', 'Creative', 'Animals / Pets', 'Help', 'Urgent', 'Other']) {
     const section = sections.find(s => s.label === main);
