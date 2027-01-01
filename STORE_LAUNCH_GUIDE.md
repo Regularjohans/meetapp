@@ -8,7 +8,7 @@ New **1 new / N new** comment badges exclude likes, joins, edits and posts. Exis
 
 Validation: **392/392 tests passed**, including mixed notification kinds, clearing read badges, exact timestamp cutoffs, navigation occlusion and sticky-header visibility. Isolated DemoStore checks at **390 / 320 px** verified visible collapsed-card actions, direct focus, shared replies, draft preservation, Help and pre-join flows, back-to-plan navigation, no horizontal overflow and no browser warnings/errors. No production comments or activities were written. Evidence: `/home/johan/meetapp/outputs/web-plan-comments-2027-01-01/`.
 
-**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend, native, store-review or monitoring changes. The subsequent discussion about enjoyable repeat use has not introduced gamification or extra engagement notifications. Deployment verification will be recorded after publication.
+Delivery verified: canonical **`2de35b6`**, public **`a40be5b`**, [Pages run `53169159451`](https://github.com/Regularjohans/wannajoin/actions/runs/53169159451) succeeded. All **eight deployed web files** match the tested source byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend, native, store-review or monitoring changes. The subsequent discussion about enjoyable repeat use has not introduced gamification or extra engagement notifications.
 
 ## Simple descriptions and shared questions — 1 January 2027
 
