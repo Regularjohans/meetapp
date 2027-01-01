@@ -1,5 +1,17 @@
 # Wanna Join? — store release record
 
+## Endless activity wheel and duplicate-control cleanup — 1 January 2027
+
+Johan clarified that the web strip should include **all individual activities as well as the main groups**, loop in both directions with no visible scrollbar, and feel enjoyable to scroll without taking more space. Web **v133** has **365 distinct choices**: 14 existing main interests plus 351 dictionary activities, omitting duplicate labels/broad aliases and modifiers. Search suggestions, removable selections, type OR / modifier AND matching and the fixed **All** reset remain. Music/Movies choices are synchronized across search, the wheel, Filters and card tags.
+
+The strip preserves native finger scrolling and adds mouse dragging with gentle momentum, wheel/trackpad movement and wrapping keyboard arrows / Home / End. One roving tab stop lets Tab leave the strip. Only short visual end buffers are copied, hidden from accessibility; the whole dictionary is not triplicated. Dragging cannot select a pill accidentally. Reduced motion disables mouse momentum and glow transitions. Subtle directional edge feedback fades after scrolling, within the unchanged **52 px** row.
+
+Removed the duplicate **This week** inside Filters, the redundant Filters footer **Reset**, and empty-state category-reset buttons. **All** clears activity types while preserving modifiers/date/location; **Any day** clears the date; **Clear filters** clears the whole selection. Targeted date recovery now says **Show N plans on other days**. Calendar, meetup Refresh and reporting controls retain their useful roles.
+
+Validation: **411/411 tests passed**; focused checks pass **33/33**. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified both looping seams, mouse drag and wheel, click suppression, seam-copy selection, keyboard wrapping and exit, state restoration after navigation, search/card synchronization, right/left glow and fade, unchanged row height, modifier-preserving resets, empty-state recovery, no horizontal overflow and no browser warnings/errors. These are responsive browser checks; physical-phone touch/momentum was not directly tested. Evidence: `/home/johan/meetapp/outputs/web-endless-categories-2027-01-01/`.
+
+Delivery pending verification. **Website only; Android 23 / iOS 24 and existing store submissions remain frozen.** No native, backend, review, production-data or scheduled-monitoring changes.
+
 ## Scrolling categories and search suggestions — 1 January 2027
 
 Johan approved web **v132**: one manually swipeable row contains all 14 main categories with **All** always within reach. **More** and the pinned subset are removed. Tapping a category toggles it, with checkmarks and removable selected pills. Broad selections stay synchronized between Filters, the row and card category buttons. All clears activity types while preserving date, text and modifiers such as Free; Clear filters remains the complete reset. Activity types retain OR matching and modifiers retain AND matching.

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { matchesActivityCategories, searchCategories } from '../public/js/categories.js';
-import { DISCOVERY_INTERESTS, clearDiscoveryInterests, discoveryInterestForCategory, getDiscoveryCategorySuggestions, isDiscoveryInterestSelected, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest, toggleDiscoveryInterest } from '../public/js/discovery.js';
+import { DISCOVERY_INTERESTS, clearDiscoveryInterests, discoveryInterestForCategory, getDiscoveryBrowseCategories, getDiscoveryCategorySuggestions, isDiscoveryCategorySelected, isDiscoveryInterestSelected, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest, toggleDiscoveryCategory, toggleDiscoveryInterest } from '../public/js/discovery.js';
+import { HIDDEN_CATEGORIES } from '../public/js/constants.js';
 import { HELP_REQUEST_TAG } from '../public/js/activity-intent.js';
 
 const rows = [
@@ -21,6 +22,102 @@ test('all discovery interest keys are unique and broad categories map separately
   assert.equal(discoveryInterestForCategory('Free'), null);
   for (const category of ['Free', 'Fee', 'Beginner', 'Pair', 'Relaxed', HELP_REQUEST_TAG]) assert.equal(isDiscoveryModifier(category), true);
   for (const category of ['Music', 'Outdoors', 'Board games']) assert.equal(isDiscoveryModifier(category), false);
+});
+
+test('browsing adds dictionary details in stable order without hidden tags, modifiers or repeated main pills', () => {
+  const categories = getDiscoveryBrowseCategories();
+  assert.ok(categories.length > 300, 'the strip must not be limited to the main interests');
+  for (const category of ['Swimming', 'Dog walk', 'Board games', 'Songwriting', 'HYROX', 'Reformer Pilates', 'Workshop', 'Moving help']) {
+    assert.ok(categories.includes(category), category);
+  }
+  for (const category of [...HIDDEN_CATEGORIES, ...DISCOVERY_INTERESTS.map(interest => interest.label), 'Sport', 'Physical activity', 'Animals / Pets', 'Free', 'Fee', 'Beginner', 'Pair', 'Relaxed', HELP_REQUEST_TAG]) {
+    assert.equal(categories.includes(category), false, category);
+  }
+  assert.equal(new Set(categories.map(category => category.toLowerCase())).size, categories.length);
+  assert.deepEqual(categories.slice(0, 4), ['Walk', 'Phone Call', 'Drink / Coffee', 'Other']);
+  assert.deepEqual(categories, getDiscoveryBrowseCategories());
+  assert.ok(categories.indexOf('Swimming') < categories.indexOf('Songwriting'));
+});
+
+test('same-label Music and Movies filters stay selected and removable through their main interest pills', () => {
+  const interests = new Set(['music']);
+  const categories = new Set([' Music ', 'movies', 'Songwriting', 'Movie marathon', 'Free']);
+  assert.equal(isDiscoveryInterestSelected('music', interests, categories), true);
+  assert.equal(isDiscoveryInterestSelected('movies', interests, categories), true);
+  toggleDiscoveryInterest('music', interests, categories);
+  toggleDiscoveryInterest('movies', interests, categories);
+  assert.deepEqual([...interests], []);
+  assert.deepEqual([...categories], ['Songwriting', 'Movie marathon', 'Free']);
+  assert.equal(isDiscoveryInterestSelected('music', interests, categories), false);
+  assert.equal(isDiscoveryInterestSelected('movies', interests, categories), false);
+});
+
+test('same-label dictionary toggles preserve exact-tag matching on add and remove an existing broad choice', () => {
+  const interests = new Set();
+  const categories = new Set(['Free']);
+  toggleDiscoveryCategory('Music', interests, categories);
+  assert.deepEqual([...interests], []);
+  assert.deepEqual([...categories], ['Free', 'Music']);
+  assert.equal(matchesDiscoveryFilters({ categories: ['Songwriting', 'Free'] }, { interests, categories }), false);
+  assert.equal(matchesDiscoveryFilters({ categories: ['Music', 'Free'] }, { interests, categories }), true);
+  toggleDiscoveryCategory('music', interests, categories);
+  interests.add('music');
+  assert.equal(isDiscoveryCategorySelected('Music', interests, categories), true);
+  assert.equal(getDiscoveryCategorySuggestions('music', interests, categories).includes('Music'), false);
+  toggleDiscoveryCategory('Music', interests, categories);
+  assert.deepEqual([...interests], []);
+  assert.deepEqual([...categories], ['Free']);
+});
+
+test('dictionary selection recognizes broad aliases and exact categories regardless of case', () => {
+  const interests = new Set(['outdoors']);
+  const categories = new Set(['Physical activity', ' sWiMmInG ', 'Free']);
+  assert.equal(isDiscoveryCategorySelected('Outdoors', interests, categories), true);
+  assert.equal(isDiscoveryCategorySelected(' sport ', interests, categories), true);
+  assert.equal(isDiscoveryCategorySelected('Swimming', interests, categories), true);
+  assert.equal(isDiscoveryCategorySelected('Wild swimming', interests, categories), false);
+  assert.equal(isDiscoveryCategorySelected('Yoga', interests, categories), false);
+});
+
+test('dictionary toggles remove all casing variants in place and keep unrelated types and modifiers', () => {
+  const interests = new Set(['outdoors']);
+  const categories = new Set(['swimming', ' Swimming ', 'Wild swimming', 'Free', 'Beginner']);
+  const retained = { interests, categories };
+  toggleDiscoveryCategory('Swimming', interests, categories);
+  assert.deepEqual([...retained.interests], ['outdoors']);
+  assert.deepEqual([...retained.categories], ['Wild swimming', 'Free', 'Beginner']);
+  assert.equal(isDiscoveryCategorySelected('swimming', interests, categories), false);
+  toggleDiscoveryCategory(' Swimming ', interests, categories);
+  assert.deepEqual([...retained.categories], ['Wild swimming', 'Free', 'Beginner', 'Swimming']);
+  assert.equal(isDiscoveryCategorySelected('swimming', interests, categories), true);
+});
+
+test('dictionary broad toggles clear equivalent row and filter representations without losing other choices', () => {
+  const interests = new Set(['sports', 'music']);
+  const categories = new Set(['Physical activity', ' sport ', 'Yoga', 'Free']);
+  toggleDiscoveryCategory('Sport', interests, categories);
+  assert.deepEqual([...interests], ['music']);
+  assert.deepEqual([...categories], ['Yoga', 'Free']);
+  assert.equal(isDiscoveryCategorySelected('Physical activity', interests, categories), false);
+  toggleDiscoveryCategory('Physical activity', interests, categories);
+  assert.deepEqual([...interests], ['music', 'sports']);
+  assert.deepEqual([...categories], ['Yoga', 'Free']);
+  assert.equal(isDiscoveryCategorySelected('Sport', interests, categories), true);
+});
+
+test('dictionary selections keep type alternatives while requiring every selected modifier', () => {
+  const interests = new Set();
+  const categories = new Set(['Free', 'Beginner']);
+  toggleDiscoveryCategory('Board games', interests, categories);
+  toggleDiscoveryCategory('Songwriting', interests, categories);
+  assert.deepEqual(ids({ interests, categories }), ['games']);
+  categories.delete('Beginner');
+  assert.deepEqual(ids({ interests, categories }), ['games', 'music']);
+  toggleDiscoveryCategory('Outdoors', interests, categories);
+  assert.deepEqual(ids({ interests, categories }), ['games', 'music', 'outdoor-free']);
+  toggleDiscoveryCategory('board games', interests, categories);
+  assert.deepEqual(ids({ interests, categories }), ['music', 'outdoor-free']);
+  assert.ok(categories.has('Free'));
 });
 
 test('a broad category selected through Filters can be removed from the interest row', () => {
