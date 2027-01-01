@@ -167,7 +167,7 @@
 .discovery-date-window:has(.is-at-start) { --date-fade-left: 0px; }
 .discovery-date-window:has(.is-at-end) { --date-fade-right: 0px; }
 .discovery-date-window:has(:focus-visible) { -webkit-mask-image: none; mask-image: none; }
-.discovery-view .explore-day-strip {
+.discovery-date-row .explore-day-strip {
   position: relative;
   display: flex;
   flex-wrap: nowrap;
@@ -181,8 +181,8 @@
   cursor: grab;
   user-select: none;
 }
-.discovery-view .explore-day-strip.is-dragging { cursor: grabbing; }
-.discovery-view .explore-day-chip {
+.discovery-date-row .explore-day-strip.is-dragging { cursor: grabbing; }
+.discovery-date-row .explore-day-chip {
   min-height: 44px;
   padding: 8px 12px;
   font-size: .79rem;
@@ -190,12 +190,14 @@
   cursor: inherit;
   touch-action: auto;
 }
-.discovery-view .explore-day-chip.is-active {
+.discovery-date-row .explore-day-chip.is-active {
   background: var(--primary-soft);
   border-color: rgba(45, 90, 61, .35);
   color: var(--primary);
 }
-.discovery-view .explore-day-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+.discovery-date-row .explore-day-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+.post-date-field { min-width: 0; }
+.post-date-field .input { min-width: 0; width: 100%; }
 .discovery-date-picker {
   display: inline-flex;
   align-items: center;
