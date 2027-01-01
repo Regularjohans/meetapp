@@ -4,7 +4,7 @@ import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
 import { store } from '../store.js';
 import { canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivitySearch, searchCategories } from '../categories.js';
-import { DISCOVERY_INTERESTS, getDiscoveryBrowseCategories, isDiscoveryCategorySelected, toggleDiscoveryCategory, isDiscoveryInterestSelected, toggleDiscoveryInterest, clearDiscoveryInterests, getDiscoveryCategorySuggestions, discoveryInterestForCategory, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest } from '../discovery.js';
+import { DISCOVERY_INTERESTS, getDiscoveryBrowseCategories, isDiscoveryCategorySelected, toggleDiscoveryCategory, isDiscoveryInterestSelected, toggleDiscoveryInterest, getDiscoveryCategorySuggestions, discoveryInterestForCategory, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest } from '../discovery.js';
 import { getActivityIntentLabels, formatParticipationLabel, visibleActivityCategories } from '../activity-intent.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { mountLoopingCategoryStrip } from './looping-category-strip.js';
@@ -56,10 +56,6 @@ const exploreState = {
   interestScrollLeft: 0,
 };
 
-function hasInterestFilters() {
-  return exploreState.selectedInterests.size > 0 || [...exploreState.categories].some(category => !isDiscoveryModifier(category));
-}
-
 export function discoveryCardCategory(categories = []) {
   const types = [...categories].filter(category => !isDiscoveryModifier(category));
   return types.find(category => category.toLowerCase() !== 'other') || types[0] || '';
@@ -100,14 +96,12 @@ export function buildDiscoveryCreateParams({ search = '', interests = [], catego
 }
 
 function renderInterestChip(interest) {
-  const active = isDiscoveryInterestSelected(interest.key, exploreState.selectedInterests, exploreState.categories);
   const tone = interest.tone || interest.tones?.[0] || 'green';
-  return `<button type="button" class="discovery-interest tone-${tone}${active ? ' is-active' : ''}" data-discovery-interest="${escapeHtml(interest.key)}" aria-pressed="${active}">${escapeHtml(interest.label)}<span class="discovery-interest-mark" aria-hidden="true">${CHECK_ICON}</span></button>`;
+  return `<button type="button" class="discovery-interest tone-${tone}" data-discovery-interest="${escapeHtml(interest.key)}" aria-label="Add ${escapeHtml(interest.label)}">${escapeHtml(interest.label)}</button>`;
 }
 
 function renderCategoryChip(category) {
-  const active = isDiscoveryCategorySelected(category, exploreState.selectedInterests, exploreState.categories);
-  return `<button type="button" class="discovery-interest tone-${getCategoryTone(category)}${active ? ' is-active' : ''}" data-discovery-category="${escapeHtml(category)}" aria-pressed="${active}">${escapeHtml(category)}<span class="discovery-interest-mark" aria-hidden="true">${CHECK_ICON}</span></button>`;
+  return `<button type="button" class="discovery-interest tone-${getCategoryTone(category)}" data-discovery-category="${escapeHtml(category)}" aria-label="Add ${escapeHtml(category)}">${escapeHtml(category)}</button>`;
 }
 
 function matchesSearch(a, rawQuery) {
@@ -189,7 +183,6 @@ export async function renderExplore(container, ctx) {
         <div id="explore-search-suggestions" class="discovery-search-suggestions hidden" role="listbox" aria-label="Matching categories"></div>
       </div>
     <div class="discovery-interests" role="group" aria-label="Activity categories">
-      <button type="button" class="discovery-interest discovery-interest-all${hasInterestFilters() ? '' : ' is-active'}" data-discovery-interest="" aria-pressed="${!hasInterestFilters()}" title="Show all activity types">All</button>
       <div class="discovery-interest-window">
         <div class="discovery-interest-scroll" id="explore-interest-scroll" role="group" aria-label="Activity types — swipe or use arrow keys">
           <div class="discovery-interest-cycle" data-loop-content>
@@ -520,29 +513,20 @@ export async function renderExplore(container, ctx) {
     onScroll: offset => { exploreState.interestScrollLeft = offset; },
   });
   const syncInterestChips = () => {
-    container.querySelectorAll('[data-discovery-interest]').forEach(chip => {
-      const key = chip.dataset.discoveryInterest;
-      const active = key ? isDiscoveryInterestSelected(key, exploreState.selectedInterests, exploreState.categories) : !hasInterestFilters();
-      chip.classList.toggle('is-active', active);
-      chip.setAttribute('aria-pressed', String(active));
-    });
-    interestScroll.querySelectorAll('[data-discovery-category]').forEach(chip => {
-      const active = isDiscoveryCategorySelected(chip.dataset.discoveryCategory, exploreState.selectedInterests, exploreState.categories);
-      chip.classList.toggle('is-active', active);
-      chip.setAttribute('aria-pressed', String(active));
-    });
+    interestWheel.setAvailable(chip => chip.dataset.discoveryInterest
+      ? !isDiscoveryInterestSelected(chip.dataset.discoveryInterest, exploreState.selectedInterests, exploreState.categories)
+      : !isDiscoveryCategorySelected(chip.dataset.discoveryCategory, exploreState.selectedInterests, exploreState.categories));
   };
   container.querySelector('.discovery-interests').addEventListener('click', event => {
     const chip = event.target.closest('[data-discovery-interest], [data-discovery-category]');
     if (!chip) return;
     if (chip.hasAttribute('data-discovery-category')) {
+      if (isDiscoveryCategorySelected(chip.dataset.discoveryCategory, exploreState.selectedInterests, exploreState.categories)) return;
       toggleDiscoveryCategory(chip.dataset.discoveryCategory, exploreState.selectedInterests, exploreState.categories);
     } else if (chip.dataset.discoveryInterest) {
+      if (isDiscoveryInterestSelected(chip.dataset.discoveryInterest, exploreState.selectedInterests, exploreState.categories)) return;
       toggleDiscoveryInterest(chip.dataset.discoveryInterest, exploreState.selectedInterests, exploreState.categories);
-    } else {
-      clearDiscoveryInterests(exploreState.selectedInterests, exploreState.categories);
-      interestWheel.reset();
-    }
+    } else return;
     categoryPicker.refresh();
     updateResults();
   }, { signal });
@@ -609,7 +593,6 @@ export async function renderExplore(container, ctx) {
     searchInput.value = '';
     closeSuggestions();
     exploreState.selectedInterests.clear();
-    syncInterestChips();
     exploreState.categories.clear();
     categoryPicker.refresh();
     exploreState.selectedDate = 'ALL';
@@ -619,6 +602,19 @@ export async function renderExplore(container, ctx) {
     distanceSlider.value = String(distanceStopToIndex(null));
     syncSliderVisual();
     updateResults();
+  }
+
+  function removeCategorySelection(button, remove) {
+    const previous = [...activeChipsBar.querySelectorAll('.category-selected-pill')];
+    const index = previous.indexOf(button);
+    const hadFocus = document.activeElement === button;
+    remove();
+    categoryPicker.refresh();
+    updateResults();
+    if (hadFocus) {
+      const remaining = [...activeChipsBar.querySelectorAll('.category-selected-pill')];
+      (remaining[Math.min(index, remaining.length - 1)] || searchInput).focus({ preventScroll: true });
+    }
   }
 
   function updateResults() {
@@ -703,18 +699,14 @@ export async function renderExplore(container, ctx) {
         updateResults();
       });
       activeChipsBar.querySelectorAll('[data-remove-tone]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', () => removeCategorySelection(btn, () => {
           toggleDiscoveryInterest(btn.dataset.removeTone, exploreState.selectedInterests, exploreState.categories);
-          categoryPicker.refresh();
-          updateResults();
-        });
+        }));
       });
       activeChipsBar.querySelectorAll('[data-remove-cat]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          exploreState.categories.delete(btn.dataset.removeCat);
-          categoryPicker.refresh();
-          updateResults();
-        });
+        btn.addEventListener('click', () => removeCategorySelection(btn, () => {
+          toggleDiscoveryCategory(btn.dataset.removeCat, exploreState.selectedInterests, exploreState.categories);
+        }));
       });
     }
 
@@ -778,7 +770,6 @@ export async function renderExplore(container, ctx) {
         if (!cat) return;
         const removed = isDiscoveryCategorySelected(cat, exploreState.selectedInterests, exploreState.categories);
         toggleDiscoveryCategory(cat, exploreState.selectedInterests, exploreState.categories);
-        syncInterestChips();
         categoryPicker.refresh();
         updateResults();
         ctx.showToast(removed ? `Removed ${cat} filter.` : `Added ${cat} filter.`);
