@@ -26,6 +26,7 @@ export const DISCOVERY_INTERESTS = [
   { key: 'custom', label: 'Custom', tone: 'rainbow', tones: ['rainbow'], categories: [], prefillCategories: [] },
 ];
 const byKey = new Map(DISCOVERY_INTERESTS.map(interest => [interest.key, interest]));
+const byLabel = new Map(DISCOVERY_INTERESTS.map(interest => [normalized(interest.label), interest.key]));
 const broadCategoryKeys = new Map(Object.entries({
   Outdoors: 'outdoors', 'Physical activity': 'sports', Sport: 'sports', Indoors: 'indoors',
   'Food & Drink': 'food', Social: 'social', Creative: 'creative', 'Animals / Pets': 'pets',
@@ -37,19 +38,56 @@ export function discoveryInterestForCategory(category) { return broadCategoryKey
 export function interestForTone(tone) { return toneKeys[tone] || null; }
 export function isDiscoveryModifier(category) { return modifiers.has(normalized(category)); }
 
+const selectionInterestForCategory = category => discoveryInterestForCategory(category) || byLabel.get(normalized(category)) || null;
+
+// Detailed pills supplement the main interests without repeating their labels.
+export function getDiscoveryBrowseCategories() {
+  const seen = new Set();
+  return searchCategories('').filter(category => {
+    const key = normalized(category);
+    if (isDiscoveryModifier(category) || selectionInterestForCategory(category) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function isDiscoveryInterestSelected(key, interests, categories) {
-  return interests.has(key) || [...categories].some(category => discoveryInterestForCategory(category) === key);
+  return interests.has(key) || [...categories].some(category => selectionInterestForCategory(category) === key);
 }
 
 export function toggleDiscoveryInterest(key, interests, categories) {
   if (isDiscoveryInterestSelected(key, interests, categories)) {
     interests.delete(key);
     for (const category of categories) {
-      if (discoveryInterestForCategory(category) === key && !isDiscoveryModifier(category)) categories.delete(category);
+      if (selectionInterestForCategory(category) === key && !isDiscoveryModifier(category)) categories.delete(category);
     }
   } else {
     interests.add(key);
   }
+}
+
+export function isDiscoveryCategorySelected(category, interests, categories) {
+  const interest = selectionInterestForCategory(category);
+  if (interest) return isDiscoveryInterestSelected(interest, interests, categories);
+  const key = normalized(category);
+  return [...categories].some(selected => normalized(selected) === key);
+}
+
+export function toggleDiscoveryCategory(category, interests, categories) {
+  const tag = normalizeCategoryTag(category);
+  if (!tag) return;
+  const interest = discoveryInterestForCategory(tag);
+  const sameLabel = byLabel.get(normalized(tag));
+  if (interest || (sameLabel && isDiscoveryInterestSelected(sameLabel, interests, categories))) {
+    toggleDiscoveryInterest(interest || sameLabel, interests, categories);
+    return;
+  }
+  const key = normalized(tag);
+  if (isDiscoveryCategorySelected(tag, interests, categories)) {
+    for (const selected of categories) {
+      if (normalized(selected) === key) categories.delete(selected);
+    }
+  } else categories.add(tag);
 }
 
 export function clearDiscoveryInterests(interests, categories) {
@@ -62,12 +100,9 @@ export function clearDiscoveryInterests(interests, categories) {
 export function getDiscoveryCategorySuggestions(query, interests, categories, limit = 8) {
   const trimmedQuery = String(query ?? '').trim();
   if (!trimmedQuery) return [];
-  const selectedCategories = new Set([...categories].map(normalized));
-  return searchCategories(trimmedQuery).filter(category => {
-    if (selectedCategories.has(normalized(category))) return false;
-    const broad = discoveryInterestForCategory(category);
-    return !broad || !isDiscoveryInterestSelected(broad, interests, categories);
-  }).slice(0, Math.max(0, Math.min(8, limit)));
+  return searchCategories(trimmedQuery)
+    .filter(category => !isDiscoveryCategorySelected(category, interests, categories))
+    .slice(0, Math.max(0, Math.min(8, limit)));
 }
 
 export function matchesDiscoveryInterest(activity, interestKey) {

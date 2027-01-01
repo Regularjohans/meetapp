@@ -4,9 +4,10 @@ import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
 import { store } from '../store.js';
 import { canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivitySearch, searchCategories } from '../categories.js';
-import { DISCOVERY_INTERESTS, isDiscoveryInterestSelected, toggleDiscoveryInterest, clearDiscoveryInterests, getDiscoveryCategorySuggestions, discoveryInterestForCategory, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest } from '../discovery.js';
+import { DISCOVERY_INTERESTS, getDiscoveryBrowseCategories, isDiscoveryCategorySelected, toggleDiscoveryCategory, isDiscoveryInterestSelected, toggleDiscoveryInterest, clearDiscoveryInterests, getDiscoveryCategorySuggestions, discoveryInterestForCategory, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest } from '../discovery.js';
 import { getActivityIntentLabels, formatParticipationLabel, visibleActivityCategories } from '../activity-intent.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
+import { mountLoopingCategoryStrip } from './looping-category-strip.js';
 import { SHARE_ICON, renderActivityConversationLink, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
@@ -104,6 +105,11 @@ function renderInterestChip(interest) {
   return `<button type="button" class="discovery-interest tone-${tone}${active ? ' is-active' : ''}" data-discovery-interest="${escapeHtml(interest.key)}" aria-pressed="${active}">${escapeHtml(interest.label)}<span class="discovery-interest-mark" aria-hidden="true">${CHECK_ICON}</span></button>`;
 }
 
+function renderCategoryChip(category) {
+  const active = isDiscoveryCategorySelected(category, exploreState.selectedInterests, exploreState.categories);
+  return `<button type="button" class="discovery-interest tone-${getCategoryTone(category)}${active ? ' is-active' : ''}" data-discovery-category="${escapeHtml(category)}" aria-pressed="${active}">${escapeHtml(category)}<span class="discovery-interest-mark" aria-hidden="true">${CHECK_ICON}</span></button>`;
+}
+
 function matchesSearch(a, rawQuery) {
   return matchesActivitySearch(a, rawQuery);
 }
@@ -184,8 +190,13 @@ export async function renderExplore(container, ctx) {
       </div>
     <div class="discovery-interests" role="group" aria-label="Activity categories">
       <button type="button" class="discovery-interest discovery-interest-all${hasInterestFilters() ? '' : ' is-active'}" data-discovery-interest="" aria-pressed="${!hasInterestFilters()}" title="Show all activity types">All</button>
-      <div class="discovery-interest-scroll" id="explore-interest-scroll" role="group" aria-label="Activity types">
-        ${DISCOVERY_INTERESTS.map(renderInterestChip).join('')}
+      <div class="discovery-interest-window">
+        <div class="discovery-interest-scroll" id="explore-interest-scroll" role="group" aria-label="Activity types — swipe or use arrow keys">
+          <div class="discovery-interest-cycle" data-loop-content>
+            ${DISCOVERY_INTERESTS.map(renderInterestChip).join('')}
+            ${getDiscoveryBrowseCategories().map(renderCategoryChip).join('')}
+          </div>
+        </div>
       </div>
     </div>
     <div class="explore-quick-bar">
@@ -210,7 +221,6 @@ export async function renderExplore(container, ctx) {
       <div class="field stack-sm">
         <span class="label">More dates</span>
         <div class="row-wrap">
-          <button type="button" class="chip chip-sm${exploreState.selectedDate === 'WEEK' ? ' is-active' : ''}" data-quick-day="WEEK" aria-pressed="${exploreState.selectedDate === 'WEEK'}">This week</button>
           <button type="button" class="chip chip-sm${exploreState.selectedDate === 'MONTH' ? ' is-active' : ''}" data-quick-day="MONTH" aria-pressed="${exploreState.selectedDate === 'MONTH'}">This month</button>
         </div>
         <input id="explore-specific-date" class="input" type="date" min="${localDateISO(0)}" aria-label="Specific date" />
@@ -256,7 +266,6 @@ export async function renderExplore(container, ctx) {
         <p id="explore-location-error" class="hint comments-error compact-copy hidden" role="alert"></p>
       </div>
       <div class="explore-filters-footer">
-        <button type="button" id="explore-filters-reset" class="btn btn-outline btn-sm">Reset</button>
         <button type="button" id="explore-filters-done" class="btn btn-primary btn-sm">Show activities</button>
       </div>
     </div>
@@ -293,7 +302,6 @@ export async function renderExplore(container, ctx) {
   const filtersPanel = container.querySelector('#explore-filters-panel');
   const filtersBadge = container.querySelector('#explore-filters-badge');
   const filtersDoneBtn = container.querySelector('#explore-filters-done');
-  const filtersResetBtn = container.querySelector('#explore-filters-reset');
   const distanceSlider = container.querySelector('#explore-distance-slider');
   const distanceValue = container.querySelector('#explore-distance-value');
   const distanceCount = container.querySelector('#explore-distance-count');
@@ -506,10 +514,11 @@ export async function renderExplore(container, ctx) {
   }, { signal });
 
   const interestScroll = container.querySelector('#explore-interest-scroll');
-  interestScroll.scrollLeft = exploreState.interestScrollLeft;
-  interestScroll.addEventListener('scroll', () => {
-    exploreState.interestScrollLeft = interestScroll.scrollLeft;
-  }, { signal, passive: true });
+  const interestWheel = mountLoopingCategoryStrip(interestScroll, {
+    signal,
+    offset: exploreState.interestScrollLeft,
+    onScroll: offset => { exploreState.interestScrollLeft = offset; },
+  });
   const syncInterestChips = () => {
     container.querySelectorAll('[data-discovery-interest]').forEach(chip => {
       const key = chip.dataset.discoveryInterest;
@@ -517,19 +526,26 @@ export async function renderExplore(container, ctx) {
       chip.classList.toggle('is-active', active);
       chip.setAttribute('aria-pressed', String(active));
     });
+    interestScroll.querySelectorAll('[data-discovery-category]').forEach(chip => {
+      const active = isDiscoveryCategorySelected(chip.dataset.discoveryCategory, exploreState.selectedInterests, exploreState.categories);
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    });
   };
-  container.querySelectorAll('[data-discovery-interest]').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const key = chip.dataset.discoveryInterest;
-      if (!key) {
-        clearDiscoveryInterests(exploreState.selectedInterests, exploreState.categories);
-        interestScroll.scrollLeft = 0;
-        exploreState.interestScrollLeft = 0;
-      } else toggleDiscoveryInterest(key, exploreState.selectedInterests, exploreState.categories);
-      categoryPicker.refresh();
-      updateResults();
-    }, { signal });
-  });
+  container.querySelector('.discovery-interests').addEventListener('click', event => {
+    const chip = event.target.closest('[data-discovery-interest], [data-discovery-category]');
+    if (!chip) return;
+    if (chip.hasAttribute('data-discovery-category')) {
+      toggleDiscoveryCategory(chip.dataset.discoveryCategory, exploreState.selectedInterests, exploreState.categories);
+    } else if (chip.dataset.discoveryInterest) {
+      toggleDiscoveryInterest(chip.dataset.discoveryInterest, exploreState.selectedInterests, exploreState.categories);
+    } else {
+      clearDiscoveryInterests(exploreState.selectedInterests, exploreState.categories);
+      interestWheel.reset();
+    }
+    categoryPicker.refresh();
+    updateResults();
+  }, { signal });
   const specificDateInput = container.querySelector('#explore-specific-date');
   const activeChipsBar = container.querySelector('#explore-active-chips');
   const activeFiltersBar = container.querySelector('#explore-active-filters');
@@ -564,7 +580,6 @@ export async function renderExplore(container, ctx) {
   }, { signal });
 
   filtersDoneBtn?.addEventListener('click', () => setFiltersOpen(false), { signal });
-  filtersResetBtn?.addEventListener('click', () => resetAllFilters(), { signal });
 
   container.querySelectorAll('[data-quick-day]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -666,7 +681,7 @@ export async function renderExplore(container, ctx) {
         return `<button type="button" class="pill category-selected-pill tone-${vibe.tone || vibe.tones?.[0] || 'green'}" data-remove-tone="${escapeHtml(tone)}" aria-label="Remove ${escapeHtml(vibe.label)}">${escapeHtml(vibe.label)}${CLOSE_ICON}</button>`;
       }).join('');
       const catChips = [...exploreState.categories]
-        .filter(cat => !exploreState.selectedInterests.has(discoveryInterestForCategory(cat)))
+        .filter(cat => !isDiscoveryCategorySelected(cat, exploreState.selectedInterests, new Set()))
         .map(cat =>
         `<button type="button" class="pill category-selected-pill tone-${getCategoryTone(cat)}" data-remove-cat="${escapeHtml(cat)}" aria-label="Remove ${escapeHtml(cat)}">${escapeHtml(cat)}${CLOSE_ICON}</button>`
       ).join('');
@@ -761,13 +776,8 @@ export async function renderExplore(container, ctx) {
       btn.addEventListener('click', () => {
         const cat = btn.dataset.filterCategory;
         if (!cat) return;
-        const interestKey = discoveryInterestForCategory(cat);
-        const removed = interestKey
-          ? isDiscoveryInterestSelected(interestKey, exploreState.selectedInterests, exploreState.categories)
-          : exploreState.categories.has(cat);
-        if (interestKey) toggleDiscoveryInterest(interestKey, exploreState.selectedInterests, exploreState.categories);
-        else if (removed) exploreState.categories.delete(cat);
-        else exploreState.categories.add(cat);
+        const removed = isDiscoveryCategorySelected(cat, exploreState.selectedInterests, exploreState.categories);
+        toggleDiscoveryCategory(cat, exploreState.selectedInterests, exploreState.categories);
         syncInterestChips();
         categoryPicker.refresh();
         updateResults();
@@ -909,14 +919,6 @@ export async function renderExplore(container, ctx) {
         updateResults();
       });
     }
-    const clearFilters = resultsEl.querySelector('#btn-clear-category-filters');
-    if (clearFilters) clearFilters.onclick = () => categoryPicker.clear();
-    const clearVibe = resultsEl.querySelector('#btn-clear-vibe-filter');
-    if (clearVibe) clearVibe.onclick = () => {
-      exploreState.selectedInterests.clear();
-      syncInterestChips();
-      updateResults();
-    };
     const clearDistance = resultsEl.querySelector('#btn-clear-distance-filter');
     if (clearDistance) clearDistance.onclick = () => {
       areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: null });
@@ -1055,8 +1057,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
         ${joinedPeople.length ? `<div class="card-joined-block"><div class="card-joined-heading">${labels.isHelp ? 'People helping' : 'People joining'}</div><div class="card-joined-list">${joinedPeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.name, 'xs')}<span class="joined-person-name">${escapeHtml(p.name)}</span></span>`).join('')}</div></div>` : ''}
         ${mapLink ? `<div class="discovery-map-link">${mapLink}</div>` : ''}
         ${cats.length ? `<div class="row-wrap card-tags">${cats.map(c => {
-          const interestKey = discoveryInterestForCategory(c);
-          const selected = exploreState.categories.has(c) || Boolean(interestKey && exploreState.selectedInterests.has(interestKey));
+          const selected = isDiscoveryCategorySelected(c, exploreState.selectedInterests, exploreState.categories);
           return `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(c)}${selected ? ' is-selected-filter' : ''}" data-filter-category="${escapeHtml(c)}" aria-pressed="${selected}" title="${selected ? `Remove ${escapeHtml(c)} filter` : `Add ${escapeHtml(c)} filter`}">${escapeHtml(c)}</button>`;
         }).join('')}</div>` : ''}
         <div class="row-between">
@@ -1173,18 +1174,10 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false, s
             </div>`
           : ''
       }
-      <div class="stack-sm">
-        ${
-          hasOtherDays
-            ? `<button type="button" id="btn-show-all-days" class="btn btn-secondary btn-full">
-                Show all ${totalSearchMatches} activities
-              </button>`
-            : ''
-        }
-        ${hasToneFilter ? '<button type="button" id="btn-clear-vibe-filter" class="btn btn-outline btn-full">Show all activities</button>' : ''}
+      ${hasOtherDays || filteredByDistance ? `<div class="stack-sm">
+        ${hasOtherDays ? `<button type="button" id="btn-show-all-days" class="btn btn-secondary btn-full">Show ${totalSearchMatches} ${totalSearchMatches === 1 ? 'plan' : 'plans'} on other days</button>` : ''}
         ${filteredByDistance ? '<button type="button" id="btn-clear-distance-filter" class="btn btn-outline btn-full">Show any distance</button>' : ''}
-        ${hasCategoryFilters ? '<button type="button" id="btn-clear-category-filters" class="btn btn-outline btn-full">Clear category filters</button>' : ''}
-      </div>
+      </div>` : ''}
     </div>
     ${similarHtml}
   `;

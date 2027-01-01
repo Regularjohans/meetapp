@@ -1,0 +1,220 @@
+// One accessible set of pills, with short visual buffers at either end.
+// Touch keeps native scrolling; mouse dragging and wheel input move the same strip.
+export function wrapStripPosition(position, start, width) {
+  if (!(width > 0)) return start;
+  return start + ((position - start) % width + width) % width;
+}
+
+export function stripWheelDelta(event, viewportWidth) {
+  if (event.ctrlKey || event.metaKey) return 0;
+  const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+  return delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewportWidth : 1);
+}
+
+export function stripScrollDelta(previous, current, width) {
+  const delta = current - previous;
+  return width > 0 && Math.abs(delta) > width / 2 ? delta - Math.sign(delta) * width : delta;
+}
+
+export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScroll = () => {} } = {}) {
+  const content = scroller.querySelector('[data-loop-content]');
+  const frame = scroller.closest('.discovery-interest-window');
+  const items = [...content.children];
+  const before = document.createElement('div');
+  const after = document.createElement('div');
+  for (const buffer of [before, after]) {
+    buffer.className = 'discovery-interest-cycle';
+    buffer.setAttribute('aria-hidden', 'true');
+    buffer.dataset.loopCopy = '';
+  }
+  scroller.prepend(before);
+  scroller.append(after);
+  let start = 0;
+  let width = 0;
+  let logicalOffset = offset;
+  let activeIndex = 0;
+  let pointer = null;
+  let dragged = false;
+  let suppressClick = false;
+  let resizeFrame = 0;
+  let momentumFrame = 0;
+  let velocity = 0;
+  let glowTimer = 0;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  items.forEach((item, index) => {
+    item.dataset.loopIndex = index;
+    item.tabIndex = index === activeIndex ? 0 : -1;
+  });
+
+  function stopMomentum() {
+    cancelAnimationFrame(momentumFrame);
+    momentumFrame = 0;
+    velocity = 0;
+  }
+  function clearGlow() {
+    clearTimeout(glowTimer);
+    frame?.removeAttribute('data-scroll-direction');
+  }
+  function normalize(indicate = true) {
+    if (!width) return;
+    const current = scroller.scrollLeft;
+    // Scroll positions may be rounded to device pixels at a fractional seam.
+    const target = Math.abs(current - start) < 1 || Math.abs(current - start - width) < 1
+      ? start : wrapStripPosition(current, start, width);
+    if (Math.abs(target - current) > 0.5) scroller.scrollLeft = target;
+    const nextOffset = target - start;
+    const delta = stripScrollDelta(logicalOffset, nextOffset, width);
+    if (indicate && frame && Math.abs(delta) > 0.5) {
+      clearTimeout(glowTimer);
+      frame.dataset.scrollDirection = delta > 0 ? 'right' : 'left';
+      glowTimer = setTimeout(clearGlow, 450);
+    }
+    logicalOffset = nextOffset;
+    onScroll(logicalOffset);
+  }
+  function moveBy(delta) {
+    scroller.scrollLeft = wrapStripPosition(scroller.scrollLeft + delta, start, width);
+    normalize();
+  }
+  function fillBuffer(buffer, fromEnd) {
+    const clones = [];
+    let covered = 0;
+    const gap = parseFloat(getComputedStyle(content).columnGap) || 0;
+    // Two view widths leave room for a fast native touch fling at the seam.
+    while (items.length && covered < scroller.clientWidth * 2) {
+      const index = fromEnd ? (items.length - 1 - clones.length % items.length) : clones.length % items.length;
+      const original = items[index];
+      const clone = original.cloneNode(true);
+      clone.tabIndex = -1;
+      clone.removeAttribute('id');
+      clones.push(clone);
+      covered += original.getBoundingClientRect().width + gap;
+      if (covered === 0) break;
+    }
+    buffer.replaceChildren(...(fromEnd ? clones.reverse() : clones));
+  }
+  function measure() {
+    if (signal?.aborted || !scroller.isConnected || !scroller.clientWidth) return;
+    const oldWidth = width;
+    fillBuffer(before, true);
+    fillBuffer(after, false);
+    width = content.getBoundingClientRect().width;
+    start = content.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
+    if (oldWidth) logicalOffset = logicalOffset / oldWidth * width;
+    scroller.scrollLeft = wrapStripPosition(start + logicalOffset, start, width);
+    normalize(false);
+  }
+  function scheduleMeasure() {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(measure);
+  }
+  function focusItem(index, reveal = true) {
+    items[activeIndex].tabIndex = -1;
+    activeIndex = (index + items.length) % items.length;
+    const item = items[activeIndex];
+    item.tabIndex = 0;
+    item.focus({ preventScroll: true });
+    if (reveal) {
+      const rect = item.getBoundingClientRect();
+      const bounds = scroller.getBoundingClientRect();
+      if (rect.left < bounds.left) moveBy(rect.left - bounds.left);
+      else if (rect.right > bounds.right) moveBy(rect.right - bounds.right);
+    }
+  }
+  function startMomentum(initialVelocity) {
+    stopMomentum();
+    if (reducedMotion.matches || Math.abs(initialVelocity) < 0.08) return;
+    velocity = Math.max(-2.5, Math.min(2.5, initialVelocity));
+    let previous = performance.now();
+    function step(now) {
+      if (signal?.aborted || !scroller.isConnected) return stopMomentum();
+      const dt = Math.min(32, now - previous);
+      previous = now;
+      moveBy(velocity * dt);
+      velocity *= Math.pow(0.9, dt / 16.67);
+      if (Math.abs(velocity) > 0.025) momentumFrame = requestAnimationFrame(step);
+      else stopMomentum();
+    }
+    momentumFrame = requestAnimationFrame(step);
+  }
+
+  scroller.addEventListener('scroll', normalize, { signal, passive: true });
+  scroller.addEventListener('wheel', event => {
+    const delta = stripWheelDelta(event, scroller.clientWidth);
+    if (!delta || !width) return;
+    event.preventDefault();
+    stopMomentum();
+    moveBy(delta);
+  }, { signal, passive: false });
+  // Focus on click, not mousedown: a partly clipped pill must not jump under a drag.
+  scroller.addEventListener('mousedown', event => {
+    if (event.button === 0) event.preventDefault();
+  }, { signal });
+  scroller.addEventListener('pointerdown', event => {
+    stopMomentum();
+    suppressClick = false;
+    if (event.pointerType === 'touch' || event.button !== 0) return;
+    pointer = { id: event.pointerId, x: event.clientX, lastX: event.clientX, time: performance.now() };
+    dragged = false;
+  }, { signal });
+  window.addEventListener('pointermove', event => {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    if (!dragged && Math.abs(event.clientX - pointer.x) > 6) {
+      dragged = true;
+      scroller.classList.add('is-dragging');
+      scroller.setPointerCapture(event.pointerId);
+    }
+    if (!dragged) return;
+    event.preventDefault();
+    const now = performance.now();
+    const delta = pointer.lastX - event.clientX;
+    velocity = velocity * 0.4 + delta / Math.max(1, now - pointer.time) * 0.6;
+    moveBy(delta);
+    pointer.lastX = event.clientX;
+    pointer.time = now;
+  }, { signal });
+  function endDrag(event) {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    const momentum = performance.now() - pointer.time < 100 ? velocity : 0;
+    pointer = null;
+    scroller.classList.remove('is-dragging');
+    if (scroller.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
+    if (dragged) {
+      suppressClick = true;
+      if (event.type === 'pointerup') startMomentum(momentum);
+    }
+    dragged = false;
+  }
+  window.addEventListener('pointerup', endDrag, { signal });
+  window.addEventListener('pointercancel', endDrag, { signal });
+  scroller.addEventListener('click', event => {
+    if (suppressClick && event.detail !== 0) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    const item = event.target.closest('[data-loop-index]');
+    if (item) focusItem(Number(item.dataset.loopIndex), false);
+  }, { signal, capture: true });
+  scroller.addEventListener('keydown', event => {
+    const item = event.target.closest('[data-loop-index]');
+    if (!item || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    stopMomentum();
+    const index = Number(item.dataset.loopIndex);
+    focusItem(event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : index + (event.key === 'ArrowRight' ? 1 : -1));
+  }, { signal });
+  const observer = new ResizeObserver(scheduleMeasure);
+  observer.observe(scroller);
+  observer.observe(content);
+  measure();
+  signal?.addEventListener('abort', () => {
+    observer.disconnect();
+    cancelAnimationFrame(resizeFrame);
+    stopMomentum();
+    clearGlow();
+  }, { once: true });
+  return {
+    reset() { stopMomentum(); clearGlow(); logicalOffset = 0; scroller.scrollLeft = start; normalize(false); },
+  };
+}
