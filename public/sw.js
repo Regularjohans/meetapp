@@ -1,10 +1,11 @@
-const CACHE_NAME = 'wannajoin-shell-v142';
+const CACHE_NAME = 'wannajoin-shell-v143';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './discovery.css',
+  './first-visit-tour.css',
   './help-requests.css',
   './calendar.css',
   './meeting-map.css',
@@ -48,6 +49,7 @@ const APP_SHELL_ASSETS = [
   './js/demo-store.js',
   './js/live-store.js',
   './js/ui/explore.js',
+  './js/ui/first-visit-tour.js',
   './js/ui/post.js',
   './js/ui/meeting-map.js',
   './js/ui/category-picker.js',
