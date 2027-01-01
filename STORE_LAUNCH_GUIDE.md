@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Inline comments and precise category filtering — 1 January 2027
+
+Web **v147** replaces the large green conversation band with a compact Comments/count/unread action inside each white Activities/Meetups card. It expands one shared thread beneath the same card, with no list navigation, duplicate plan header or automatic keyboard. Reply/edit drafts, pending sends/edits, retries, older comments and moderation remain in the existing conversation implementation. Only visible comments are acknowledged; unrelated activity notices remain unread. Existing external conversation links and grouped Meetup Options remain available.
+
+Discovery now combines broad-interest choices with specific activity choices: OR within each group, AND between those groups, and AND for all explicit modifiers. **Outdoors + Mountain biking** therefore narrows to matching mountain-bike plans; unrelated outdoor coffee/walk plans no longer qualify just because Outdoors is selected. Active filters never trigger unrelated similar-plan fallback cards. Empty results retain Create/clear and explicit other-day recovery.
+
+Validation: **505/505 automated tests passed**. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified inline open/close without summary expansion/navigation, one active thread/form, keyboard controls, 44 px targets, no horizontal overflow, reply/edit/draft retention, delayed send/edit collapse-and-reopen without duplicate requests, failed-send retry, exact visible-comment read timestamps, no closed-card fetches and no unrelated notification acknowledgements. Shared activity links still open their existing full details/conversation route. Actual UI selection of Outdoors + Mountain biking showed zero unrelated cards; removing Mountain biking broadened correctly. No browser warnings/errors. These are responsive browser tests, not physical-phone tests; only isolated local demo content was changed. Evidence: `/home/johan/meetapp/outputs/web-inline-comments-2027-01-01/`.
+
+Delivery: tested and ready for website publication. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+
 ## Simpler Meetup actions — 1 January 2027
 
 Web **v146** makes the existing dedicated conversation the obvious next action: one **Comments — Plan together here** button sits beneath participants when a meetup is expanded and remains available beneath the collapsed summary. The same DOM node carries its unread badge and existing focused-comments navigation. An in-flow **Options** menu groups Share invite, Add to phone calendar, Leave meetup and applicable host Edit/Cancel or End early controls, using their existing handlers and eligibility. Reporting, confirmation/Refresh, map links and past/cancelled restrictions are preserved. Menus have 44 px targets, keyboard activation, Escape/focus restoration, outside-click dismissal and cleanup on navigation. No clipped overlay or new chat screen.

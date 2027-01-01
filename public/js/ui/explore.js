@@ -1,3 +1,4 @@
+import { bindInlineActivityComments } from './inline-comments.js';
 import { DISCOVERY_CATEGORIES, MAX_ACTIVITY_CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { isPublicListing, isNewActivity, activityStart, formatActivitySchedule, formatCardDateLabel, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, isUnlimitedGroupSize, matchesDateFilter, formatDateFilterLabel, formatStartsSoon } from '../activity-order.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
@@ -11,7 +12,7 @@ import { startFirstVisitTour } from './first-visit-tour.js';
 import { mountLoopingCategoryStrip } from './looping-category-strip.js';
 import { renderCategoryDot, renderCategoryWheel, renderSelectedCategoryPill, renderWheelPill } from './category-wheel.js';
 import { buildDateChoices, mountDateStrip, renderDateChoices as renderDateWheelChoices } from './date-strip.js';
-import { SHARE_ICON, renderActivityConversationLink, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderActivityConversationLink, renderActivityCommentPanel, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
@@ -127,6 +128,8 @@ export async function renderExplore(container, ctx) {
   dateFilterAbort = new AbortController();
   const { signal } = dateFilterAbort;
   const viewController = dateFilterAbort;
+  let inlineComments = null;
+  signal.addEventListener('abort', () => inlineComments?.cleanup(), { once: true });
   const unregisterCleanup = registerCategoryPickerCleanup(() => viewController.abort());
   signal.addEventListener('abort', unregisterCleanup, { once: true });
   const expandedIds = new Set(
@@ -796,9 +799,10 @@ export async function renderExplore(container, ctx) {
           return da - db || activityStart(a) - activityStart(b);
         })
       : visible;
-    const similarInfo = visible.length === 0
+    const similarInfo = visible.length === 0 && !hasAnyFilter
       ? findSimilarActivities(allUpcoming, areaFilter, effectiveCity)
       : null;
+    inlineComments?.cleanup();
     resultsEl.innerHTML = `
       <div class="stack-sm">
         ${
@@ -812,12 +816,7 @@ export async function renderExplore(container, ctx) {
     `;
 
     ctx.paintNotifications?.();
-    resultsEl.querySelectorAll('[data-open-activity]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const act = allUpcoming.find((x) => x.id === btn.dataset.openActivity);
-        if (act) ctx.navigate('comments', { activityId: act.id, from: 'explore', focusComments: true });
-      });
-    });
+    inlineComments = bindInlineActivityComments(resultsEl, allUpcoming, ctx);
 
     resultsEl.querySelectorAll('[data-filter-category]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -874,7 +873,7 @@ export async function renderExplore(container, ctx) {
           const dialog = document.getElementById('joined-prompt-dialog');
           dialog?.querySelector('#joined-prompt-comment')?.addEventListener('click', () => {
             ctx.closeModal();
-            ctx.navigate('comments', { activityId: id, from: 'explore', focusComments: true });
+            joinedCard?.querySelector('[data-inline-comments]')?.click();
           });
           dialog?.querySelector('#joined-prompt-skip')?.addEventListener('click', () => ctx.closeModal());
         } catch (err) {
@@ -983,7 +982,7 @@ export async function renderExplore(container, ctx) {
 
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || !container.isConnected || silentRefreshing) return;
-    if (Date.now() - lastFetchedAt <= 30000 || document.getElementById('modal-backdrop')) return;
+    if (Date.now() - lastFetchedAt <= 30000 || document.getElementById('modal-backdrop') || inlineComments?.isOpen()) return;
     silentRefreshing = true;
     try {
       const fresh = await store.listActivities();
@@ -1005,6 +1004,7 @@ export async function renderExplore(container, ctx) {
   }, { signal });
 
   updateResults();
+  if (ctx.params?.inlineActivityId) inlineComments?.open(ctx.params.inlineActivityId);
   startFirstVisitTour({ container, signal });
 }
 
@@ -1065,7 +1065,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   const cardDate = showDate ? formatCardDateLabel(a, formatFriendlyDate) : '';
   const mapLink = renderOpenInMapsLink(a);
   return `
-    ${joined || isHost ? '<article class="conversation-card">' : ''}<details class="activity-booking-card compact-card discovery-card card-tone-${primaryTone}${joined ? ' is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
+    <article class="conversation-card activity-card-shell" data-inline-activity="${escapeHtml(a.id)}"><details class="activity-booking-card compact-card discovery-card card-tone-${primaryTone}${joined ? ' is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
       <summary class="booking-card discovery-card-summary${joined ? ' is-joined' : ''}">
         <div class="discovery-card-main">
           <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
@@ -1090,8 +1090,8 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
             ${isHost ? `<span class="discovery-membership">${labels.isHelp ? 'Your request' : 'Hosting'}</span>` : joined ? `<span class="discovery-membership">✓ ${escapeHtml(labels.joined)}</span>` : ''}
           </div>
           <span class="discovery-capacity">${escapeHtml(capacityLabel)}</span>
-          ${renderActivityLike(a)}
         </div>
+        <div class="card-social-actions">${renderActivityConversationLink(a)}${renderActivityLike(a)}</div>
       </summary>
       <div class="compact-card-body stack-sm">
         ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
@@ -1106,13 +1106,12 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
           ${!joined && !full && !isHost ? `<button type="button" class="btn btn-primary btn-sm" data-join-activity="${escapeHtml(a.id)}">${escapeHtml(labels.join)}</button>` : joined && !isHost ? `<button type="button" class="btn btn-outline btn-sm" data-leave-activity="${escapeHtml(a.id)}">${escapeHtml(labels.leave)}</button>` : '<span></span>'}
         </div>
         <div class="content-actions">
-          ${!joined && !isHost ? `<button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">Ask a question${a.comment_count ? ` · ${a.comment_count}` : ''}</button>` : ''}
           <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-activity="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>
           ${renderActivityOwnerActions(a, userId)}
           ${!isHost ? `<button type="button" class="btn-link report-action-link" data-report-activity="${escapeHtml(a.id)}">Report / Block</button>` : ''}
         </div>
       </div>
-    </details>${joined || isHost ? `${renderActivityConversationLink(a, { fromExplore: true })}</article>` : ''}
+    </details>${renderActivityCommentPanel(a)}</article>
   `;
 }
 

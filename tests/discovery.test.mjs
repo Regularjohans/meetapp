@@ -114,9 +114,11 @@ test('dictionary selections keep type alternatives while requiring every selecte
   categories.delete('Beginner');
   assert.deepEqual(ids({ interests, categories }), ['games', 'music']);
   toggleDiscoveryCategory('Outdoors', interests, categories);
-  assert.deepEqual(ids({ interests, categories }), ['games', 'music', 'outdoor-free']);
+  assert.deepEqual(ids({ interests, categories }), [], 'a broad interest narrows the selected specific activities');
   toggleDiscoveryCategory('board games', interests, categories);
-  assert.deepEqual(ids({ interests, categories }), ['music', 'outdoor-free']);
+  assert.deepEqual(ids({ interests, categories }), []);
+  toggleDiscoveryCategory('Outdoors', interests, categories);
+  assert.deepEqual(ids({ interests, categories }), ['music']);
   assert.ok(categories.has('Free'));
 });
 
@@ -229,9 +231,10 @@ test('category suggestions stay empty for blank input and cap results after sele
   assert.deepEqual(getDiscoveryCategorySuggestions('a', interests, categories, 0), []);
 });
 
-test('activity types and shortcuts form one OR pool while all modifiers remain required', () => {
+test('groups and specific types each use OR, intersect with one another, and still require every modifier', () => {
   assert.deepEqual(ids({ interests: ['games', 'music'] }), ['games', 'music']);
-  assert.deepEqual(ids({ interests: ['games'], categories: ['Songwriting'] }), ['games', 'music']);
+  assert.deepEqual(ids({ interests: ['games'], categories: ['Songwriting'] }), []);
+  assert.deepEqual(ids({ interests: ['games', 'music'], categories: ['Songwriting'] }), ['music']);
   assert.deepEqual(ids({ categories: ['Board games', 'Songwriting', 'Free'] }), ['games', 'music']);
   assert.deepEqual(ids({ interests: ['games', 'music'], categories: ['Free', 'Beginner'] }), ['games']);
   assert.deepEqual(ids({ interests: ['outdoors'], categories: ['Free'] }), ['outdoor-free']);
@@ -256,4 +259,38 @@ test('Help requests narrow by explicit intent and do not infer price or change l
   assert.deepEqual(ids({ interests: ['help'], categories: [HELP_REQUEST_TAG, 'Free'] }), []);
   assert.equal(matchesDiscoveryFilters({ categories: ['Moving help'] }, { categories: [HELP_REQUEST_TAG] }), false);
   assert.equal(matchesActivityCategories({ categories: ['Music'] }, ['Music', 'Board games']), false);
+});
+
+
+test('Outdoors plus Mountain biking excludes unrelated outdoor plans rather than widening to all outdoors', () => {
+  const plans = [
+    { id: 'mountain-bike-free', categories: ['Mountain biking', 'Free', 'Beginner'] },
+    { id: 'mountain-bike-paid', categories: ['Mountain biking', 'Fee', 'Beginner'] },
+    { id: 'road-trip', categories: ['Road trip'] },
+    { id: 'trail-run', categories: ['Trail running'] },
+    { id: 'garden-walk', categories: ['Walk', 'Outdoors'] },
+    { id: 'street-soccer', categories: ['Football', 'Outdoors'] },
+    { id: 'cowork-coffee', categories: ['Work together', 'Coffee walk'] },
+    { id: 'cycling', categories: ['Cycling', 'Free'] },
+  ];
+  const matching = selection => plans.filter(plan => matchesDiscoveryFilters(plan, selection)).map(plan => plan.id);
+  assert.deepEqual(matching({ interests: ['outdoors'], categories: ['Mountain biking'] }), ['mountain-bike-free', 'mountain-bike-paid']);
+  assert.deepEqual(matching({ categories: [' oUtDoOrS ', ' mountain biking ', 'Free', 'Beginner'] }), ['mountain-bike-free']);
+  assert.deepEqual(matching({ interests: ['outdoors', 'sports'], categories: ['Mountain biking', 'Trail running'] }), ['mountain-bike-free', 'mountain-bike-paid', 'trail-run']);
+  assert.deepEqual(matching({ interests: ['outdoors'], categories: ['Mountain biking', 'Free', 'Advanced'] }), []);
+});
+
+test('removing the specific activity broadens back to its selected groups without losing modifiers', () => {
+  const interests = new Set(['outdoors']);
+  const categories = new Set(['Mountain biking', 'Free']);
+  const biking = { categories: ['Mountain biking', 'Free'] };
+  const hiking = { categories: ['Hiking', 'Free'] };
+  const paidHiking = { categories: ['Hiking', 'Fee'] };
+  assert.equal(matchesDiscoveryFilters(biking, { interests, categories }), true);
+  assert.equal(matchesDiscoveryFilters(hiking, { interests, categories }), false);
+  toggleDiscoveryCategory('mountain biking', interests, categories);
+  assert.deepEqual([...categories], ['Free']);
+  assert.equal(matchesDiscoveryFilters(biking, { interests, categories }), true);
+  assert.equal(matchesDiscoveryFilters(hiking, { interests, categories }), true);
+  assert.equal(matchesDiscoveryFilters(paidHiking, { interests, categories }), false);
 });

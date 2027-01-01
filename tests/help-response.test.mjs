@@ -7,7 +7,7 @@ import * as categories from '../public/js/categories.js';
 import * as intent from '../public/js/activity-intent.js';
 import * as cancellation from '../public/js/activity-cancellation.js';
 import { buildCalendarModel, calendarEntrySchedule, formatCalendarDate } from '../public/js/calendar-view.js';
-import { renderActivityConversationLink, renderActivityOwnerActions, renderAddToCalendarButton } from '../public/js/ui/activity-actions.js';
+import { renderActivityConversationLink, renderActivityCommentPanel, renderActivityOwnerActions, renderAddToCalendarButton } from '../public/js/ui/activity-actions.js';
 
 // Execute the actual render functions with isolated DOM/store ports. No browser,
 // account, notification dispatch or network is involved in these fixtures.
@@ -21,7 +21,7 @@ const common = {
   getAreaFilter: () => ({}), userDistanceKm: () => null, formatDistanceKm: () => '',
   renderAvatar: name => `<i>${constants.escapeHtml(name)}</i>`,
   renderOpenInMapsLink: () => '', SHARE_ICON: '', MORE_ICON: '',
-  renderActivityConversationLink, renderActivityOwnerActions, renderAddToCalendarButton,
+  renderActivityConversationLink, renderActivityCommentPanel, renderActivityOwnerActions, renderAddToCalendarButton,
 };
 function compile(source, returned, ports) {
   return new Function(...Object.keys(ports), `${source}\nreturn ${returned};`)(...Object.values(ports));
@@ -78,7 +78,7 @@ function detailFixture(activity, user = { id: 'helper' }) {
     },
   };
   render = compile(detailSource, 'renderActivity', {
-    ...common, activity, user, container, document, ctx, store, planTitle, current: () => true,
+    ...common, activity, user, container, document, ctx, store, planTitle, inline: false, current: () => true,
     joined: () => Boolean(activity.my_participation), muted: false, returnTab: 'explore', activityId: activity.id,
     window: { location: {} }, applyDocumentMeta: noop, buildActivityPreviewMeta: () => ({}), buildActivityUrl: () => '',
     renderActivityLike: () => '', bindActivityLike: noop, bindAddToCalendarButtons: noop, bindActivityOwnerActions: noop,
@@ -145,7 +145,7 @@ test('Meetups shows Help badges, requester role, unlimited helpers and no mislea
   const joinedHtml = cards.meetupCard(joined, 'helper');
   assert.match(joinedHtml, />1 helping</);
   assert.match(joinedHtml, />Cancel my help</);
-  assert.match(joinedHtml, /<\/details>\s*<button[^>]*class="activity-conversation-link"/);
+  assertInlineConversation(joinedHtml);
   assert.equal([...joinedHtml.matchAll(/data-comments="fixture"/g)].length, 1, 'the visible conversation action replaces the expanded duplicate');
   const pastHtml = cards.meetupCard(pending, 'requester', true);
   assert.match(pastHtml, /Ended · No helpers joined/);
@@ -164,6 +164,48 @@ test('Meetups leaves an unflagged pet-care plan as an ordinary activity', () => 
   assert.match(html, />Host</);
   assert.match(html, />Leave meetup</);
   assert.doesNotMatch(html, /Looking for help|Requester|Cancel my help/);
+});
+
+function assertInlineConversation(html) {
+  const toggles = [...html.matchAll(/<button\b[^>]*data-inline-comments="[^"]+"[^>]*>[\s\S]*?<\/button>/g)];
+  assert.equal(toggles.length, 1, 'each card has one compact Comments toggle');
+  const toggle = toggles[0][0];
+  assert.match(toggle, /aria-expanded="false"/);
+  const controlledId = toggle.match(/aria-controls="([^"]+)"/)?.[1];
+  assert.ok(controlledId, 'Comments identifies the panel it expands');
+  const panel = [...html.matchAll(/<(?:section|div)\b[^>]*>/g)].find(match => match[0].includes(`id="${controlledId}"`));
+  assert.ok(panel, 'the controlled panel exists in the same card');
+  assert.match(panel[0], /\bhidden(?:[\s>]|=)/);
+  assert.ok(panel.index > html.lastIndexOf('</details>'), 'comments expand below the activity details');
+  assert.ok(html.match(/<summary\b[^>]*>[\s\S]*?<\/summary>/)?.[0].includes(toggle), 'Comments stays available in the collapsed summary');
+  assert.doesNotMatch(html, /Plan together here|data-meetup-conversation-slot/);
+}
+
+test('compact comment controls identify a hidden same-card panel and preserve escaped labels', () => {
+  const a = { ...sample({ joined: true }), id: 'plan" & <one>', title: 'Sam’s <run> & "tea"', comment_count: 4 };
+  const toggle = renderActivityConversationLink(a);
+  const panel = renderActivityCommentPanel(a);
+  const controls = toggle.match(/aria-controls="([^"]+)"/)?.[1];
+  assert.ok(controls);
+  assert.ok(panel.includes(`id="${controls}"`));
+  assert.match(toggle, /aria-expanded="false"/);
+  assert.match(toggle, /type="button"/);
+  assert.match(panel, /\bhidden(?:[\s>]|=)/);
+  assert.ok(toggle.includes(`data-inline-comments="${constants.escapeHtml(a.id)}"`));
+  assert.ok(toggle.includes(constants.escapeHtml(a.title)));
+  assert.ok(panel.includes(constants.escapeHtml(a.title)));
+  assert.match(toggle.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), /Comments.*4/);
+  assert.doesNotMatch(toggle + panel, /<run>|<one>|Plan together here/);
+});
+
+test('collapsed and expanded meetup cards retain the same single inline conversation affordance', () => {
+  for (const expanded of [false, true]) {
+    for (const help of [false, true]) {
+      assertInlineConversation(cards.meetupCard(sample({ help, joined: true }), 'helper', false, expanded));
+      const cancelled = { ...sample({ help, joined: true }), status: 'ended_early', cancelled_at: '2099-01-01T10:00:00Z' };
+      assertInlineConversation(cards.historyCard(cancelled, 'helper', false, null, expanded));
+    }
+  }
 });
 
 function optionsParts(html) {
@@ -185,7 +227,7 @@ test('upcoming participant options group secondary actions without hiding commen
   assert.match(menus[0], />Leave meetup</);
   assert.doesNotMatch(menus[0], /data-(?:comments|confirm|refresh|report|block)=/);
   assert.equal([...outside.matchAll(/data-comments="fixture"/g)].length, 1);
-  assert.match(outside, /data-meetup-conversation-slot/);
+  assertInlineConversation(html);
   for (const action of ['confirm', 'refresh', 'report']) assert.match(outside, new RegExp(`data-${action}="fixture"`));
   assert.match(outside, /data-block="requester"/);
 });
@@ -242,7 +284,7 @@ test('completed participant and cancelled history omit empty options while prese
       const { menus, outside } = optionsParts(html);
       assert.equal(menus.length, status === 'completed' && host ? 1 : 0);
       assert.equal([...outside.matchAll(/data-comments="fixture"/g)].length, 1);
-      assert.match(outside, /data-meetup-conversation-slot/);
+      assertInlineConversation(html);
       assert.doesNotMatch(html, /data-(?:share-meetup|add-calendar|confirm|complete|end|leave)=/);
       if (status === 'cancelled') assert.doesNotMatch(html, /data-(?:edit-activity|delete-activity)=/);
     }
@@ -326,7 +368,7 @@ test('the cancellation notice cannot be edited or deleted, while ordinary commen
   const render = userId => {
     const list = { children: [], innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
     const renderRows = compile(source, 'renderRows', {
-      ...common, list, rows, activity, user: { id: userId }, current: () => true, headingEl: {},
+      ...common, list, rows, activity, user: { id: userId }, inline: false, current: () => true, headingEl: {},
       editing: 'notice', editDraft: 'Changed cancellation', MAX_BODY: 2000,
       HEART_ICON: '', commentTime: value => value,
     });

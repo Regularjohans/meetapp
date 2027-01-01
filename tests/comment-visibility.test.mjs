@@ -11,14 +11,14 @@ const end = source.indexOf('  function jumpToLatest()', start);
 assert.ok(start >= 0 && end > start, 'the comment visibility/read guard is available');
 const guardSource = source.slice(start, end);
 
-function fixture({ bottom = 600, headingBottom = 150, navTop = 712, viewport = 780, empty = false, mounted = true } = {}) {
+function fixture({ bottom = 600, headingBottom = 150, navTop = 712, viewport = 780, empty = false, mounted = true, inline = false, headerBottom = 72 } = {}) {
   const calls = [];
   const rows = empty ? [] : [{ id: 'latest', created_at: '2027-01-01T12:00:00.123456+00:00' }];
   const ports = {
-    rows,
+    rows, inline,
     list: { lastElementChild: mounted ? { getBoundingClientRect: () => ({ top: bottom - 60, bottom }) } : null },
     container: { querySelector: () => ({ getBoundingClientRect: () => ({ bottom: headingBottom }) }) },
-    document: { hidden: false, querySelector: () => navTop == null ? null : { getBoundingClientRect: () => ({ top: navTop }) } },
+    document: { hidden: false, querySelector: selector => selector === '.app-header' ? { getBoundingClientRect: () => ({ bottom: headerBottom }) } : navTop == null ? null : { getBoundingClientRect: () => ({ top: navTop }) } },
     innerHeight: viewport,
     current: () => true,
     initialLoaded: true,
@@ -73,4 +73,16 @@ test('an empty thread is at the end but never writes a read acknowledgement', as
   assert.equal(f.atLatest(), true);
   await f.markRead();
   assert.deepEqual(f.calls, []);
+});
+
+
+test('inline comments must be below the app header and above navigation before acknowledging', async () => {
+  for (const bottom of [50, 72, 740]) {
+    const hidden = fixture({ inline: true, headingBottom: 0, headerBottom: 72, bottom });
+    await hidden.markRead();
+    assert.deepEqual(hidden.calls, []);
+  }
+  const visible = fixture({ inline: true, headingBottom: 0, headerBottom: 72, bottom: 600 });
+  await visible.markRead();
+  assert.deepEqual(visible.calls, [['activity-a', '2027-01-01T12:00:00.123456+00:00']]);
 });
