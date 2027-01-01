@@ -16,6 +16,7 @@ test('centering chooses the nearest variable-width pill across either looping se
 
 function mount({ reducedMotion = false, count = 3, viewportWidth = 160 } = {}) {
   const timers = new Map(), frames = new Map();
+  const offsets = [];
   const resizeObservers = [];
   let serial = 0, now = 0;
   class Node {
@@ -56,7 +57,7 @@ function mount({ reducedMotion = false, count = 3, viewportWidth = 160 } = {}) {
     requestAnimationFrame: fn => { const id = ++serial; frames.set(id, fn); return id; }, cancelAnimationFrame: id => frames.delete(id),
   });
   vm.runInContext(readFileSync(new URL('../public/js/ui/looping-category-strip.js', import.meta.url), 'utf8').replaceAll('export function ', 'function '), context);
-  const wheel = context.mountLoopingCategoryStrip(scroller, { signal: controller.signal });
+  const wheel = context.mountLoopingCategoryStrip(scroller, { signal: controller.signal, onScroll: offset => offsets.push(offset) });
   const flushTimers = () => { const pending = [...timers.values()]; timers.clear(); pending.forEach(fn => fn()); };
   const flushFrame = () => { now += 16; const pending = [...frames.values()]; frames.clear(); pending.forEach(fn => fn(now)); };
   const flushFrames = () => { for (let count = 0; frames.size && count < 200; count++) flushFrame(); assert.equal(frames.size, 0); };
@@ -66,7 +67,7 @@ function mount({ reducedMotion = false, count = 3, viewportWidth = 160 } = {}) {
     const difference = center - (scroller.scrollLeft - start + scroller.clientWidth / 2);
     return ((difference + width / 2) % width + width) % width - width / 2;
   };
-  return { scroller, content, originals, window, document, frames, timers, controller, wheel, flushTimers, flushFrame, flushFrames, centeredDelta,
+  return { scroller, content, originals, window, document, frames, timers, offsets, controller, wheel, flushTimers, flushFrame, flushFrames, centeredDelta,
     triggerResize: () => resizeObservers.forEach(callback => callback()),
   };
 }
@@ -336,6 +337,82 @@ test('a hidden wheel retains programmatic centering until visible geometry is me
   assert.equal(f.originals[3].tabIndex, 0);
   assert.ok(f.scroller.children[0].children.length > 0);
   assert.ok(f.originals.every(item => item.attributes.get('aria-pressed') === 'false'));
+});
+
+test('hidden scroll events preserve the visible wheel offset until it is refreshed', () => {
+  const f = mount();
+  f.scroller.scrollLeft += 30; f.scroller.fire('scroll');
+  const before = f.scroller.scrollLeft;
+  const offsetsBefore = [...f.offsets];
+  // display:none can clear the browser's physical scroll offset and emit scroll.
+  f.scroller.clientWidth = 0;
+  f.scroller.scrollLeft = 0;
+  f.scroller.fire('scroll');
+  f.wheel.refresh();
+  assert.deepEqual(f.offsets, offsetsBefore);
+  f.scroller.clientWidth = 160;
+  f.wheel.refresh();
+  assert.equal(f.scroller.scrollLeft, before);
+  assert.equal(f.content.children.filter(item => item.tabIndex === 0).length, 1);
+  f.controller.abort();
+});
+
+test('collapsing while settle or momentum is pending stops hidden motion and restores the offset', () => {
+  for (const motion of ['settle timer', 'snap animation', 'drag momentum']) {
+    const f = mount();
+    if (motion === 'drag momentum') {
+      f.scroller.fire('pointerdown', { pointerType: 'mouse', button: 0, pointerId: 1, clientX: 100 });
+      f.window.fire('pointermove', { pointerId: 1, clientX: 60 });
+      f.window.fire('pointerup', { pointerId: 1 });
+    } else {
+      f.scroller.scrollLeft += 30; f.scroller.fire('scroll');
+      if (motion === 'snap animation') f.flushTimers();
+    }
+    assert.ok(f.timers.size || f.frames.size, motion);
+    const before = f.scroller.scrollLeft;
+    const offsetsBefore = [...f.offsets];
+    f.scroller.clientWidth = 0;
+    f.scroller.scrollLeft = 0;
+    f.flushTimers(); f.flushFrames();
+    assert.deepEqual(f.offsets, offsetsBefore, motion);
+    assert.equal(f.frames.size, 0, motion);
+    f.scroller.clientWidth = 160;
+    f.wheel.refresh();
+    assert.equal(f.scroller.scrollLeft, before, motion);
+    f.controller.abort();
+  }
+});
+
+test('removing a category while hidden preserves the previous visible scroll anchor', () => {
+  const f = mount();
+  f.scroller.scrollLeft += 120; f.scroller.fire('scroll');
+  const anchorBefore = f.centeredDelta(2);
+  f.scroller.clientWidth = 0;
+  f.scroller.scrollLeft = 0;
+  f.wheel.setAvailable(item => item !== f.originals[0]);
+  f.flushTimers(); f.flushFrames();
+  f.scroller.clientWidth = 160;
+  f.wheel.refresh();
+  assert.deepEqual(f.content.children, f.originals.slice(1));
+  assert.ok(Math.abs(f.centeredDelta(2) - anchorBefore) < 0.001);
+  f.controller.abort();
+});
+
+test('successive hidden category changes preserve a surviving item from the last visible geometry', () => {
+  const f = mount({ count: 5 });
+  f.scroller.scrollLeft += 120; f.scroller.fire('scroll');
+  const anchorBefore = f.centeredDelta(2);
+  f.scroller.clientWidth = 0;
+  f.scroller.scrollLeft = 0;
+  f.wheel.setAvailable(item => item !== f.originals[0]);
+  f.wheel.setAvailable(item => ![f.originals[0], f.originals[1]].includes(item));
+  f.wheel.setAvailable(item => item !== f.originals[1]);
+  f.flushTimers(); f.flushFrames();
+  f.scroller.clientWidth = 160;
+  f.wheel.refresh();
+  assert.deepEqual(f.content.children, [f.originals[0], ...f.originals.slice(2)]);
+  assert.ok(Math.abs(f.centeredDelta(2) - anchorBefore) < 0.001);
+  f.controller.abort();
 });
 
 test('refresh preserves the focused center through width changes and updates visual copies', () => {

@@ -41,6 +41,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   scroller.append(after);
   let start = 0;
   let width = 0;
+  let viewportWidth = 0;
   let logicalOffset = offset;
   let activeIndex = 0;
   let pointer = null;
@@ -53,6 +54,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   let snapFrame = 0;
   let touching = false;
   let centers = [];
+  let measuredItems = [];
   let centeredIndex = -1;
   let centeredItems = [];
   let tappedIndex = -1;
@@ -86,10 +88,11 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   }
   function scheduleSettle() {
     clearTimeout(settleTimer);
+    if (!scroller.clientWidth) return;
     settleTimer = setTimeout(settle, 140);
   }
   function settle() {
-    if (signal?.aborted || !scroller.isConnected || items.length < 2 || pointer || touching || momentumFrame || snapFrame) return;
+    if (signal?.aborted || !scroller.isConnected || !scroller.clientWidth || items.length < 2 || pointer || touching || momentumFrame || snapFrame) return;
     const position = logicalOffset + scroller.clientWidth / 2;
     const { delta } = nearestStripItem(tappedIndex < 0 ? centers : [centers[tappedIndex]], position, width);
     if (Math.abs(delta) < 0.5) { tappedIndex = -1; return; }
@@ -97,7 +100,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     const began = performance.now();
     let moved = 0;
     function step(now) {
-      if (signal?.aborted || !scroller.isConnected) return stopSettling();
+      if (signal?.aborted || !scroller.isConnected || !scroller.clientWidth) return stopSettling();
       const progress = Math.min(1, (now - began) / 180);
       const distance = delta * (1 - Math.pow(1 - progress, 3));
       moveBy(distance - moved, false);
@@ -108,6 +111,8 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     snapFrame = requestAnimationFrame(step);
   }
   function normalize(allowSettle = true) {
+    // Collapsing a parent can clear scrollLeft; retain the last visible offset.
+    if (signal?.aborted || !scroller.isConnected || !scroller.clientWidth) return;
     if (items.length < 2) {
       logicalOffset = 0;
       scroller.scrollLeft = 0;
@@ -128,7 +133,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     if (allowSettle && !snapFrame) scheduleSettle();
   }
   function moveBy(delta, allowSettle = true) {
-    if (items.length < 2) return;
+    if (!scroller.clientWidth || items.length < 2) return;
     scroller.scrollLeft = wrapStripPosition(scroller.scrollLeft + delta, start, width);
     normalize(allowSettle);
   }
@@ -151,11 +156,12 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     buffer.replaceChildren(...(fromEnd ? clones.reverse() : clones));
   }
   function scrollAnchor(available = items) {
-    if (!items.length || !available.length) return null;
-    if (items.length === 1) return available.includes(items[0]) ? { item: items[0], delta: 0 } : null;
-    const candidates = items.map((item, index) => ({ item, center: centers[index] }))
+    if (!measuredItems.length || !available.length) return null;
+    if (measuredItems.length === 1) return available.includes(measuredItems[0]) ? { item: measuredItems[0], delta: 0 } : null;
+    // Availability can change several times while the collapsed wheel is unmeasured.
+    const candidates = measuredItems.map((item, index) => ({ item, center: centers[index] }))
       .filter(candidate => available.includes(candidate.item));
-    const nearest = nearestStripItem(candidates.map(candidate => candidate.center), logicalOffset + scroller.clientWidth / 2, width);
+    const nearest = nearestStripItem(candidates.map(candidate => candidate.center), logicalOffset + viewportWidth / 2, width);
     return nearest.index < 0 ? null : { item: candidates[nearest.index].item, delta: nearest.delta };
   }
   function measure() {
@@ -169,6 +175,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     stopSettling(true);
     const anchor = pendingAnchor === undefined ? scrollAnchor() : pendingAnchor;
     pendingAnchor = undefined;
+    viewportWidth = scroller.clientWidth;
     const oldWidth = width;
     before.style.display = after.style.display = items.length < 2 ? 'none' : '';
     content.style.marginInline = items.length === 1 ? 'auto' : '';
@@ -177,6 +184,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     width = items.length ? content.getBoundingClientRect().width : 0;
     start = content.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
     centers = items.map(item => item.offsetLeft + item.offsetWidth / 2);
+    measuredItems = [...items];
     centeredItems.forEach(item => item.classList.remove('is-centered'));
     centeredItems = [];
     centeredIndex = -1;
@@ -217,12 +225,12 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   }
   function startMomentum(initialVelocity) {
     stopMomentum();
-    if (items.length < 2) return;
+    if (!scroller.clientWidth || items.length < 2) return;
     if (reducedMotion.matches || Math.abs(initialVelocity) < 0.08) { scheduleSettle(); return; }
     velocity = Math.max(-2.5, Math.min(2.5, initialVelocity));
     let previous = performance.now();
     function step(now) {
-      if (signal?.aborted || !scroller.isConnected) return stopMomentum();
+      if (signal?.aborted || !scroller.isConnected || !scroller.clientWidth) return stopMomentum();
       const dt = Math.min(32, now - previous);
       previous = now;
       moveBy(velocity * dt);

@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Collapsed filters and first-visit tour — 1 January 2027
+
+Web **v143** starts Activities with its filters collapsed, following Johan's corrected preference. A five-step, skippable tooltip tour highlights finding/joining, Create/help requests, Meetups/comments, Calendar and Posts. It uses existing controls without navigating or taking app actions, with Back/Next, Skip/Got it, keyboard focus/Escape and safe local persistence. Explicit completion or dismissal prevents repetition on that browser; interrupted navigation does not falsely mark the tour complete. Storage failures degrade safely. The tour is not enabled inside native Capacitor.
+
+The colorful 48 px Filters button has a compact expanding chevron and remembers explicit open/closed choices. Both existing 52 px wheels and Categories/Saved controls collapse together. Search and selected category/date/Saved/distance/sort chips stay visible and removable. The existing calendar shortcut reveals date presets/input; the area chip reveals distance. Results update immediately without a redundant Show activities action. Hidden wheels retain their position and stop snap/momentum; repeated hidden category changes no longer use stale geometry. Shared wheel changes preserve Create behavior.
+
+Validation: **481/481 automated tests passed**, including nine new tour lifecycle/storage/focus/layout tests and four hidden-wheel regressions. Syntax and scoped diff checks pass. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified initial collapsed state, all five tips and Back, keyboard focus trapping, Got it/Skip persistence across reload, explicit filter preference persistence, visible/removable date/category/distance selections while collapsed, search suggestions with hidden wheels, nested Escape handling, date/area disclosures, Create/Activities navigation, 52 px wheels/48 px filter target and no horizontal overflow. Zero browser warnings/errors. These are responsive browser checks, not physical-device tests. No production data was written. Evidence: `/home/johan/meetapp/outputs/web-first-visit-tour-2027-01-01/`.
+
+Delivery pending verification. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No native build, backend, disclosure or scheduled-monitoring changes.
+
 ## Looping year of dates — 1 January 2027
 
 Web **v142** replaces the finite date strips in Activities and Create/Edit with the existing category wheel motion. It displays 365 upcoming local-calendar days with a full month name above weekday/day and Today/Tomorrow labels beside their dates, keeping the same 52 px row and 44 px controls. Short inaccessible visual buffers provide both looping seams; passive browsing never changes a selected day. The shared loop now supports programmatic centering without stealing focus and retains pending centers while hidden. Activities retains Any day/reset behavior; Create retains fixed ISO selection, Meetup time, Duration and Flexible. Native date input, past edits and calendar-picked dates outside the window remain supported. No additional date-range or multi-day feature.

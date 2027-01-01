@@ -6,7 +6,8 @@ import { store } from '../store.js';
 import { canonicalizeCategories, getActivityCategories, getCardToneMeta, getCategoryFilterTones, getCategoryTone, matchesActivitySearch, searchCategories } from '../categories.js';
 import { DISCOVERY_INTERESTS, getDiscoveryBrowseCategories, isDiscoveryCategorySelected, toggleDiscoveryCategory, isDiscoveryInterestSelected, toggleDiscoveryInterest, getDiscoveryCategorySuggestions, discoveryInterestForCategory, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest } from '../discovery.js';
 import { getActivityIntentLabels, formatParticipationLabel, visibleActivityCategories } from '../activity-intent.js';
-import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
+import { mountCategoryPicker, cleanupCategoryPickers, registerCategoryPickerCleanup } from './category-picker.js';
+import { startFirstVisitTour } from './first-visit-tour.js';
 import { mountLoopingCategoryStrip } from './looping-category-strip.js';
 import { renderCategoryDot, renderCategoryWheel, renderSelectedCategoryPill, renderWheelPill } from './category-wheel.js';
 import { buildDateChoices, mountDateStrip, renderDateChoices as renderDateWheelChoices } from './date-strip.js';
@@ -32,11 +33,11 @@ const CLOSE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const CHAT_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 const SLIDERS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>';
+const FILTER_CHEVRON_ICON = '<svg class="filter-expand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const PIN_SMALL_ICON = '<svg class="icon-svg icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
 const HEART_ICON = '<svg class="icon-svg icon-sm saved-filter-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>';
 
 const CALENDAR_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
-const DATE_RANGE_KEYS = new Set(['WEEKEND', 'WEEK', 'MONTH']);
 const DATE_PRESETS = [
   { key: 'ALL', label: 'All activities' },
   { key: 'TODAY', label: 'Today' },
@@ -47,6 +48,17 @@ const DATE_PRESETS = [
 ];
 
 let dateFilterAbort = null;
+const FILTER_PANEL_KEY = 'wannajoin_discovery_filters_v1';
+
+export function readDiscoveryFiltersExpanded(storage) {
+  try { return (storage ?? globalThis.localStorage)?.getItem(FILTER_PANEL_KEY) === 'expanded'; }
+  catch { return false; }
+}
+
+export function saveDiscoveryFiltersExpanded(open, storage) {
+  try { (storage ?? globalThis.localStorage)?.setItem(FILTER_PANEL_KEY, open ? 'expanded' : 'collapsed'); }
+  catch { /* Browsing still works when local storage is unavailable. */ }
+}
 
 const exploreState = {
   search: '',
@@ -55,7 +67,7 @@ const exploreState = {
   categories: new Set(),
   savedOnly: false,
   sortBy: 'soonest', // 'soonest' | 'nearest'
-  filtersOpen: false,
+  filtersOpen: readDiscoveryFiltersExpanded(),
   interestScrollLeft: 0,
 };
 
@@ -116,6 +128,9 @@ export async function renderExplore(container, ctx) {
   dateFilterAbort?.abort();
   dateFilterAbort = new AbortController();
   const { signal } = dateFilterAbort;
+  const viewController = dateFilterAbort;
+  const unregisterCleanup = registerCategoryPickerCleanup(() => viewController.abort());
+  signal.addEventListener('abort', unregisterCleanup, { once: true });
   const expandedIds = new Set(
     Array.from(container.querySelectorAll('details[data-activity-card][open]')).map(el => el.dataset.activityCard)
   );
@@ -142,6 +157,7 @@ export async function renderExplore(container, ctx) {
     store.getSessionUser(),
     store.getProfile().catch(() => null),
   ]);
+  if (signal.aborted) return;
   let areaFilter = getAreaFilter();
 
   const allUpcoming = activities
@@ -160,7 +176,7 @@ export async function renderExplore(container, ctx) {
     <div class="explore-top-row">
       <div class="explore-title-group">
         <h1 class="section-heading">Activities</h1>
-        <button type="button" id="explore-quick-area" class="explore-area-chip" aria-label="Change area or distance">
+        <button type="button" id="explore-quick-area" class="explore-area-chip" aria-label="Change area or distance" aria-expanded="false" aria-controls="explore-distance-bar">
           ${PIN_SMALL_ICON}<span id="explore-quick-area-label">${escapeHtml(effectiveCity || 'Set area')}</span>
         </button>
       </div>
@@ -190,10 +206,11 @@ export async function renderExplore(container, ctx) {
         >${CLOSE_ICON}</button>
         <div id="explore-search-suggestions" class="discovery-search-suggestions hidden" role="listbox" aria-label="Matching categories"></div>
       </div>
-      <button type="button" id="explore-filters-toggle" class="explore-filters-btn${exploreState.filtersOpen ? ' is-open' : ''}" aria-label="Filters" title="Filters" aria-expanded="${exploreState.filtersOpen}" aria-controls="explore-filters-panel">
-        ${SLIDERS_ICON}<span class="explore-filters-badge hidden" id="explore-filters-badge" aria-hidden="true">0</span>
+      <button type="button" id="explore-filters-toggle" class="explore-filters-btn${exploreState.filtersOpen ? ' is-open' : ''}" aria-label="${exploreState.filtersOpen ? 'Hide' : 'Show'} filters" title="${exploreState.filtersOpen ? 'Hide' : 'Show'} filters" aria-expanded="${exploreState.filtersOpen}" aria-controls="explore-filters-panel">
+        ${SLIDERS_ICON}${FILTER_CHEVRON_ICON}<span class="explore-filters-badge hidden" id="explore-filters-badge" aria-hidden="true">0</span>
       </button>
     </div>
+    <div id="explore-filters-panel" class="discovery-filter-section${exploreState.filtersOpen ? '' : ' hidden'}" role="region" aria-label="Activity filters">
     ${renderCategoryWheel({ id: 'explore-interest-scroll', pills: DISCOVERY_INTERESTS.map(renderInterestChip).join('') + getDiscoveryBrowseCategories().map(renderCategoryChip).join('') })}
     <div class="discovery-date-row">
       <div class="discovery-date-window">
@@ -201,16 +218,15 @@ export async function renderExplore(container, ctx) {
           ${renderDateChoices()}
         </div>
       </div>
-      <button type="button" id="explore-date-picker" class="discovery-date-picker" aria-label="Choose a date" title="Choose a date">${CALENDAR_ICON}</button>
+      <button type="button" id="explore-date-picker" class="discovery-date-picker" aria-label="Choose a date or date range" title="Choose a date or date range" aria-expanded="false" aria-controls="explore-date-options">${CALENDAR_ICON}</button>
     </div>
-    <div id="explore-filters-panel" class="card explore-filters-panel stack-md${exploreState.filtersOpen ? '' : ' hidden'}" role="region" aria-label="Extra activity filters">
       <div class="explore-filter-row">
         <div id="explore-category-picker"></div>
         <button type="button" id="explore-saved-toggle" class="saved-filter-btn ${exploreState.savedOnly ? 'is-active' : ''}" aria-pressed="${exploreState.savedOnly}">
           ${HEART_ICON}<span>Saved</span><span class="saved-filter-count hidden" id="explore-saved-count">0</span>
         </button>
       </div>
-      <div class="field stack-sm">
+      <div id="explore-date-options" class="field stack-sm hidden">
         <span class="label">Dates</span>
         <div class="row-wrap">
           <button type="button" class="chip chip-sm${exploreState.selectedDate === 'WEEKEND' ? ' is-active' : ''}" data-quick-day="WEEKEND" aria-pressed="${exploreState.selectedDate === 'WEEKEND'}">This weekend</button>
@@ -219,7 +235,7 @@ export async function renderExplore(container, ctx) {
         </div>
         <input id="explore-specific-date" class="input" type="date" min="${localDateISO(0)}" aria-label="Specific date" />
       </div>
-      <div class="distance-bar" id="explore-distance-bar">
+      <div class="distance-bar hidden" id="explore-distance-bar">
         <div class="distance-bar-header">
           <label class="distance-bar-label" for="explore-distance-slider">
             <span>Distance</span>
@@ -259,11 +275,8 @@ export async function renderExplore(container, ctx) {
         </div>
         <p id="explore-location-error" class="hint comments-error compact-copy hidden" role="alert"></p>
       </div>
-      <div class="explore-filters-footer">
-        <button type="button" id="explore-filters-done" class="btn btn-primary btn-sm">Show activities</button>
-      </div>
     </div>
-    <div id="explore-active-chips" class="category-selection explore-active-chips hidden" aria-label="Active category filters"></div>
+    <div id="explore-active-chips" class="category-selection explore-active-chips hidden" aria-label="Selected filters"></div>
     <div id="explore-active-filters" class="active-filters-bar hidden" aria-live="polite"></div>
     <div id="explore-results" class="stack-md"></div>
     </section>
@@ -295,7 +308,6 @@ export async function renderExplore(container, ctx) {
   const filtersToggle = container.querySelector('#explore-filters-toggle');
   const filtersPanel = container.querySelector('#explore-filters-panel');
   const filtersBadge = container.querySelector('#explore-filters-badge');
-  const filtersDoneBtn = container.querySelector('#explore-filters-done');
   const distanceSlider = container.querySelector('#explore-distance-slider');
   const distanceValue = container.querySelector('#explore-distance-value');
   const distanceCount = container.querySelector('#explore-distance-count');
@@ -536,7 +548,8 @@ export async function renderExplore(container, ctx) {
   const dateScroller = container.querySelector('#explore-day-strip');
   const dateStrip = mountDateStrip(dateScroller, { signal });
   let syncedDate = null;
-  let quickDatePickerOpen = false;
+  const dateOptions = container.querySelector('#explore-date-options');
+  const distanceOptions = container.querySelector('#explore-distance-bar');
   const activeChipsBar = container.querySelector('#explore-active-chips');
   const activeFiltersBar = container.querySelector('#explore-active-filters');
   const savedToggle = container.querySelector('#explore-saved-toggle');
@@ -551,26 +564,47 @@ export async function renderExplore(container, ctx) {
     updateResults();
   }, { signal });
 
-  function setFiltersOpen(open) {
-    exploreState.filtersOpen = Boolean(open);
-    if (!open) quickDatePickerOpen = false;
-    filtersPanel?.classList.toggle('hidden', !exploreState.filtersOpen);
-    filtersToggle?.classList.toggle('is-open', exploreState.filtersOpen);
-    filtersToggle?.setAttribute('aria-expanded', String(exploreState.filtersOpen));
+  function syncFiltersToggle() {
+    const label = `${exploreState.filtersOpen ? 'Hide' : 'Show'} filters`;
+    const count = Number(filtersBadge?.textContent) || 0;
+    filtersToggle.classList.toggle('is-open', exploreState.filtersOpen);
+    filtersToggle.setAttribute('aria-expanded', String(exploreState.filtersOpen));
+    filtersToggle.setAttribute('aria-label', count ? `${label}, ${count} active` : label);
+    filtersToggle.title = label;
   }
 
-  filtersToggle?.addEventListener('click', () => {
-    setFiltersOpen(!exploreState.filtersOpen);
+  function setDisclosure(panel, trigger, open) {
+    if (!open && panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
+    panel.classList.toggle('hidden', !open);
+    trigger.setAttribute('aria-expanded', String(open));
+  }
+
+  function setFiltersOpen(open, { remember = false } = {}) {
+    exploreState.filtersOpen = Boolean(open);
+    if (remember) saveDiscoveryFiltersExpanded(exploreState.filtersOpen);
+    if (!open) {
+      if (filtersPanel.contains(document.activeElement)) filtersToggle.focus({ preventScroll: true });
+      setDisclosure(dateOptions, datePickerButton, false);
+      setDisclosure(distanceOptions, quickAreaBtn, false);
+    }
+    filtersPanel.classList.toggle('hidden', !exploreState.filtersOpen);
+    syncFiltersToggle();
+    if (open) {
+      interestWheel.refresh();
+      dateStrip.refresh();
+    }
+  }
+
+  filtersToggle.addEventListener('click', () => {
+    setFiltersOpen(!exploreState.filtersOpen, { remember: true });
   }, { signal });
 
-  quickAreaBtn?.addEventListener('click', () => {
-    setFiltersOpen(true);
-    requestAnimationFrame(() => {
-      container.querySelector('#explore-distance-bar')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
+  quickAreaBtn.addEventListener('click', () => {
+    const open = distanceOptions.classList.contains('hidden');
+    if (open) setFiltersOpen(true);
+    setDisclosure(distanceOptions, quickAreaBtn, open);
+    if (open) distanceOptions.scrollIntoView({ block: 'nearest' });
   }, { signal });
-
-  filtersDoneBtn?.addEventListener('click', () => setFiltersOpen(false), { signal });
 
   container.addEventListener('click', event => {
     const btn = event.target.closest('[data-quick-day]');
@@ -581,35 +615,32 @@ export async function renderExplore(container, ctx) {
   }, { signal });
 
   datePickerButton.addEventListener('click', () => {
-    quickDatePickerOpen = !exploreState.filtersOpen;
-    setFiltersOpen(true);
-    specificDateInput.focus({ preventScroll: true });
-    try {
-      if (!specificDateInput.showPicker) throw new Error('Use the visible date input');
-      specificDateInput.showPicker();
-    } catch {
-      specificDateInput.scrollIntoView({ block: 'nearest' });
-    }
+    const open = dateOptions.classList.contains('hidden');
+    setDisclosure(dateOptions, datePickerButton, open);
+    if (open) dateOptions.scrollIntoView({ block: 'nearest' });
   }, { signal });
 
-  specificDateInput?.addEventListener('change', () => {
+  specificDateInput.addEventListener('change', () => {
     exploreState.selectedDate = specificDateInput.value || 'ALL';
     updateResults();
-    if (quickDatePickerOpen) {
-      setFiltersOpen(false);
-      quickDatePickerOpen = false;
-      datePickerButton.focus({ preventScroll: true });
-    }
   }, { signal });
 
-  document.addEventListener('keydown', (event) => {
-    if (!filtersPanel?.isConnected) { dateFilterAbort?.abort(); return; }
-    if (event.key === 'Escape' && exploreState.filtersOpen) {
-      const openPicker = filtersPanel.querySelector('[aria-expanded="true"]');
-      if (openPicker) return;
-      event.preventDefault();
-      setFiltersOpen(false);
-      filtersToggle?.focus({ preventScroll: true });
+  document.addEventListener('keydown', event => {
+    if (!filtersPanel.isConnected) { viewController.abort(); return; }
+    if (event.key !== 'Escape' || event.defaultPrevented || !exploreState.filtersOpen) return;
+    // Leave nested dialogs and the searchable category picker to handle Escape.
+    if (document.querySelector('dialog[open], #modal-backdrop') ||
+        filtersPanel.querySelector('#explore-category-picker [aria-expanded="true"]')) return;
+    event.preventDefault();
+    if (!dateOptions.classList.contains('hidden')) {
+      setDisclosure(dateOptions, datePickerButton, false);
+      datePickerButton.focus({ preventScroll: true });
+    } else if (!distanceOptions.classList.contains('hidden')) {
+      setDisclosure(distanceOptions, quickAreaBtn, false);
+      quickAreaBtn.focus({ preventScroll: true });
+    } else {
+      setFiltersOpen(false, { remember: true });
+      filtersToggle.focus({ preventScroll: true });
     }
   }, { signal });
 
@@ -627,9 +658,10 @@ export async function renderExplore(container, ctx) {
     distanceSlider.value = String(distanceStopToIndex(null));
     syncSliderVisual();
     updateResults();
+    searchInput.focus({ preventScroll: true });
   }
 
-  function removeCategorySelection(button, remove) {
+  function removeFilterSelection(button, remove) {
     const previous = [...activeChipsBar.querySelectorAll('.category-selected-pill')];
     const index = previous.indexOf(button);
     const hadFocus = document.activeElement === button;
@@ -682,13 +714,14 @@ export async function renderExplore(container, ctx) {
     );
     const visible = searchMatched.filter(a => matchesDateFilter(a.activity_date, exploreState.selectedDate, today));
     const isSpecificDate = !DATE_PRESETS.some(p => p.key === exploreState.selectedDate);
-    const hasExtraDate = DATE_RANGE_KEYS.has(exploreState.selectedDate);
+    const hasSelectedDate = exploreState.selectedDate !== 'ALL';
     const activeLabel = formatDateFilterLabel(exploreState.selectedDate, formatFriendlyDate);
-    const extraFilterCount = exploreState.categories.size
+    const extraFilterCount = exploreState.selectedInterests.size
+      + [...exploreState.categories].filter(cat => !isDiscoveryCategorySelected(cat, exploreState.selectedInterests, new Set())).length
       + (exploreState.savedOnly ? 1 : 0)
       + (areaFilter.radiusKm != null ? 1 : 0)
       + (hasUserLocation(areaFilter) && exploreState.sortBy === 'nearest' ? 1 : 0)
-      + (hasExtraDate ? 1 : 0);
+      + (hasSelectedDate ? 1 : 0);
 
     container.querySelectorAll('[data-quick-day]').forEach(btn => {
       const active = btn.dataset.quickDay === (dateScroller.contains(btn) ? normalizeDateKey(exploreState.selectedDate) : exploreState.selectedDate);
@@ -705,10 +738,7 @@ export async function renderExplore(container, ctx) {
       filtersBadge.classList.toggle('hidden', extraFilterCount === 0);
     }
     filtersToggle?.classList.toggle('has-filters', extraFilterCount > 0);
-    filtersToggle?.setAttribute('aria-label', extraFilterCount ? `Filters, ${extraFilterCount} active` : 'Filters');
-    if (filtersDoneBtn) {
-      filtersDoneBtn.textContent = `Show ${visible.length} ${visible.length === 1 ? 'activity' : 'activities'}`;
-    }
+    syncFiltersToggle();
     if (specificDateInput) {
       specificDateInput.min = today;
       specificDateInput.value = isSpecificDate ? exploreState.selectedDate : exploreState.selectedDate === 'TODAY' ? today : exploreState.selectedDate === 'TOMORROW' ? localDateISO(1) : '';
@@ -728,27 +758,39 @@ export async function renderExplore(container, ctx) {
       const savedChip = exploreState.savedOnly
         ? `<button type="button" class="pill category-selected-pill tone-pink" data-remove-saved aria-label="Remove Saved filter">Saved${CLOSE_ICON}</button>`
         : '';
-      const dateChip = hasExtraDate
+      const dateChip = hasSelectedDate
         ? `<button type="button" class="pill category-selected-pill tone-green" data-remove-date aria-label="Remove ${escapeHtml(activeLabel)} filter">${escapeHtml(activeLabel)}${CLOSE_ICON}</button>`
         : '';
-      const hasChips = Boolean(toneChips || catChips || savedChip || dateChip);
+      const radiusChip = areaFilter.radiusKm != null
+        ? `<button type="button" class="pill category-selected-pill tone-blue" data-remove-radius aria-label="Remove distance filter">${escapeHtml(formatDistanceRadius(areaFilter.radiusKm))}${CLOSE_ICON}</button>`
+        : '';
+      const sortChip = hasUserLocation(areaFilter) && exploreState.sortBy === 'nearest'
+        ? `<button type="button" class="pill category-selected-pill tone-blue" data-remove-sort aria-label="Remove Nearest sorting">Nearest${CLOSE_ICON}</button>`
+        : '';
+      const hasChips = Boolean(toneChips || catChips || savedChip || dateChip || radiusChip || sortChip);
       activeChipsBar.classList.toggle('hidden', !hasChips);
-      activeChipsBar.innerHTML = hasChips ? `${savedChip}${dateChip}${toneChips}${catChips}` : '';
-      activeChipsBar.querySelector('[data-remove-saved]')?.addEventListener('click', () => {
-        exploreState.savedOnly = false;
-        updateResults();
-      });
-      activeChipsBar.querySelector('[data-remove-date]')?.addEventListener('click', () => {
-        exploreState.selectedDate = 'ALL';
-        updateResults();
+      activeChipsBar.innerHTML = hasChips ? `${savedChip}${dateChip}${radiusChip}${sortChip}${toneChips}${catChips}` : '';
+      const removals = {
+        saved: () => { exploreState.savedOnly = false; },
+        date: () => { exploreState.selectedDate = 'ALL'; },
+        radius: () => {
+          areaFilter = saveAreaFilter({ ...areaFilter, radiusKm: null });
+          distanceSlider.value = String(distanceStopToIndex(null));
+          syncSliderVisual();
+        },
+        sort: () => { exploreState.sortBy = 'soonest'; syncSliderVisual(); },
+      };
+      Object.entries(removals).forEach(([key, remove]) => {
+        const button = activeChipsBar.querySelector(`[data-remove-${key}]`);
+        button?.addEventListener('click', () => removeFilterSelection(button, remove));
       });
       activeChipsBar.querySelectorAll('[data-remove-tone]').forEach(btn => {
-        btn.addEventListener('click', () => removeCategorySelection(btn, () => {
+        btn.addEventListener('click', () => removeFilterSelection(btn, () => {
           toggleDiscoveryInterest(btn.dataset.removeTone, exploreState.selectedInterests, exploreState.categories);
         }));
       });
       activeChipsBar.querySelectorAll('[data-remove-cat]').forEach(btn => {
-        btn.addEventListener('click', () => removeCategorySelection(btn, () => {
+        btn.addEventListener('click', () => removeFilterSelection(btn, () => {
           toggleDiscoveryCategory(btn.dataset.removeCat, exploreState.selectedInterests, exploreState.categories);
         }));
       });
@@ -1002,6 +1044,7 @@ export async function renderExplore(container, ctx) {
   }, { signal });
 
   updateResults();
+  startFirstVisitTour({ container, signal });
 }
 
 function renderGroupedByDate(list, userId, expandedIds = new Set(), areaFilter = null, fallbackCity = '') {

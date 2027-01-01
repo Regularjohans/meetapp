@@ -1,0 +1,68 @@
+.first-visit-tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  border: 0;
+  background: transparent;
+  color: var(--text, #151E18);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+.first-visit-tour::backdrop { background: transparent; }
+.first-visit-tour.is-unanchored { background: rgba(14, 36, 22, .35); }
+.first-visit-tour-spotlight {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #2D5A3D;
+  border-radius: 16px;
+  box-shadow: 0 0 0 3px #FAF8F5, 0 0 0 9999px rgba(14, 36, 22, .35);
+}
+.first-visit-tour-panel {
+  position: absolute;
+  padding: 16px;
+  border: 1px solid rgba(45, 90, 61, .24);
+  border-radius: 18px;
+  background: #FAF8F5;
+  box-shadow: 0 12px 40px rgba(14, 36, 22, .2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.first-visit-tour-progress {
+  margin: 0 0 8px;
+  color: #4B5A50;
+  font-size: .75rem;
+  font-weight: 600;
+}
+.first-visit-tour-title {
+  margin: 0 0 8px;
+  color: #234730;
+  font-size: 1.12rem;
+  line-height: 1.25;
+  font-weight: 750;
+}
+.first-visit-tour-title:focus { outline: none; }
+.first-visit-tour-copy { margin: 0; font-size: .9rem; line-height: 1.5; }
+.first-visit-tour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.first-visit-tour-actions button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.first-visit-tour-skip { margin-right: auto; background: transparent; color: #4B5A50; }
+.first-visit-tour-back { background: #EBF2ED; color: #234730; }
+.first-visit-tour-next { background: #2D5A3D; color: #FFFFFF; }
+.first-visit-tour-actions button:focus-visible { outline: 2px solid #2D5A3D; outline-offset: 2px; }
+.first-visit-tour-next:hover { background: #234730; }
