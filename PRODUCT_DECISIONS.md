@@ -8,6 +8,8 @@ Confirmed with Johan, 20 December 2026. Keep these choices when continuing work;
 
 For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, understandable app and getting the working concept released. Fix important issues before release; other improvements can follow in updates.
 
+**First-use direction, 1 January 2027:** prioritize “There’s something here for me” and “I can make something happen today.” Browsing, joining and creating should connect naturally across companionship, fun, exercise, creativity and helping others. Do not make people identify as lonely or choose a personal problem before browsing. If a suitable plan is missing, Create should preserve their selected activity/search and day or flexible window; the plan stays editable and nothing is posted automatically. Keep the invitation positive and starter ideas varied. Early Oslo supply can come from Johan, a few dependable hosts and ordinary users together; this is a launch approach, not a new host-management feature.
+
 ## Navigation and sign-in
 
 - Three main tabs: **Activities**, **Meetups**, **Posts**. Profile stays at the top.

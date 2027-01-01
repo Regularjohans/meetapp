@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## First-plan flow — 1 January 2027
+
+Following Johan’s question-workflow answers, web **v129** connects finding a plan with starting one. Header Create and empty-state Create now use the same context handoff: selected search/categories and day or flexible window survive, including the existing sign-in redirect. Dates without a chosen clock time use the existing editable Flexible controls. Starter ideas retain the selected day, remain drafts, and never copy a browsing/GPS pin into a public meeting point. The empty state says **Your kind of plan could start here** and offers Swimming, Movies, Go for a run, Make music, Dog walk and Lend a hand. Existing search/results and navigation remain in place.
+
+The web month-end helper now honors **This month** through the actual calendar month’s end; its old last-five-days extension into the next month would otherwise make a new plan disappear under the original filter. Existing stored plans were not rewritten. All **384 unit tests passed**, including late-night, leap-year, year-boundary and month-filter checks. Isolated browser checks at **390 / 320 px** verified both Create paths for Swimming + Tomorrow, a music starter retaining a specific date, editable drafts, mobile wrapping and no console warnings/errors. No production activities were created. Evidence: `/home/johan/meetapp/outputs/web-first-plan-2027-01-01/`.
+
+**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend migration, native build, review action or monitoring. Review states were not rechecked.
+
 ## Approved discovery and Help flow — 1 January 2027
 
 Johan approved implementation after the lightweight previews, explicitly **website only**. Web shell **v128** adds visible activity search, stable All / Outdoors / Coffee / Social / Sports / Games / More shortcuts, compact cards with host/capacity, and activity-type OR matching with required modifier AND matching. Cost labels use existing Free/Fee tags. The category dictionary delivered in v127 is preserved. Empty-state Create retains selected interests and modifiers, validates the existing 12-tag limit, and does not drop selections silently.

@@ -27,10 +27,9 @@ export function getWeekendEndDateISO(todayISO = null) {
 
 export function getMonthEndDateISO(todayISO = null) {
   const today = todayISO || localTodayISO();
-  const [y, m, d] = String(today).split('-').map(Number);
+  const [y, m] = String(today).split('-').map(Number);
   const pad = n => String(n).padStart(2, '0');
   const lastDay = new Date(y, m, 0).getDate();
-  if (lastDay - d < 5) return offsetDateISO(today, 29);
   return `${y}-${pad(m)}-${pad(lastDay)}`;
 }
 

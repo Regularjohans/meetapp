@@ -72,7 +72,7 @@ export function discoveryCreateLabel({ search = '', interests = [], categories =
   return label ? `+ Create: ${label}` : '+ Create activity';
 }
 
-export function buildDiscoveryCreateParams({ search = '', interests = [], categories = [] } = {}) {
+export function buildDiscoveryCreateParams({ search = '', interests = [], categories = [], selectedDate = 'ALL' } = {}, { today = localDateISO(), tomorrow = localDateISO(1) } = {}) {
   const query = search.trim();
   const exactCategory = query ? DISCOVERY_CATEGORIES.find(category => category.toLowerCase() === query.toLowerCase()) : null;
   const prefillCategories = canonicalizeCategories([
@@ -83,9 +83,19 @@ export function buildDiscoveryCreateParams({ search = '', interests = [], catego
   if (prefillCategories.length > MAX_ACTIVITY_CATEGORIES) {
     throw new Error(`Your filters include ${prefillCategories.length} categories. Choose up to ${MAX_ACTIVITY_CATEGORIES} before creating an activity.`);
   }
+  let schedule = {};
+  const flexibleWindow = { TODAY: 'today', WEEKEND: 'weekend', WEEK: 'week', MONTH: 'month' }[selectedDate];
+  if (flexibleWindow) schedule = { prefillFlexWindow: flexibleWindow };
+  else if (selectedDate === 'TOMORROW') schedule = { prefillDate: tomorrow, prefillFlexWindow: 'day' };
+  else if (/^\d{4}-\d{2}-\d{2}$/.test(selectedDate) && selectedDate >= today) {
+    const parsed = new Date(`${selectedDate}T12:00:00`);
+    const actual = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+    if (actual === selectedDate) schedule = { prefillDate: selectedDate, prefillFlexWindow: 'day' };
+  }
   return {
     ...(query && !exactCategory ? { prefillTitle: query } : {}),
     ...(prefillCategories.length ? { prefillCategories } : {}),
+    ...schedule,
   };
 }
 
@@ -254,13 +264,27 @@ export async function renderExplore(container, ctx) {
     </section>
   `;
 
-  container.querySelector('#create-activity').onclick = () => {
-    if (!user && !store.isDemoMode()) {
-      ctx.requireAuth('post');
+  function openCreate(selection = {}) {
+    let params;
+    try {
+      params = buildDiscoveryCreateParams({
+        search: exploreState.search,
+        interests: exploreState.selectedInterests,
+        categories: exploreState.categories,
+        selectedDate: exploreState.selectedDate,
+        ...selection,
+      });
+    } catch (error) {
+      ctx.showToast(error.message, true);
       return;
     }
-    ctx.navigate('post');
-  };
+    if (!user && !store.isDemoMode()) {
+      ctx.requireAuth('post', params);
+      return;
+    }
+    ctx.navigate('post', params);
+  }
+  container.querySelector('#create-activity').onclick = () => openCreate();
   const quickAreaBtn = container.querySelector('#explore-quick-area');
   const quickAreaLabel = container.querySelector('#explore-quick-area-label');
   const filtersToggle = container.querySelector('#explore-filters-toggle');
@@ -787,20 +811,7 @@ export async function renderExplore(container, ctx) {
 
     const postPrefillBtn = resultsEl.querySelector('#btn-post-prefill');
     if (postPrefillBtn) {
-      postPrefillBtn.addEventListener('click', () => {
-        let params;
-        try {
-          params = buildDiscoveryCreateParams({ search: exploreState.search, interests: exploreState.selectedInterests, categories: exploreState.categories });
-        } catch (error) {
-          ctx.showToast(error.message, true);
-          return;
-        }
-        if (!user && !store.isDemoMode()) {
-          ctx.requireAuth('post', params);
-          return;
-        }
-        ctx.navigate('post', params);
-      });
+      postPrefillBtn.addEventListener('click', () => openCreate());
     }
 
     const clearSavedBtn = resultsEl.querySelector('#btn-clear-saved-filter');
@@ -813,12 +824,7 @@ export async function renderExplore(container, ctx) {
 
     resultsEl.querySelectorAll('[data-quick-start-cat]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const params = { prefillCategory: btn.dataset.quickStartCat };
-        if (!user && !store.isDemoMode()) {
-          ctx.requireAuth('post', params);
-          return;
-        }
-        ctx.navigate('post', params);
+        openCreate({ search: '', interests: [], categories: [btn.dataset.quickStartCat] });
       });
     });
 
@@ -1054,35 +1060,39 @@ function renderSmartEmptyState(totalSearchMatches, filteredByDistance = false, s
 
   return `
     <div class="card empty-state stack-md">
-      <div>
+      <h2 class="empty-state-title">Your kind of plan could start here.</h2>
+      <p class="compact-copy">
         ${
           hasCategoryFilters
-            ? `No matching activities right now${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} — you should create one!`
+            ? `No matching plans${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet.`
             : hasToneFilter && !q
-            ? `No ${escapeHtml(vibeLabel.toLowerCase())} activities right now${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} — you should create one!`
+            ? `No ${escapeHtml(vibeLabel.toLowerCase())} plans${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet.`
             : q
-            ? `No activities found for <strong>“${escapeHtml(q)}”</strong>${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} — you should create one!`
+            ? `No plans for <strong>“${escapeHtml(q)}”</strong>${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet.`
             : filteredByDistance
-            ? 'No activities within this distance — you should create one!'
-            : `No activities scheduled${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} yet — you should create one!`
+            ? 'No plans within this distance yet.'
+            : `No plans scheduled${hasDateFilter ? ` (${escapeHtml(dateLabel)})` : ''} here yet.`
         }
-      </div>
+      </p>
       <div class="stack-sm">
         <button type="button" id="btn-post-prefill" class="btn btn-primary btn-full">${escapeHtml(createLabel)}</button>
         <div class="empty-create-guide" aria-label="How to create an activity">
-          <span><strong>1</strong> Pick a vibe</span>
+          <span><strong>1</strong> Choose an activity</span>
           <span class="empty-guide-sep" aria-hidden="true">›</span>
-          <span><strong>2</strong> Set time or Flexible</span>
+          <span><strong>2</strong> Choose when</span>
           <span class="empty-guide-sep" aria-hidden="true">›</span>
-          <span><strong>3</strong> Others join &amp; chat</span>
+          <span><strong>3</strong> Invite people</span>
         </div>
       </div>
       ${
         !hasCategoryFilters && !hasToneFilter && !q
           ? `<div class="row-wrap quick-start-row">
-              <button type="button" class="pill quick-start-pill tone-amber" data-quick-start-cat="Coffee walk">Coffee walk</button>
+              <button type="button" class="pill quick-start-pill tone-teal" data-quick-start-cat="Swimming">Swimming</button>
+              <button type="button" class="pill quick-start-pill tone-plum" data-quick-start-cat="Movies">Movies</button>
+              <button type="button" class="pill quick-start-pill tone-teal" data-quick-start-cat="Running">Go for a run</button>
+              <button type="button" class="pill quick-start-pill tone-gold" data-quick-start-cat="Music">Make music</button>
               <button type="button" class="pill quick-start-pill tone-brown" data-quick-start-cat="Dog walk">Dog walk</button>
-              <button type="button" class="pill quick-start-pill tone-green" data-quick-start-cat="Walk">Walk</button>
+              <button type="button" class="pill quick-start-pill tone-pink" data-quick-start-cat="Lending a hand">Lend a hand</button>
             </div>`
           : ''
       }

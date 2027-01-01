@@ -160,7 +160,7 @@ test('flexible time helpers handle Today, specific day, This weekend, This week,
   assert.equal(getWeekendEndDateISO('2026-12-27'), '2026-12-27'); // Sun -> Sun
   assert.equal(getMonthEndDateISO('2026-12-05'), '2026-12-31');   // Early month -> end of month
   assert.equal(getMonthEndDateISO('2026-12-26'), '2026-12-31');   // 5 days left -> end of month
-  assert.equal(getMonthEndDateISO('2026-12-27'), '2027-01-25');   // <5 days left -> +29 days
+  assert.equal(getMonthEndDateISO('2026-12-27'), '2026-12-31');   // This month stays in this month
 
   assert.equal(formatStartsSoon(flexToday, new Date('2026-12-20T22:30:00+01:00').getTime()), '');
   assert.equal(isPublicListing(flexToday, now), true);
@@ -169,6 +169,24 @@ test('flexible time helpers handle Today, specific day, This weekend, This week,
   assert.equal(buildActivityIcs(flexWeekend), null);
   assert.equal(buildActivityIcs(flexWeek), null);
   assert.equal(buildActivityIcs(flexMonth), null);
+});
+
+test('new flexible month plans remain inside the selected calendar month at month and year boundaries', () => {
+  for (const [today, expectedEnd] of [
+    ['2026-12-31', '2026-12-31'],
+    ['2027-01-01', '2027-01-31'],
+    ['2027-01-29', '2027-01-31'],
+    ['2027-02-27', '2027-02-28'],
+    ['2027-02-28', '2027-02-28'],
+    ['2028-02-28', '2028-02-29'],
+    ['2028-02-29', '2028-02-29'],
+    ['2027-04-30', '2027-04-30'],
+  ]) {
+    const activityDate = getMonthEndDateISO(today);
+    assert.equal(activityDate, expectedEnd, today);
+    assert.ok(activityDate >= today, 'the new plan does not end before today');
+    assert.equal(matchesDateFilter(activityDate, 'MONTH', today), true, 'the new plan stays visible in This month');
+  }
 });
 
 test('isNewActivity flags plans created within the last 6 hours only', () => {
