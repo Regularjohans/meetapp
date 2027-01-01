@@ -1,4 +1,5 @@
 import { activityEnd, activityStart, getFlexibleTimeMode, getMeetupStatusMeta, isCurrentActivity } from './activity-order.js';
+import { isHelpRequest } from './activity-intent.js';
 
 const pad = value => String(value).padStart(2, '0');
 const WIDE_FLEX_MODES = new Set(['week', 'weekend', 'month']);
@@ -74,7 +75,8 @@ function entryStatus(activity, userId, now, validDate) {
   const participants = Array.isArray(activity.participants) ? activity.participants : [];
   const hasOthers = participants.some(p => p.user_id !== userId && !['left', 'walked_away'].includes(p.status)) || Number(activity.participant_count) > 1;
   if (past) return { state: 'past', label: getMeetupStatusMeta({ past: true, confirmed: Boolean(participation?.met_confirmed_at), hasOthers }).label };
-  return { state: 'upcoming', label: activity.creator_id === userId || participation?.role === 'host' ? 'Hosting' : 'Joined' };
+  const hosting = activity.creator_id === userId || participation?.role === 'host';
+  return { state: 'upcoming', label: isHelpRequest(activity) ? (hosting ? 'Your request' : 'You’re helping') : (hosting ? 'Hosting' : 'Joined') };
 }
 
 export function buildCalendarModel(activities, { userId = null, now = new Date(), month = null } = {}) {

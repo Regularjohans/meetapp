@@ -6,6 +6,7 @@ import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloa
 import { attachAddressAutocomplete } from '../address-search.js';
 import { cityCoordinates, getAreaFilter } from '../distance-filter.js';
 import { store } from '../store.js';
+import { HELP_REQUEST_TAG, isHelpRequest, supportsHelpRequest, visibleActivityCategories, withHelpRequest, getActivityIntentLabels } from '../activity-intent.js';
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -14,6 +15,27 @@ const CHEVRON_RIGHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="current
 let postWheelAbort = null;
 const LAST_CITY_STORAGE_KEY = 'wannajoin_last_city_v1';
 const QUICK_GROUP_SIZES = [2, 4, 6, 8, 12];
+const QUICK_HELPER_SIZES = [1, 2, 3, 5, 11];
+
+export function postGroupSizeValue(capacity, requested = false) {
+  return isUnlimitedGroupSize(capacity) ? UNLIMITED_GROUP_SIZE : Number(capacity) - (requested ? 1 : 0);
+}
+
+export function postGroupCapacity(value, limited, requested = false) {
+  if (!limited) return UNLIMITED_GROUP_SIZE;
+  const size = Number(value);
+  const minimum = requested ? 1 : 2;
+  const maximum = requested ? 11 : 12;
+  if (!Number.isInteger(size) || size < minimum || size > maximum) {
+    throw new Error(requested ? 'Choose between 1 and 11 helpers.' : 'Choose between 2 and 12 people, including you.');
+  }
+  return size + (requested ? 1 : 0);
+}
+
+export function postActivityCategories(categories, requested = false) {
+  const visible = visibleActivityCategories({ categories });
+  return withHelpRequest(visible.length ? visible : ['Other'], requested);
+}
 const QUICK_STARTER_CATS = [
   'Coffee walk', 'Walk', 'Cold plunge', 'Bathing', 'Sauna', 'Hiking', 'Sunset watching', 'Bonfire',
   'Scavenger hunt', 'Sunrise swim', 'Padel', 'Badminton', 'Climbing', 'Bouldering', 'Running', 'Yoga',
@@ -109,7 +131,9 @@ export async function renderPost(container, ctx) {
   const today = localDateISO();
   const tomorrow = localDateISO(1);
   const nextWeek = localDateISO(7);
-  const selectedCategories = new Set(existing?.categories || (existing?.category ? [existing.category] : ctx.params?.prefillCategories?.length ? ctx.params.prefillCategories : ctx.params?.prefillCategory ? [ctx.params.prefillCategory] : []));
+  const initialCategories = existing?.categories || (existing?.category ? [existing.category] : ctx.params?.prefillCategories?.length ? ctx.params.prefillCategories : ctx.params?.prefillCategory ? [ctx.params.prefillCategory] : []);
+  let helpRequested = isHelpRequest({ categories: initialCategories });
+  const selectedCategories = new Set(visibleActivityCategories({ categories: initialCategories }));
   const slot = defaultMeetupSlot();
   const date = existing?.activity_date || ctx.params?.prefillDate || slot.date;
   const start = String(existing?.start_time || ctx.params?.prefillStart || slot.start).slice(0, 5);
@@ -121,6 +145,7 @@ export async function renderPost(container, ctx) {
   const rawInitialMax = existing?.max_people ?? ctx.params?.prefillMaxPeople ?? null;
   const initialLimited = rawInitialMax != null && !isUnlimitedGroupSize(rawInitialMax);
   const maxPeople = initialLimited ? Number(rawInitialMax) : 4;
+  const initialGroupValue = postGroupSizeValue(maxPeople, helpRequested);
   const expectedUpdatedAt = existing?.updated_at;
   const initialFlex = existing ? getFlexibleTimeMode(existing) : (ctx.params?.prefillFlexWindow || null);
   let whenTab = initialFlex ? 'flex' : 'exact';
@@ -133,9 +158,9 @@ export async function renderPost(container, ctx) {
       : null);
 
   container.innerHTML = `
-    <button type="button" id="post-back" class="back-btn">${BACK_ICON}<span>${editing ? 'Activity' : ctx.params?.from === 'active' ? 'Meetups' : 'Activities'}</span></button>
-    <div><h1 class="section-heading">${editing ? 'Edit activity' : 'What’s the plan?'}</h1>
-      ${editing ? '' : '<p class="section-sub">Say what, where, and when. Someone can join.</p>'}</div>
+    <button type="button" id="post-back" class="back-btn">${BACK_ICON}<span>${editing ? helpRequested ? 'Request' : 'Activity' : ctx.params?.from === 'active' ? 'Meetups' : 'Activities'}</span></button>
+    <div><h1 class="section-heading" id="post-heading">${editing ? helpRequested ? 'Edit request' : 'Edit activity' : helpRequested ? 'Looking for help' : 'What’s the plan?'}</h1>
+      ${editing ? '' : `<p class="section-sub" id="post-intro">${helpRequested ? 'Say what you need, where, and when.' : 'Say what, where, and when. Someone can join.'}</p>`}</div>
     ${!editing && ctx.params?.isHostAgain ? '<p class="host-again-banner">Prefilled from your past meetup — just confirm the day &amp; time.</p>' : ''}
     <form id="post-activity-form" class="card stack-md post-live-card">
       <div class="field post-category-section">
@@ -169,7 +194,15 @@ export async function renderPost(container, ctx) {
           </div>
         </div>` : ''}
       </div>
-      <div class="field"><label class="label" for="post-title">Activity</label>
+      <div id="post-help-choice" class="help-request-choice${helpRequested || supportsHelpRequest([...selectedCategories]) ? '' : ' hidden'}">
+        <label class="help-request-toggle" for="post-looking-for-help">
+          <input type="checkbox" id="post-looking-for-help" ${helpRequested ? 'checked' : ''} aria-describedby="post-help-hint post-help-error" />
+          <span>Looking for help</span>
+        </label>
+        <p class="hint compact-copy" id="post-help-hint">People can respond with “I can help”.</p>
+        <p class="hint comments-error compact-copy hidden" id="post-help-error" role="alert"></p>
+      </div>
+      <div class="field"><label class="label" id="post-title-label" for="post-title">${helpRequested ? 'Help needed' : 'Activity'}</label>
         <input id="post-title" class="input" name="title" type="text" maxlength="90" required
           value="${escapeHtml(existing?.title || ctx.params?.prefillTitle || '')}" placeholder="e.g. A walk by the river" /></div>
       <div class="field"><label class="label" for="post-description">Description <span class="hint">optional</span></label>
@@ -244,23 +277,23 @@ export async function renderPost(container, ctx) {
         <label class="group-size-toggle" for="post-limit-group-size">
           <span class="group-size-toggle-left">
             <input id="post-limit-group-size" class="group-size-checkbox" type="checkbox" ${initialLimited ? 'checked' : ''} />
-            <span class="group-size-toggle-title">Limit group size</span>
+            <span class="group-size-toggle-title" id="post-group-size-title">${helpRequested ? 'Limit helpers' : 'Limit group size'}</span>
           </span>
-          <span class="hint compact-copy" id="post-group-size-hint">${initialLimited ? `Up to ${maxPeople} people` : 'Optional · no limit'}</span>
+          <span class="hint compact-copy" id="post-group-size-hint">${initialLimited ? `Up to ${initialGroupValue} ${helpRequested ? initialGroupValue === 1 ? 'helper' : 'helpers' : 'people'}` : 'Optional · no limit'}</span>
         </label>
         <div id="post-group-size-controls" class="stack-sm ${initialLimited ? '' : 'hidden'}">
-          <div class="row-wrap" role="group" aria-label="Quick group size">
-            ${QUICK_GROUP_SIZES.map(n => `<button type="button" class="chip chip-sm ${maxPeople === n ? 'is-active' : ''}" data-quick-people="${n}" aria-pressed="${maxPeople === n}">${n}</button>`).join('')}
+          <div class="row-wrap" role="group" id="post-quick-group-size" aria-label="${helpRequested ? 'Quick helper count' : 'Quick group size'}">
+            ${(helpRequested ? QUICK_HELPER_SIZES : QUICK_GROUP_SIZES).map(n => `<button type="button" class="chip chip-sm ${initialGroupValue === n ? 'is-active' : ''}" data-quick-people="${n}" aria-pressed="${initialGroupValue === n}">${n}</button>`).join('')}
           </div>
           <div class="group-size-custom-row">
-            <label class="hint compact-copy" for="post-max">Custom (2–12, including you)</label>
-            <input id="post-max" class="input group-size-number" name="max_people" type="number" min="2" max="12" value="${maxPeople}" ${initialLimited ? 'required' : ''} />
+            <label class="hint compact-copy" id="post-max-label" for="post-max">${helpRequested ? 'Helpers needed (1–11)' : 'Custom (2–12, including you)'}</label>
+            <input id="post-max" class="input group-size-number" name="max_people" type="number" min="${helpRequested ? 1 : 2}" max="${helpRequested ? 11 : 12}" value="${initialGroupValue}" ${initialLimited ? 'required' : ''} />
           </div>
         </div>
       </div>
       <p id="post-summary" class="post-live-summary" aria-live="polite"></p>
       <div id="post-error" class="stack-sm hidden"><p class="hint comments-error compact-copy" id="post-error-message" role="alert"></p><button type="button" class="btn btn-outline btn-sm hidden" id="post-reload">Reload latest version</button></div>
-      <button id="post-submit-btn" type="submit" class="btn btn-primary btn-full">${editing ? 'Save changes' : 'Post activity'}</button>
+      <button id="post-submit-btn" type="submit" class="btn btn-primary btn-full">${editing ? helpRequested ? 'Save request' : 'Save changes' : helpRequested ? 'Post request' : 'Post activity'}</button>
     </form>`;
 
   container.querySelector('#post-back').onclick = back;
@@ -295,7 +328,27 @@ export async function renderPost(container, ctx) {
   };
   const categoryPicker = mountCategoryPicker(container.querySelector('#post-category-picker'), {
     id: 'post-categories', selected: selectedCategories,
-    label: 'Choose or add a category', limit: () => MAX_ACTIVITY_CATEGORIES, allowCustom: true, onChange: syncFormTone,
+    label: 'Choose or add a category', exclude: [HELP_REQUEST_TAG],
+    limit: () => MAX_ACTIVITY_CATEGORIES - (helpRequested ? 1 : 0), allowCustom: true,
+    onChange: () => {
+      // Custom entry can use any casing. Reserve the intent tag rather than displaying it as a category.
+      const enteredIntent = isHelpRequest({ categories: [...selectedCategories] });
+      for (const category of selectedCategories) {
+        if (isHelpRequest({ categories: [category] })) selectedCategories.delete(category);
+      }
+      const eligible = supportsHelpRequest([...selectedCategories]);
+      if (enteredIntent) {
+        if (eligible) setHelpRequested(true);
+        else ctx.showToast('Choose a help-related category first.', true);
+      }
+      if (helpRequested && !eligible) {
+        setHelpRequested(false);
+        ctx.showToast('Looking for help turned off. Choose a help-related category to use it again.');
+      }
+      syncFormTone();
+      syncHelpUI();
+      categoryPicker.refresh();
+    },
   });
   const quickScrollWrap = container.querySelector('#post-quick-scroll-wrap');
   const quickScroll = container.querySelector('#post-quick-scroll');
@@ -460,8 +513,21 @@ export async function renderPost(container, ctx) {
       customInput.focus({ preventScroll: true });
       return;
     }
-    if (selectedCategories.size >= MAX_ACTIVITY_CATEGORIES) {
-      ctx.showToast(`Choose up to ${MAX_ACTIVITY_CATEGORIES} categories.`, true);
+    if (isHelpRequest({ categories: [tag] })) {
+      if (supportsHelpRequest([...selectedCategories])) {
+        setHelpRequested(true);
+        customInput.value = '';
+        closeCustomEditor();
+      } else {
+        customError.textContent = 'Choose a help-related category first.';
+        customError.classList.remove('hidden');
+        customInput.focus({ preventScroll: true });
+      }
+      return;
+    }
+    const categoryLimit = MAX_ACTIVITY_CATEGORIES - (helpRequested ? 1 : 0);
+    if (selectedCategories.size >= categoryLimit) {
+      ctx.showToast(`Choose up to ${categoryLimit} categories.`, true);
       closeCustomEditor();
       return;
     }
@@ -503,7 +569,6 @@ export async function renderPost(container, ctx) {
     if (customInput) customInput.value = '';
     closeCustomEditor(true);
   }, { signal: wheelSignal });
-  syncFormTone();
   const cityInput = container.querySelector('#post-city');
   const spotInput = container.querySelector('#post-spot');
   const limitCheckbox = container.querySelector('#post-limit-group-size');
@@ -652,11 +717,16 @@ export async function renderPost(container, ctx) {
     const limited = Boolean(limitCheckbox?.checked);
     groupControls?.classList.toggle('hidden', !limited);
     if (maxInput) maxInput.required = limited;
-    if (groupHint) groupHint.textContent = limited ? `Up to ${maxInput?.value || '4'} people` : 'Optional · no limit';
+    const count = maxInput.value || '—';
+    const noun = helpRequested ? Number(count) === 1 ? 'helper' : 'helpers' : 'people';
+    if (groupHint) groupHint.textContent = limited ? `Up to ${count} ${noun}` : 'Optional · no limit';
   };
   updateSummary = () => {
     const limited = Boolean(limitCheckbox?.checked);
-    const peoplePart = limited ? `Up to ${maxInput.value || '4'} people (including you)` : 'Open group';
+    const count = maxInput.value || '—';
+    const peoplePart = helpRequested
+      ? limited ? `${count} helper${Number(count) === 1 ? '' : 's'} needed` : 'Helpers welcome · no limit'
+      : limited ? `Up to ${count} people (including you)` : 'Open group';
     const summaryEl = container.querySelector('#post-summary');
     if (whenTab === 'flex') {
       if (summaryEl) summaryEl.textContent = `Flexible · ${getFlexSummaryPart()} · ${peoplePart}`;
@@ -668,6 +738,50 @@ export async function renderPost(container, ctx) {
     syncGroupSizeUI();
     syncPeopleChips();
   };
+  const helpChoice = container.querySelector('#post-help-choice');
+  const helpToggle = container.querySelector('#post-looking-for-help');
+  const helpError = container.querySelector('#post-help-error');
+  const quickPeople = container.querySelector('#post-quick-group-size');
+  const syncHelpUI = () => {
+    helpChoice.classList.toggle('hidden', !helpRequested && !supportsHelpRequest([...selectedCategories]));
+    helpToggle.checked = helpRequested;
+    const error = helpRequested && selectedCategories.size >= MAX_ACTIVITY_CATEGORIES
+      ? 'Choose up to 11 categories for a help request. Remove a category or turn off Looking for help.' : '';
+    helpError.textContent = error;
+    helpError.classList.toggle('hidden', !error);
+    helpToggle.setCustomValidity(error);
+    container.querySelector('#post-heading').textContent = editing
+      ? helpRequested ? 'Edit request' : 'Edit activity'
+      : helpRequested ? 'Looking for help' : 'What’s the plan?';
+    const intro = container.querySelector('#post-intro');
+    if (intro) intro.textContent = helpRequested ? 'Say what you need, where, and when.' : 'Say what, where, and when. Someone can join.';
+    if (editing) container.querySelector('#post-back span').textContent = helpRequested ? 'Request' : 'Activity';
+    container.querySelector('#post-title-label').textContent = helpRequested ? 'Help needed' : 'Activity';
+    container.querySelector('#post-group-size-title').textContent = helpRequested ? 'Limit helpers' : 'Limit group size';
+    container.querySelector('#post-max-label').textContent = helpRequested ? 'Helpers needed (1–11)' : 'Custom (2–12, including you)';
+    maxInput.min = helpRequested ? '1' : '2';
+    maxInput.max = helpRequested ? '11' : '12';
+    quickPeople.setAttribute('aria-label', helpRequested ? 'Quick helper count' : 'Quick group size');
+    const quickSizes = helpRequested ? QUICK_HELPER_SIZES : QUICK_GROUP_SIZES;
+    quickPeople.querySelectorAll('[data-quick-people]').forEach((button, index) => {
+      button.dataset.quickPeople = String(quickSizes[index]);
+      button.textContent = String(quickSizes[index]);
+    });
+    if (!saving) submitBtn.textContent = editing ? helpRequested ? 'Save request' : 'Save changes' : helpRequested ? 'Post request' : 'Post activity';
+    updateSummary();
+  };
+  const setHelpRequested = requested => {
+    if (helpRequested !== requested) {
+      // Keep the actual capacity, including the creator, stable across mode changes.
+      const previousValue = maxInput.value;
+      const capacity = Number(previousValue) + (helpRequested ? 1 : 0);
+      helpRequested = requested;
+      if (previousValue !== '' && Number.isFinite(capacity)) maxInput.value = String(postGroupSizeValue(capacity, requested));
+    }
+    syncHelpUI();
+    categoryPicker.refresh();
+  };
+  helpToggle.addEventListener('change', () => setHelpRequested(helpToggle.checked), { signal: wheelSignal });
   const syncScheduleUI = () => {
     const isExact = whenTab === 'exact';
     container.querySelectorAll('[data-when-tab]').forEach(btn => {
@@ -735,6 +849,8 @@ export async function renderPost(container, ctx) {
     }, { signal: wheelSignal });
   });
   flexDateInput?.addEventListener('input', syncScheduleUI, { signal: wheelSignal });
+  syncFormTone();
+  syncHelpUI();
   syncDuration();
   syncScheduleUI();
   container.querySelectorAll('[data-quick-people]').forEach(button => {
@@ -763,10 +879,15 @@ export async function renderPost(container, ctx) {
     if (saving || locating || (whenTab === 'exact' && !syncDuration()) || !form.checkValidity()) return;
     const fields = form.elements;
     const limited = Boolean(limitCheckbox?.checked);
-    const people = limited ? Number(maxInput.value) : UNLIMITED_GROUP_SIZE;
-    if (limited && (!Number.isInteger(people) || people < 2 || people > 12)) { ctx.showToast('Choose between 2 and 12 people, including you.', true); return; }
-    const categories = [...selectedCategories];
-    if (!categories.length) categories.push('Other');
+    let people;
+    let categories;
+    try {
+      people = postGroupCapacity(maxInput.value, limited, helpRequested);
+      categories = postActivityCategories([...selectedCategories], helpRequested);
+    } catch (error) {
+      ctx.showToast(error.message, true);
+      return;
+    }
     let actDate = dateInput.value;
     let actStart = startInput.value;
     let actEnd = endInput.value;
@@ -808,10 +929,11 @@ export async function renderPost(container, ctx) {
       const activity = editing ? await store.updateActivity(activityId, payload, expectedUpdatedAt) : await store.createActivity(payload);
       saveLastCity(payload.city);
       if (editing) {
-        if (activity.changed !== false) ctx.showToast('Activity updated.');
+        if (activity.changed !== false) ctx.showToast(helpRequested ? 'Request updated.' : 'Activity updated.');
         ctx.navigate('comments', { activityId, from: ctx.params?.from || 'active' });
       } else {
         const createdActivity = { ...payload, ...(activity || {}) };
+        const intentLabels = getActivityIntentLabels(createdActivity);
         const toneMeta = getCardToneMeta(createdActivity);
         const whenLine = formatActivitySchedule(createdActivity, formatFriendlyDate);
         const whereLine = [createdActivity.meeting_spot, createdActivity.city].filter(Boolean).join(' · ');
@@ -820,12 +942,12 @@ export async function renderPost(container, ctx) {
         await ctx.navigate('active', { activityId: createdActivity?.id });
         ctx.showModal(`<div class="joined-modal" id="post-shared-dialog">
           <div class="joined-modal-badge booking-time tone-${toneMeta.primaryTone}" aria-hidden="true">${CHECK_ICON}</div>
-          <h3 class="joined-modal-title">Activity posted!</h3>
+          <h3 class="joined-modal-title">${intentLabels.createdTitle}</h3>
           <div class="joined-modal-ticket card-tone-${toneMeta.primaryTone}" data-stripe-count="${toneMeta.stripeTones.length}" style="${toneMeta.stripeStyle}">
             <div class="joined-modal-ticket-title">${escapeHtml(createdActivity.title)}</div>
             <div class="joined-modal-ticket-meta">${escapeHtml(whenLine)}${whereLine ? ` · ${escapeHtml(whereLine)}` : ''}</div>
           </div>
-          <p class="joined-modal-copy">Your activity is live. Share the invite link so people can join in one tap.</p>
+          <p class="joined-modal-copy">${intentLabels.isHelp ? 'Your request is live. Share the invite link so people can offer to help.' : 'Your activity is live. Share the invite link so people can join in one tap.'}</p>
           <div class="joined-modal-actions">
             <button type="button" class="btn btn-primary btn-full inline-icon-btn" id="post-share-invite">${SHARE_ICON}<span>Share invite</span></button>
             <div class="joined-modal-secondary">
@@ -843,12 +965,12 @@ export async function renderPost(container, ctx) {
       }
     } catch (err) {
       const conflict = String(err.code) === '40001' || /activity changed|conflict/i.test(err.message || '');
-      container.querySelector('#post-error-message').textContent = conflict ? 'This activity changed elsewhere. Your edits are still here.' : err.message || `Could not ${editing ? 'save' : 'post'} activity.`;
+      container.querySelector('#post-error-message').textContent = conflict ? `This ${helpRequested ? 'request' : 'activity'} changed elsewhere. Your edits are still here.` : err.message || `Could not ${editing ? 'save' : 'post'} ${helpRequested ? 'request' : 'activity'}.`;
       reloadButton.classList.toggle('hidden', !conflict);
       errorBox.classList.remove('hidden');
     } finally {
       saving = false; submitBtn.disabled = false;
-      submitBtn.textContent = editing ? 'Save changes' : 'Post activity';
+      submitBtn.textContent = editing ? helpRequested ? 'Save request' : 'Save changes' : helpRequested ? 'Post request' : 'Post activity';
     }
   });
 }

@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Approved discovery and Help flow — 1 January 2027
+
+Johan approved implementation after the lightweight previews, explicitly **website only**. Web shell **v128** adds visible activity search, stable All / Outdoors / Coffee / Social / Sports / Games / More shortcuts, compact cards with host/capacity, and activity-type OR matching with required modifier AND matching. Cost labels use existing Free/Fee tags. The category dictionary delivered in v127 is preserved. Empty-state Create retains selected interests and modifiers, validates the existing 12-tag limit, and does not drop selections silently.
+
+Help/care categories now offer an explicit **Looking for help** checkbox. It defaults off and uses the readable custom tag `Looking for help` through the existing activity serialization contract. Requests use **I can help**, **You’re helping**, **Cancel my help**, requester labels and helper counts excluding the requester; creation/edit/repeat, comments, shares, Meetups and Calendar understand that choice. Existing immediate participation and shared comments are reused, with no approval queue or private messages. Ordinary activities retain Join. The marker reserves one of the existing 12 tag slots; limited requests display 1–11 helpers and retain the stored host-inclusive capacity.
+
+Verification: **378/378 unit tests passed**; the final focused suite also passed after the cancellation-message adjustment. Isolated DemoStore browser checks at **390 and 320 px** verified type OR / modifier AND filtering, Help + Free create-prefill, explicit request creation/edit, helper count conversion, commenting before joining, liking, joining from details and Activities, the simplified confirmation popup, automatic Meetups/Calendar inclusion, cancellation, and ordinary Join. No horizontal overflow or browser console errors were observed. These are web/demo checks, not physical-device tests. Evidence: `/home/johan/meetapp/outputs/web-discovery-help-2027-01-01/`.
+
+**Android 23 / iOS 24 remain frozen.** No native files, workflows, backend schema/functions, real activity data or store submissions were changed; no monitoring was scheduled. Older native clients can display the readable request tag but keep their existing Join wording until a normal post-launch update. Store review decisions were not rechecked by this task. The preceding read-only checkpoint below remains the latest verified store evidence.
+
 ## Web dictionary delivery — 1 January 2027
 
 Johan requested Bruce and similar apps' sports/activities in the activity dictionary. Web shell **v127** adds **63 discoverable choices** and search aliases, covering Bruce's public activity categories plus relevant ClassPass/Meetup activities and Timeleft social formats. Full scope and source mappings: `ACTIVITY_DICTIONARY_SOURCES.md`. The original 319-category storage catalog and ordering stay unchanged; additional choices use the existing custom-tag path. No backend/schema/MCP deployment, native version bump or store action occurred. **Android 23 / iOS 24 remain frozen.** The separate discovery-layout preview remains unmerged.
