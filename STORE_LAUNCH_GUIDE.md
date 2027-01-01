@@ -6,7 +6,7 @@ Web **v145** gives each successful new activity like a random hue across the ful
 
 Validation: **6/6 focused like-action tests passed**, covering duplicate-request guards, success/failure/retry, signed-out routing, stable color on re-render, neutral unlike, fresh re-like color and all six hue sectors. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified transparent backgrounds/borders, unchanged count styling, no transitions, closed-card click/Enter behavior, retained focus, reload persistence, shared detail color and existing View meetup navigation. No horizontal overflow or browser warnings/errors. Responsive browser checks only; no physical-device test or production activity writes. Evidence: `/home/johan/meetapp/outputs/web-heart-colors-2027-01-01/`.
 
-Delivery pending. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
+Delivery verified: canonical **`4bfaba8`**, public **`825b5d0`**, [Pages run `53195763472`](https://github.com/Regularjohans/wannajoin/actions/runs/53195763472) succeeded. All **three deployed web files** match the tested commit byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, native, disclosure or scheduled-monitoring changes.
 
 ## Visible activity likes; Saved filter removed — 1 January 2027
 
