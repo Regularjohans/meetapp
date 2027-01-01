@@ -6,7 +6,7 @@ Web **v142** replaces the finite date strips in Activities and Create/Edit with 
 
 Validation: **468/468 automated tests passed**, followed by **34/34 focused date/loop tests** after final pointer-cleanup handling. Coverage includes 365-day windows, leap days, Oslo DST, full month/year labels, renderer escaping, past/future selected dates, both looping seams, reduced motion, hidden pending centering, clone state and restored keyboard focus. Syntax and scoped diff checks passed. Isolated DemoStore browser checks at **320 / 390 / 836 px** confirmed the unchanged 52 px row/44 px targets, no horizontal overflow, month transitions, year-end wrapping, browsing without selection, visible loop-copy selection, one keyboard tab stop, bounded hidden buffers, calendar-picked 2028 dates, past edits, Flexible switching, category-wheel compatibility and save/reopen persistence. Zero console warnings/errors. These are responsive browser checks, not physical-phone touch tests; no production data was written. Evidence: `/home/johan/meetapp/outputs/web-year-date-wheel-2027-01-01/`.
 
-**Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, disclosure, native or scheduled-monitoring changes. Deployment verification will follow publication.
+Delivery verified: canonical **`f82ba56`**, public **`16cd2f2`**, [Pages run `53190093827`](https://github.com/Regularjohans/wannajoin/actions/runs/53190093827) succeeded. All **six deployed web files** match the tested source byte-for-byte. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No backend, disclosure, native or scheduled-monitoring changes.
 
 ## Shared scrolling dates in Create — 1 January 2027
 
