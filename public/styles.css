@@ -2836,6 +2836,27 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .comment-composer-row .comment-send-btn{flex-shrink:0;min-height:40px;padding:0 16px}
 .comment-entry{scroll-margin-top:calc(76px + env(safe-area-inset-top, 0px))}
 
+/* Keep each plan and its shared conversation together. */
+.conversation-card{min-width:0;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);box-shadow:var(--shadow-sm);overflow:hidden}
+.conversation-card>details.compact-card{border:0;border-radius:0;box-shadow:none;margin:0}
+.activity-conversation-link{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:12px;text-align:left;font:inherit;color:var(--primary);background:var(--primary-soft);border:0;border-top:1px solid rgba(45,90,61,.12);cursor:pointer}
+.activity-conversation-link:hover{background:#DFEBE2}
+.activity-conversation-link:focus-visible{outline:2px solid var(--primary);outline-offset:-3px}
+.activity-conversation-link>.icon-svg{width:22px;height:22px;flex-shrink:0}
+.activity-conversation-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:1px}
+.activity-conversation-copy strong{font-size:.9rem}
+.activity-conversation-copy>span{font-size:.76rem;color:var(--text-muted)}
+.conversation-unread{flex-shrink:0;padding:3px 7px;border-radius:99px;background:var(--primary);color:white;font-size:.73rem;font-weight:750;white-space:nowrap}
+.activity-conversation{min-width:0;padding:0 10px 10px;border:1px solid #CBDFD1;border-radius:var(--radius-md);background:#EFF5F0}
+.conversation-heading{position:sticky;top:var(--conversation-top,72px);z-index:5;padding:12px 2px 10px;background:#EFF5F0;border-bottom:1px solid #D6E5DA;border-radius:var(--radius-md) var(--radius-md) 0 0}
+.conversation-heading .section-heading{font-size:1.05rem;margin:0}
+.conversation-plan-title{display:block;width:100%;padding:3px 0;min-height:28px;border:0;background:transparent;font:inherit;font-size:.82rem;font-weight:650;color:var(--primary);text-align:left;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}
+.conversation-plan-title:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.conversation-empty{padding:6px 2px}
+.activity-conversation .comment-composer{padding:10px;box-shadow:0 3px 15px rgba(31,41,35,.1)}
+.activity-conversation .comment-entry{scroll-margin-top:calc(var(--conversation-top,72px) + 96px);scroll-margin-bottom:calc(var(--nav-height) + 96px)}
+#comments-activity{scroll-margin-top:calc(76px + env(safe-area-inset-top,0px))}
+
 /* A3: Warm initial avatars & highlighted last spot */
 .mini-avatar{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#FFFFFF;flex-shrink:0;line-height:1;box-shadow:0 1px 4px rgba(31,41,35,0.14)}
 .mini-avatar-xs{width:20px;height:20px;font-size:0.66rem;font-weight:800}

@@ -43,12 +43,22 @@ export function createCommentNotifications({ navigate, showToast, currentActivit
       badge.closest('button')?.setAttribute('aria-label', unread.length ? `Meetups, ${unread.length} unread updates` : 'Meetups');
     }
     const byActivity = new Map();
+    const commentsByActivity = new Map();
     for (const note of unread) {
       const key = isPost(note) ? `post:${note.post_id}` : note.activity_id;
       const group = byActivity.get(key) || { latest: note, count: 0 };
       group.count++;
       byActivity.set(key, group);
+      if (!note.kind || note.kind === 'comment') {
+        commentsByActivity.set(note.activity_id, (commentsByActivity.get(note.activity_id) || 0) + 1);
+      }
     }
+    document.querySelectorAll('[data-conversation-unread]').forEach(el => {
+      const count = commentsByActivity.get(el.dataset.conversationUnread) || 0;
+      el.textContent = `${count > 99 ? '99+' : count} new`;
+      el.setAttribute('aria-label', `${count} unread comment${count === 1 ? '' : 's'}`);
+      el.classList.toggle('hidden', !count);
+    });
     document.querySelectorAll('[data-comment-count]').forEach(el => {
       const count = byActivity.get(el.dataset.commentCount)?.count || 0;
       el.textContent = count > 99 ? '99+' : String(count);

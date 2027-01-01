@@ -9,6 +9,15 @@ export const MAP_PIN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" f
 export const CALENDAR_PLUS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>';
 export const REPEAT_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
 
+export function renderActivityConversationLink(activity, { fromExplore = false } = {}) {
+  const count = Math.max(0, Number(activity.comment_count) || 0);
+  return `<button type="button" class="activity-conversation-link" ${fromExplore ? 'data-open-activity' : 'data-comments'}="${escapeHtml(activity.id)}">
+    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span class="activity-conversation-copy"><strong>Comments${count ? ` · ${count}` : ''}<span class="sr-only"> for ${escapeHtml(activity.title)}</span></strong><span>Plan together here</span></span>
+    <span class="conversation-unread hidden" data-conversation-unread="${escapeHtml(activity.id)}"></span><span aria-hidden="true">›</span>
+  </button>`;
+}
+
 export function buildMapsUrl(activity) {
   if (!activity) return null;
   const lat = activity.meeting_lat != null ? Number(activity.meeting_lat) : NaN;
