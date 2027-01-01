@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Scrolling categories and search suggestions — 1 January 2027
+
+Johan approved web **v132**: one manually swipeable row contains all 14 main categories with **All** always within reach. **More** and the pinned subset are removed. Tapping a category toggles it, with checkmarks and removable selected pills. Broad selections stay synchronized between Filters, the row and card category buttons. All clears activity types while preserving date, text and modifiers such as Free; Clear filters remains the complete reset. Activity types retain OR matching and modifiers retain AND matching.
+
+Typing in **What do you feel like doing?** now opens up to eight matching dictionary pills, reusing the existing category aliases. Choosing one adds it to current filters and clears the query for the next choice. Selected categories are excluded from suggestions. Arrow keys / Enter select; Escape, Tab and clicking outside dismiss. Ordinary text search remains available. Narrow-screen location controls wrap within Filters.
+
+Validation: **400/400 tests passed**, with **22/22 focused discovery/prefill tests** passing after the final UI corrections. Isolated DemoStore checks at **390 / 320 px** verified scrolling, combined selections, removable pills, reset behavior, dictionary suggestions, keyboard flow, ordinary search, no page overflow including Filters and no browser warnings/errors. No production data was written. Evidence: `/home/johan/meetapp/outputs/web-category-row-2027-01-01/`.
+
+Delivery pending verification. **Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend or native changes, review actions or scheduled monitoring.
+
 ## Comments connected to each plan — 1 January 2027
 
 Johan asked for comments to be obvious and useful within each activity or Help request. Web **v131** adds one visible **Comments — Plan together here** row below collapsed upcoming Meetups and joined/hosted Activities. It opens the existing composer directly. The shared thread is visually grouped, keeps the activity title in its sticky heading, and links back to the plan details. Nonparticipants retain **Ask a question**. The composer remains in the conversation's normal flow so it cannot cover messages; drafts survive navigation.

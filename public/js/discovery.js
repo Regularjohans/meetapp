@@ -1,5 +1,5 @@
 import { CATEGORY_GROUPS } from './constants.js';
-import { getActivityCategories, getCategoryFilterTones, normalizeCategoryTag } from './categories.js';
+import { getActivityCategories, getCategoryFilterTones, normalizeCategoryTag, searchCategories } from './categories.js';
 import { HELP_REQUEST_TAG, isHelpRequest, supportsHelpRequest } from './activity-intent.js';
 
 const normalized = value => String(value ?? '').trim().toLowerCase();
@@ -25,8 +25,6 @@ export const DISCOVERY_INTERESTS = [
   { key: 'urgent', label: 'Urgent', tone: 'red', tones: ['red'], categories: [], prefillCategories: ['Urgent'] },
   { key: 'custom', label: 'Custom', tone: 'rainbow', tones: ['rainbow'], categories: [], prefillCategories: [] },
 ];
-export const PINNED_DISCOVERY_KEYS = ['outdoors', 'social', 'sports', 'games'];
-
 const byKey = new Map(DISCOVERY_INTERESTS.map(interest => [interest.key, interest]));
 const broadCategoryKeys = new Map(Object.entries({
   Outdoors: 'outdoors', 'Physical activity': 'sports', Sport: 'sports', Indoors: 'indoors',
@@ -38,6 +36,39 @@ const toneKeys = { green: 'outdoors', teal: 'sports', plum: 'indoors', amber: 'f
 export function discoveryInterestForCategory(category) { return broadCategoryKeys.get(normalized(category)) || null; }
 export function interestForTone(tone) { return toneKeys[tone] || null; }
 export function isDiscoveryModifier(category) { return modifiers.has(normalized(category)); }
+
+export function isDiscoveryInterestSelected(key, interests, categories) {
+  return interests.has(key) || [...categories].some(category => discoveryInterestForCategory(category) === key);
+}
+
+export function toggleDiscoveryInterest(key, interests, categories) {
+  if (isDiscoveryInterestSelected(key, interests, categories)) {
+    interests.delete(key);
+    for (const category of categories) {
+      if (discoveryInterestForCategory(category) === key && !isDiscoveryModifier(category)) categories.delete(category);
+    }
+  } else {
+    interests.add(key);
+  }
+}
+
+export function clearDiscoveryInterests(interests, categories) {
+  interests.clear();
+  for (const category of categories) {
+    if (!isDiscoveryModifier(category)) categories.delete(category);
+  }
+}
+
+export function getDiscoveryCategorySuggestions(query, interests, categories, limit = 8) {
+  const trimmedQuery = String(query ?? '').trim();
+  if (!trimmedQuery) return [];
+  const selectedCategories = new Set([...categories].map(normalized));
+  return searchCategories(trimmedQuery).filter(category => {
+    if (selectedCategories.has(normalized(category))) return false;
+    const broad = discoveryInterestForCategory(category);
+    return !broad || !isDiscoveryInterestSelected(broad, interests, categories);
+  }).slice(0, Math.max(0, Math.min(8, limit)));
+}
 
 export function matchesDiscoveryInterest(activity, interestKey) {
   const interest = byKey.get(interestKey);
