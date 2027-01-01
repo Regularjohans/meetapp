@@ -10,7 +10,7 @@ Removed the duplicate **This week** inside Filters, the redundant Filters footer
 
 Validation: **411/411 tests passed**; focused checks pass **33/33**. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified both looping seams, mouse drag and wheel, click suppression, seam-copy selection, keyboard wrapping and exit, state restoration after navigation, search/card synchronization, right/left glow and fade, unchanged row height, modifier-preserving resets, empty-state recovery, no horizontal overflow and no browser warnings/errors. These are responsive browser checks; physical-phone touch/momentum was not directly tested. Evidence: `/home/johan/meetapp/outputs/web-endless-categories-2027-01-01/`.
 
-Delivery pending verification. **Website only; Android 23 / iOS 24 and existing store submissions remain frozen.** No native, backend, review, production-data or scheduled-monitoring changes.
+Delivery verified: canonical **`0b3753e`**, public **`c941168`**, [Pages run `53173092700`](https://github.com/Regularjohans/wannajoin/actions/runs/53173092700) succeeded. All **five deployed web files** match the tested source byte-for-byte. **Website only; Android 23 / iOS 24 and existing store submissions remain frozen.** No native, backend, review, production-data or scheduled-monitoring changes.
 
 ## Scrolling categories and search suggestions — 1 January 2027
 
