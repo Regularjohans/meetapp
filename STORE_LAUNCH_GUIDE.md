@@ -8,7 +8,7 @@ The colorful 48 px Filters button has a compact expanding chevron and remembers 
 
 Validation: **481/481 automated tests passed**, including nine new tour lifecycle/storage/focus/layout tests and four hidden-wheel regressions. Syntax and scoped diff checks pass. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified initial collapsed state, all five tips and Back, keyboard focus trapping, Got it/Skip persistence across reload, explicit filter preference persistence, visible/removable date/category/distance selections while collapsed, search suggestions with hidden wheels, nested Escape handling, date/area disclosures, Create/Activities navigation, 52 px wheels/48 px filter target and no horizontal overflow. Zero browser warnings/errors. These are responsive browser checks, not physical-device tests. No production data was written. Evidence: `/home/johan/meetapp/outputs/web-first-visit-tour-2027-01-01/`.
 
-Delivery pending verification. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No native build, backend, disclosure or scheduled-monitoring changes.
+Delivery verified: canonical **`9b68328`**, public **`d27b320`**, [Pages run `53191915730`](https://github.com/Regularjohans/wannajoin/actions/runs/53191915730) succeeded. All **seven deployed web files** match the tested commit byte-for-byte. The initial run `53191766338` failed because Pages found no artifact after a successful upload; retrying that run found duplicate artifacts. A fresh manual run published the same code successfully, without workflow or app changes. **Website only; Android 23 / iOS 24 and store submissions stay frozen.** No native build, backend, disclosure or scheduled-monitoring changes.
 
 ## Looping year of dates — 1 January 2027
 
