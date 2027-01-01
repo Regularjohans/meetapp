@@ -9,7 +9,7 @@ import { getActivityIntentLabels, formatParticipationLabel, visibleActivityCateg
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
 import { mountLoopingCategoryStrip } from './looping-category-strip.js';
 import { renderCategoryDot, renderCategoryWheel, renderSelectedCategoryPill, renderWheelPill } from './category-wheel.js';
-import { buildDateChoices, mountDateStrip } from './date-strip.js';
+import { buildDateChoices, mountDateStrip, renderDateChoices as renderDateWheelChoices } from './date-strip.js';
 import { SHARE_ICON, renderActivityConversationLink, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
@@ -153,7 +153,7 @@ export async function renderExplore(container, ctx) {
 
   const normalizeDateKey = date => date === localDateISO() ? 'TODAY' : date === localDateISO(1) ? 'TOMORROW' : date;
   let dateChoices = buildDateChoices({ selectedDate: exploreState.selectedDate });
-  const renderDateChoices = () => dateChoices.map(({ key, label, ariaLabel }) => `<button type="button" class="explore-day-chip${key === normalizeDateKey(exploreState.selectedDate) ? ' is-active' : ''}" data-quick-day="${escapeHtml(key)}" aria-label="${escapeHtml(ariaLabel)}" aria-pressed="${key === normalizeDateKey(exploreState.selectedDate)}">${escapeHtml(label)}</button>`).join('');
+  const renderDateChoices = () => renderDateWheelChoices(dateChoices, normalizeDateKey(exploreState.selectedDate));
 
   container.innerHTML = `
     <section class="discovery-view" aria-label="Find activities">
@@ -651,7 +651,7 @@ export async function renderExplore(container, ctx) {
       dateScroller.innerHTML = renderDateChoices();
       dateStrip.refresh();
       if (hadDateFocus) {
-        const nextFocus = [...dateScroller.querySelectorAll('[data-quick-day]')].find(button => button.dataset.quickDay === normalizeDateKey(exploreState.selectedDate)) || dateScroller.querySelector('button');
+        const nextFocus = [...dateScroller.querySelectorAll('[data-loop-content] [data-quick-day]')].find(button => button.dataset.quickDay === normalizeDateKey(exploreState.selectedDate)) || dateScroller.querySelector('[data-loop-content] button');
         nextFocus?.focus({ preventScroll: true });
       }
       syncedDate = null;

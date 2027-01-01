@@ -57,6 +57,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   let centeredItems = [];
   let tappedIndex = -1;
   let pendingAnchor;
+  let pendingCenter = null;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   items.forEach((item, index) => {
     item.dataset.loopIndex = index;
@@ -72,7 +73,7 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     clearTimeout(settleTimer);
     cancelAnimationFrame(snapFrame);
     snapFrame = 0;
-    if (!keepTappedTarget) tappedIndex = -1;
+    if (!keepTappedTarget) { tappedIndex = -1; pendingCenter = null; }
   }
   function paintCenter() {
     const nearest = items.length === 1 ? { index: 0 } : nearestStripItem(centers, logicalOffset + scroller.clientWidth / 2, width);
@@ -159,6 +160,12 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
   }
   function measure() {
     if (signal?.aborted || !scroller.isConnected || !scroller.clientWidth) return;
+    const focusedIndex = items.indexOf(document.activeElement);
+    if (focusedIndex >= 0 && focusedIndex !== activeIndex) {
+      if (items[activeIndex]) items[activeIndex].tabIndex = -1;
+      activeIndex = focusedIndex;
+      items[activeIndex].tabIndex = 0;
+    }
     stopSettling(true);
     const anchor = pendingAnchor === undefined ? scrollAnchor() : pendingAnchor;
     pendingAnchor = undefined;
@@ -178,7 +185,19 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     else if (oldWidth) logicalOffset = logicalOffset / oldWidth * width;
     scroller.scrollLeft = wrapStripPosition(start + logicalOffset, start, width);
     normalize(false);
-    if (tappedIndex >= 0) settle();
+    if (pendingCenter) {
+      const { item, smooth } = pendingCenter;
+      pendingCenter = null;
+      const index = items.indexOf(item);
+      if (index >= 0) {
+        if (!scroller.contains(document.activeElement)) {
+          items.forEach((entry, i) => { entry.tabIndex = i === index ? 0 : -1; });
+          activeIndex = index;
+        }
+        if (smooth && !reducedMotion.matches) { tappedIndex = index; settle(); }
+        else moveBy(nearestStripItem([centers[index]], logicalOffset + scroller.clientWidth / 2, width).delta, false);
+      }
+    } else if (tappedIndex >= 0) settle();
   }
   function scheduleMeasure() {
     cancelAnimationFrame(resizeFrame);
@@ -311,8 +330,21 @@ export function mountLoopingCategoryStrip(scroller, { signal, offset = 0, onScro
     cancelAnimationFrame(resizeFrame);
     stopMomentum();
     stopSettling();
+    if (pointer && scroller.hasPointerCapture(pointer.id)) scroller.releasePointerCapture(pointer.id);
+    pointer = null;
+    scroller.classList.remove('is-dragging');
   }, { once: true });
   return {
+    center(predicate, { smooth = true } = {}) {
+      if (signal?.aborted) return;
+      const item = items.find(predicate);
+      if (!item) return;
+      stopMomentum();
+      stopSettling();
+      pendingCenter = { item, smooth };
+      measure();
+    },
+    refresh() { measure(); },
     setAvailable(predicate) {
       const available = sourceItems.filter(predicate);
       if (available.length === items.length && available.every((item, index) => item === items[index])) return items.length;

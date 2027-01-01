@@ -159,22 +159,21 @@
 .discovery-date-window {
   flex: 1;
   min-width: 0;
-  --date-fade-left: 24px;
-  --date-fade-right: 24px;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--date-fade-left), #000 calc(100% - var(--date-fade-right)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--date-fade-left), #000 calc(100% - var(--date-fade-right)), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
-.discovery-date-window:has(.is-at-start) { --date-fade-left: 0px; }
-.discovery-date-window:has(.is-at-end) { --date-fade-right: 0px; }
 .discovery-date-window:has(:focus-visible) { -webkit-mask-image: none; mask-image: none; }
 .discovery-date-row .explore-day-strip {
   position: relative;
   display: flex;
   flex-wrap: nowrap;
-  gap: 7px;
+  gap: 0;
   overflow-x: auto;
   overflow-anchor: none;
   padding: 4px 0;
+  height: 52px;
+  box-sizing: border-box;
+  scroll-behavior: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -183,12 +182,27 @@
 }
 .discovery-date-row .explore-day-strip.is-dragging { cursor: grabbing; }
 .discovery-date-row .explore-day-chip {
-  min-height: 44px;
-  padding: 8px 12px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 44px;
+  min-width: 76px;
+  padding: 4px 12px;
   font-size: .79rem;
   box-shadow: none;
   cursor: inherit;
   touch-action: auto;
+  transition: transform .15s ease-out, box-shadow .15s ease-out;
+}
+.date-month { font-size: .65rem; font-weight: 500; line-height: 1; color: var(--text-muted); }
+.date-day { display: inline-flex; align-items: baseline; gap: 5px; line-height: 1.1; }
+.date-relative { font-size: .65rem; font-weight: 500; }
+.date-relative::before { content: '· '; }
+.discovery-date-row .explore-day-chip.is-centered { position: relative; z-index: 1; transform: scale(1.05); box-shadow: 0 0 0 2px rgba(50, 106, 78, .07), 0 2px 8px rgba(50, 106, 78, .18); }
+@media (prefers-reduced-motion: reduce) {
+  .discovery-date-row .explore-day-chip { transition: none; }
 }
 .discovery-date-row .explore-day-chip.is-active {
   background: var(--primary-soft);
@@ -210,9 +224,6 @@
   background: var(--surface);
   color: var(--primary);
   cursor: pointer;
-}
-@media (prefers-reduced-motion: reduce) {
-  .discovery-view .explore-day-chip { transition: none; }
 }
 .discovery-view .explore-filters-panel { margin: 0; }
 .discovery-view .distance-bar-header,

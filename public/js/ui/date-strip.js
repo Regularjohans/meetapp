@@ -1,24 +1,39 @@
-const dateISO = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+import { escapeHtml } from '../constants.js';
+import { mountLoopingCategoryStrip } from './looping-category-strip.js';
 
-export function buildDateChoices({ today = new Date(), days = 14, selectedDate = 'ALL', fixedDates = false } = {}) {
+const dateISO = date => `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const fullDate = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
+const month = new Intl.DateTimeFormat('en-GB', { month: 'long' });
+const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short' });
+
+export function buildDateChoices({ today = new Date(), days = 365, selectedDate = 'ALL', fixedDates = false } = {}) {
   const origin = new Date(today);
   if (!Number.isFinite(origin.getTime())) throw new RangeError('A valid starting date is required.');
+  // Calendar arithmetic at local noon preserves real days across DST changes.
   origin.setHours(12, 0, 0, 0);
-  const count = Math.max(2, Number.isFinite(Number(days)) ? Math.trunc(Number(days)) : 14);
+  const count = Math.max(2, Number.isFinite(Number(days)) ? Math.trunc(Number(days)) : 365);
   const choices = new Map();
-  const fullDate = date => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const shortDate = date => {
+  const choice = (date, key = dateISO(date), relativeLabel = '') => {
     const anotherYear = date.getFullYear() !== origin.getFullYear();
-    const month = anotherYear || date.getMonth() !== origin.getMonth() ? ` ${date.toLocaleDateString('en-GB', { month: 'short' })}` : '';
-    return `${date.toLocaleDateString('en-GB', { weekday: 'short' })} ${date.getDate()}${month}${anotherYear ? ` ${date.getFullYear()}` : ''}`;
+    const dayLabel = `${weekday.format(date)} ${date.getDate()}`;
+    const monthLabel = `${month.format(date)}${anotherYear ? ` ${date.getFullYear()}` : ''}`;
+    const shortMonthLabel = anotherYear || date.getMonth() !== origin.getMonth() ? ` ${shortMonth.format(date)}` : '';
+    return {
+      key,
+      label: relativeLabel || `${dayLabel}${shortMonthLabel}${anotherYear ? ` ${date.getFullYear()}` : ''}`,
+      monthLabel,
+      dayLabel,
+      relativeLabel,
+      ariaLabel: `${relativeLabel ? `${relativeLabel}, ` : ''}${fullDate.format(date)}`,
+    };
   };
-  const choice = (date, key = dateISO(date), label = shortDate(date)) => ({
-    key, label, ariaLabel: ['Today', 'Tomorrow'].includes(label) ? `${label}, ${fullDate(date)}` : fullDate(date),
-  });
   for (let index = 0; index < count; index++) {
     const date = new Date(origin);
     date.setDate(origin.getDate() + index);
-    choices.set(dateISO(date), index === 0 ? choice(date, fixedDates ? dateISO(date) : 'TODAY', 'Today') : index === 1 ? choice(date, fixedDates ? dateISO(date) : 'TOMORROW', 'Tomorrow') : choice(date));
+    const relativeLabel = index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : '';
+    const key = !fixedDates && relativeLabel ? relativeLabel.toUpperCase() : dateISO(date);
+    choices.set(dateISO(date), choice(date, key, relativeLabel));
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(selectedDate) && !choices.has(selectedDate)) {
     const date = new Date(`${selectedDate}T12:00:00`);
@@ -29,103 +44,63 @@ export function buildDateChoices({ today = new Date(), days = 14, selectedDate =
   return fixedDates ? ordered : [{ key: 'ALL', label: 'Any day', ariaLabel: 'Any day' }, ...ordered];
 }
 
-export function mountDateStrip(scroller, { signal } = {}) {
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const buttons = () => [...scroller.querySelectorAll('[data-quick-day]')];
-  const clamp = left => Math.max(0, Math.min(left, Math.max(0, scroller.scrollWidth - scroller.clientWidth)));
-  let pointer = null;
-  let suppressClick = false;
+export function renderDateChoices(choices, selectedKey) {
+  return `<div class="discovery-interest-cycle" data-loop-content>${choices.map(({ key, label, monthLabel, dayLabel, relativeLabel, ariaLabel }) => {
+    const active = key === selectedKey;
+    const lines = key === 'ALL'
+      ? `<span class="date-any">${escapeHtml(label)}</span>`
+      : `<span class="date-month">${escapeHtml(monthLabel)}</span><span class="date-day">${escapeHtml(dayLabel)}${relativeLabel ? ` <span class="date-relative">${escapeHtml(relativeLabel)}</span>` : ''}</span>`;
+    return `<button type="button" class="explore-day-chip${active ? ' is-active' : ''}" data-quick-day="${escapeHtml(key)}" aria-label="${escapeHtml(ariaLabel)}" aria-pressed="${active}" tabindex="-1">${lines}</button>`;
+  }).join('')}</div>`;
+}
 
-  function rove(target) {
-    buttons().forEach(button => { button.tabIndex = button === target ? 0 : -1; });
+export function mountDateStrip(scroller, { signal } = {}) {
+  let content = null;
+  let wheel = null;
+  let controller = null;
+
+  function unmount() {
+    controller?.abort();
+    controller = null;
+    wheel = null;
+    content = null;
+    scroller.querySelectorAll('[data-loop-copy]').forEach(copy => copy.remove());
   }
-  function updateEdges() {
-    scroller.classList.toggle('is-at-start', scroller.scrollLeft <= 1);
-    scroller.classList.toggle('is-at-end', scroller.scrollLeft >= Math.max(0, scroller.scrollWidth - scroller.clientWidth) - 1);
+  function ensureWheel() {
+    if (signal?.aborted) return;
+    const nextContent = scroller.querySelector('[data-loop-content]');
+    if (nextContent === content && wheel) return;
+    unmount();
+    content = nextContent;
+    if (!content) return;
+    controller = new AbortController();
+    wheel = mountLoopingCategoryStrip(scroller, { signal: controller.signal });
+  }
+  function syncCopies() {
+    if (!content) return;
+    const originals = new Map([...content.querySelectorAll('[data-quick-day]')].map(button => [button.dataset.quickDay, button]));
+    scroller.querySelectorAll('[data-loop-copy] [data-quick-day]').forEach(copy => {
+      const original = originals.get(copy.dataset.quickDay);
+      if (!original) return;
+      copy.classList.toggle('is-active', original.classList.contains('is-active'));
+      copy.setAttribute('aria-pressed', original.getAttribute('aria-pressed'));
+      copy.tabIndex = -1;
+    });
   }
   function refresh() {
-    const current = buttons();
-    rove(current.find(button => button === document.activeElement) || current.find(button => button.getAttribute('aria-pressed') === 'true') || current[0]);
-    updateEdges();
+    if (signal?.aborted) return;
+    ensureWheel();
+    wheel?.refresh();
+    syncCopies();
   }
   function center(key, { smooth = true } = {}) {
     if (signal?.aborted) return;
-    const button = buttons().find(item => item.dataset.quickDay === key);
-    if (!button) return;
-    rove(button);
-    const rect = button.getBoundingClientRect();
-    const bounds = scroller.getBoundingClientRect();
-    const left = key === 'ALL' ? 0 : clamp(scroller.scrollLeft + rect.left - bounds.left + rect.width / 2 - scroller.clientWidth / 2);
-    scroller.scrollTo({ left, behavior: smooth && !reducedMotion.matches ? 'smooth' : 'auto' });
+    ensureWheel();
+    wheel?.center(button => button.dataset.quickDay === key, { smooth });
+    syncCopies();
   }
-  scroller.addEventListener('scroll', updateEdges, { signal, passive: true });
-  scroller.addEventListener('wheel', event => {
-    if (event.ctrlKey || event.metaKey) return;
-    const delta = (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY)
-      * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientWidth : 1);
-    const left = clamp(scroller.scrollLeft + delta);
-    if (left === scroller.scrollLeft) return;
-    event.preventDefault();
-    scroller.scrollTo({ left, behavior: 'auto' });
-  }, { signal, passive: false });
-  scroller.addEventListener('pointerdown', event => {
-    suppressClick = false;
-    if (event.pointerType === 'touch' || event.button !== 0) return;
-    scroller.scrollTo({ left: scroller.scrollLeft, behavior: 'auto' });
-    pointer = { id: event.pointerId, x: event.clientX, lastX: event.clientX, dragged: false };
-  }, { signal });
-  window.addEventListener('pointermove', event => {
-    if (!pointer || event.pointerId !== pointer.id) return;
-    if (!pointer.dragged && Math.abs(event.clientX - pointer.x) > 6) {
-      pointer.dragged = true;
-      scroller.classList.add('is-dragging');
-      scroller.setPointerCapture(event.pointerId);
-    }
-    if (!pointer.dragged) return;
-    event.preventDefault();
-    scroller.scrollLeft = clamp(scroller.scrollLeft + pointer.lastX - event.clientX);
-    pointer.lastX = event.clientX;
-  }, { signal });
-  function endDrag(event) {
-    if (!pointer || event.pointerId !== pointer.id) return;
-    suppressClick = pointer.dragged;
-    pointer = null;
-    scroller.classList.remove('is-dragging');
-    if (scroller.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
-  }
-  window.addEventListener('pointerup', endDrag, { signal });
-  window.addEventListener('pointercancel', endDrag, { signal });
-  scroller.addEventListener('click', event => {
-    if (suppressClick && event.detail !== 0) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      return;
-    }
-    const button = event.target.closest('[data-quick-day]');
-    if (button && scroller.contains(button)) {
-      rove(button);
-      if (document.activeElement !== button) button.focus({ preventScroll: true });
-    }
-  }, { signal, capture: true });
-  scroller.addEventListener('keydown', event => {
-    const button = event.target.closest('[data-quick-day]');
-    if (!button || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    const current = buttons();
-    const index = current.indexOf(button);
-    if (index < 0) return;
-    event.preventDefault();
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? current.length - 1 : Math.max(0, Math.min(current.length - 1, index + (event.key === 'ArrowRight' ? 1 : -1)));
-    current[next].focus({ preventScroll: true });
-    center(current[next].dataset.quickDay);
-  }, { signal });
-  const observer = new ResizeObserver(updateEdges);
-  observer.observe(scroller);
-  signal?.addEventListener('abort', () => {
-    observer.disconnect();
-    if (pointer && scroller.hasPointerCapture(pointer.id)) scroller.releasePointerCapture(pointer.id);
-    pointer = null;
-    scroller.classList.remove('is-dragging');
-  }, { once: true });
+
+  signal?.addEventListener('abort', unmount, { once: true });
   refresh();
   return { center, refresh };
 }
