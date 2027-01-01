@@ -8,6 +8,8 @@ Help/care categories now offer an explicit **Looking for help** checkbox. It def
 
 Verification: **378/378 unit tests passed**; the final focused suite also passed after the cancellation-message adjustment. Isolated DemoStore browser checks at **390 and 320 px** verified type OR / modifier AND filtering, Help + Free create-prefill, explicit request creation/edit, helper count conversion, commenting before joining, liking, joining from details and Activities, the simplified confirmation popup, automatic Meetups/Calendar inclusion, cancellation, and ordinary Join. No horizontal overflow or browser console errors were observed. These are web/demo checks, not physical-device tests. Evidence: `/home/johan/meetapp/outputs/web-discovery-help-2027-01-01/`.
 
+Delivery verified: canonical implementation **`81ac4d1`**, public **`81b473d`**, [Pages run `53157818524`](https://github.com/Regularjohans/wannajoin/actions/runs/53157818524) succeeded. All **13 deployed web files** match the tested commit byte-for-byte; the canonical and public branches are pushed. Other agents' pre-existing dirty files were excluded.
+
 **Android 23 / iOS 24 remain frozen.** No native files, workflows, backend schema/functions, real activity data or store submissions were changed; no monitoring was scheduled. Older native clients can display the readable request tag but keep their existing Join wording until a normal post-launch update. Store review decisions were not rechecked by this task. The preceding read-only checkpoint below remains the latest verified store evidence.
 
 ## Web dictionary delivery — 1 January 2027
