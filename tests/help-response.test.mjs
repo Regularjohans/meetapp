@@ -5,6 +5,7 @@ import * as constants from '../public/js/constants.js';
 import * as order from '../public/js/activity-order.js';
 import * as categories from '../public/js/categories.js';
 import * as intent from '../public/js/activity-intent.js';
+import { renderActivityConversationLink } from '../public/js/ui/activity-actions.js';
 
 // Execute the actual render functions with isolated DOM/store ports. No browser,
 // account, notification dispatch or network is involved in these fixtures.
@@ -19,6 +20,7 @@ const common = {
   renderAvatar: name => `<i>${constants.escapeHtml(name)}</i>`,
   renderOpenInMapsLink: () => '', renderAddToCalendarButton: () => '',
   renderActivityOwnerActions: () => '', SHARE_ICON: '', MORE_ICON: '',
+  renderActivityConversationLink,
 };
 function compile(source, returned, ports) {
   return new Function(...Object.keys(ports), `${source}\nreturn ${returned};`)(...Object.values(ports));
@@ -41,6 +43,7 @@ function detailFixture(activity, user = { id: 'helper' }) {
   const calls = [], elements = new Map(), modalElements = new Map();
   let markup = '', modal = '', render;
   const node = () => ({ dataset: {}, disabled: false, focus: noop, scrollIntoView: noop, setAttribute: noop });
+  const planTitle = node();
   const card = { ...node(), get innerHTML() { return markup; }, set innerHTML(value) { markup = value; elements.clear(); } };
   const container = {
     querySelector(selector) {
@@ -74,7 +77,7 @@ function detailFixture(activity, user = { id: 'helper' }) {
     },
   };
   render = compile(detailSource, 'renderActivity', {
-    ...common, activity, user, container, document, ctx, store, current: () => true,
+    ...common, activity, user, container, document, ctx, store, planTitle, current: () => true,
     joined: () => Boolean(activity.my_participation), muted: false, returnTab: 'explore', activityId: activity.id,
     window: { location: {} }, applyDocumentMeta: noop, buildActivityPreviewMeta: () => ({}), buildActivityUrl: () => '',
     renderActivityLike: () => '', bindActivityLike: noop, bindAddToCalendarButtons: noop, bindActivityOwnerActions: noop,
@@ -140,7 +143,8 @@ test('Meetups shows Help badges, requester role, unlimited helpers and no mislea
   const joinedHtml = cards.meetupCard(joined, 'helper');
   assert.match(joinedHtml, />1 helping</);
   assert.match(joinedHtml, />Cancel my help</);
-  assert.match(joinedHtml, /Comment on request/);
+  assert.match(joinedHtml, /<\/details>\s*<button[^>]*class="activity-conversation-link"/);
+  assert.equal([...joinedHtml.matchAll(/data-comments="fixture"/g)].length, 1, 'the visible conversation action replaces the expanded duplicate');
   const pastHtml = cards.meetupCard(pending, 'requester', true);
   assert.match(pastHtml, /Ended · No helpers joined/);
   assert.match(pastHtml, /Ask again →/);

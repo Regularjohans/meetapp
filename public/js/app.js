@@ -178,6 +178,7 @@ async function renderRoute(tab, params = {}, options = {}) {
     },
     onJoined: () => registerPushAfterJoin(store).catch(() => {}),
     refreshNotifications: () => commentNotifications.refresh(),
+    paintNotifications: () => commentNotifications.paint(),
     refreshProfileBadge: () => { refreshProfileBadge(); },
     showToast,
     showModal,

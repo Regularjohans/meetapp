@@ -7,7 +7,7 @@ import { canonicalizeCategories, getActivityCategories, getCardToneMeta, getCate
 import { DISCOVERY_INTERESTS, PINNED_DISCOVERY_KEYS, discoveryInterestForCategory, isDiscoveryModifier, matchesDiscoveryFilters, matchesDiscoveryInterest } from '../discovery.js';
 import { getActivityIntentLabels, formatParticipationLabel, visibleActivityCategories } from '../activity-intent.js';
 import { mountCategoryPicker, cleanupCategoryPickers } from './category-picker.js';
-import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderActivityConversationLink, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
@@ -677,6 +677,7 @@ export async function renderExplore(container, ctx) {
       </div>
     `;
 
+    ctx.paintNotifications?.();
     resultsEl.querySelectorAll('[data-open-activity]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const act = allUpcoming.find((x) => x.id === btn.dataset.openActivity);
@@ -947,7 +948,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   const cardDate = showDate ? formatCardDateLabel(a, formatFriendlyDate) : '';
   const mapLink = renderOpenInMapsLink(a);
   return `
-    <details class="activity-booking-card compact-card discovery-card card-tone-${primaryTone}${joined ? ' is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
+    ${joined || isHost ? '<article class="conversation-card">' : ''}<details class="activity-booking-card compact-card discovery-card card-tone-${primaryTone}${joined ? ' is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
       <summary class="booking-card discovery-card-summary${joined ? ' is-joined' : ''}">
         <div class="discovery-card-main">
           <div class="booking-time tone-${primaryTone}${tile.isFlexible ? ' is-flexible' : ''}">
@@ -987,13 +988,13 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
           ${renderActivityLike(a)}
         </div>
         <div class="content-actions">
-          <button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">${!joined && !isHost ? 'Ask a question' : 'Comment'}${a.comment_count ? ` · ${a.comment_count}` : ''}</button>
+          ${!joined && !isHost ? `<button type="button" class="btn btn-outline btn-sm" data-open-activity="${escapeHtml(a.id)}">Ask a question${a.comment_count ? ` · ${a.comment_count}` : ''}</button>` : ''}
           <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-activity="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>
           ${renderActivityOwnerActions(a, userId)}
           ${!isHost ? `<button type="button" class="btn-link report-action-link" data-report-activity="${escapeHtml(a.id)}">Report / Block</button>` : ''}
         </div>
       </div>
-    </details>
+    </details>${joined || isHost ? `${renderActivityConversationLink(a, { fromExplore: true })}</article>` : ''}
   `;
 }
 

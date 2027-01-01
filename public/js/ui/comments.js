@@ -82,7 +82,11 @@ export async function renderComments(container, ctx) {
   container.innerHTML = `
     <button type="button" class="back-btn" id="comments-back">${BACK_ICON}<span>${backLabel}</span></button>
     <section id="comments-activity" class="card stack-md"></section>
-    <div class="row-between"><h2 class="section-heading" id="comments-heading">Comments</h2><button type="button" id="comments-latest" class="btn-link inline-icon-btn hidden"><span>New comments</span>${ARROW_DOWN_ICON}</button></div>
+    <section class="activity-conversation stack-md" aria-labelledby="comments-heading">
+    <header class="conversation-heading stack-xs">
+      <div class="row-between"><h2 class="section-heading" id="comments-heading">Comments</h2><button type="button" id="comments-latest" class="btn-link inline-icon-btn hidden"><span>New comments</span>${ARROW_DOWN_ICON}</button></div>
+      <button type="button" class="conversation-plan-title" id="comments-plan-title"></button>
+    </header>
     ${user ? `
       <button type="button" class="btn btn-outline btn-sm hidden" id="comments-earlier">Earlier comments</button>
       <div id="comments-list" class="stack-md" aria-busy="true"><p class="hint">Loading comments…</p></div>
@@ -91,17 +95,28 @@ export async function renderComments(container, ctx) {
         <div id="comment-reply-bar" class="comment-reply-bar hidden"><span id="comment-reply-label"></span><button type="button" id="comment-reply-cancel" class="btn-link" aria-label="Cancel reply">Cancel</button></div>
         <label class="sr-only" for="comment-body">Add a comment</label>
         <div class="comment-composer-row">
-          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="${isHelpRequest(activity) ? 'Ask a question or share how you can help…' : 'Ask a question, say hello, or share an update…'}">${escapeHtml(draft.body)}</textarea>
+          <textarea id="comment-body" class="textarea" name="body" maxlength="${MAX_BODY}" required rows="1" placeholder="${isHelpRequest(activity) ? 'Ask a question or share how you can help…' : 'Say hi, ask a question, or update the group…'}">${escapeHtml(draft.body)}</textarea>
           <button type="submit" class="btn btn-primary btn-sm comment-send-btn" id="comment-send">Send</button>
         </div>
         <p id="comment-send-error" class="hint comments-error hidden" role="alert"></p>
       </form>` : `
       <div class="card stack-md"><p class="compact-copy">Sign in to read and add comments.</p><button type="button" id="comments-signin" class="btn btn-primary">Continue with Google or Apple</button></div>`}
+    </section>
   `;
   container.querySelector('#comments-back').onclick = () => ctx.navigate(returnTab);
   const signIn = () => ctx.requireAuth('comments', { activityId, from: returnTab, focusComments: Boolean(ctx.params?.focusComments) });
   const signInButton = container.querySelector('#comments-signin');
   if (signInButton) signInButton.onclick = signIn;
+  const planTitle = container.querySelector('#comments-plan-title');
+  planTitle.onclick = () => {
+    const plan = container.querySelector('#comments-activity');
+    plan.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    plan.setAttribute('tabindex', '-1');
+    plan.focus({ preventScroll: true });
+  };
+  const syncConversationTop = () => container.querySelector('.activity-conversation')?.style.setProperty(
+    '--conversation-top', `${document.querySelector('.app-header')?.getBoundingClientRect().height || 72}px`);
+  syncConversationTop();
 
   function renderActivity() {
     if (!current()) return;
@@ -109,6 +124,8 @@ export async function renderComments(container, ctx) {
       formatFriendly: formatFriendlyDate,
       url: buildActivityUrl(activity.id, window.location),
     }));
+    planTitle.textContent = activity.title;
+    planTitle.setAttribute('aria-label', `View plan: ${activity.title}`);
     const place = [activity.meeting_spot, activity.city].filter(Boolean).join(' · ');
     const flexMode = getFlexibleTimeMode(activity);
     const tile = getActivityTimeTile(activity);
@@ -358,7 +375,13 @@ export async function renderComments(container, ctx) {
     composer.style.height = `${Math.min(composer.scrollHeight, 120)}px`;
   };
   syncComposerHeight();
-  const atLatest = () => rows.length === 0 || !list.lastElementChild || list.lastElementChild.getBoundingClientRect().bottom < innerHeight + 100;
+  const atLatest = () => {
+    if (!rows.length || !list.lastElementChild) return true;
+    const latest = list.lastElementChild.getBoundingClientRect();
+    const heading = container.querySelector('.conversation-heading').getBoundingClientRect();
+    const navTop = document.querySelector('.bottom-nav')?.getBoundingClientRect().top ?? innerHeight;
+    return latest.bottom > Math.max(0, heading.bottom) && latest.bottom <= Math.min(innerHeight, navTop) + 1;
+  };
   const visibleNow = () => current() && !document.hidden;
   let lastMarked = '';
   let marking = false;
@@ -402,7 +425,7 @@ export async function renderComments(container, ctx) {
         ${isReply && replyToName ? `<div class="comment-reply-tag">Replying to ${escapeHtml(replyToName)}</div>` : ''}
         ${editing === row.id ? `<form class="stack-sm" data-comment-edit-form="${escapeHtml(row.id)}"><label class="sr-only" for="edit-${escapeHtml(row.id)}">Edit comment</label><textarea id="edit-${escapeHtml(row.id)}" class="textarea" name="body" maxlength="${MAX_BODY}" required>${escapeHtml(editDraft)}</textarea><div class="row-wrap"><button class="btn btn-primary btn-sm" type="submit">Save</button><button class="btn btn-outline btn-sm" type="button" data-comment-edit-cancel>Cancel</button></div></form>` : `<p class="comment-body">${escapeHtml(row.body)}</p><div class="comment-footer-actions"><button type="button" class="comment-action-btn comment-like-btn${liked ? ' is-liked' : ''}" data-comment-like="${escapeHtml(row.id)}" aria-pressed="${liked}">${HEART_ICON}<span>${likeCount > 0 ? likeCount : 'Like'}</span></button><button type="button" class="comment-action-btn" data-comment-reply="${escapeHtml(row.id)}">Reply</button></div>`}
       </article>`;
-    }).join('') : '<p class="hint compact-copy">No comments yet.</p>';
+    }).join('') : '<p class="hint compact-copy conversation-empty">Say hi or sort out the details together.</p>';
     if (stick) list.lastElementChild?.scrollIntoView({ block: 'end' });
     else if (anchorId && anchorTop != null) {
       const nextAnchor = Array.from(list.children).find(el => el.dataset.commentId === anchorId);
@@ -630,6 +653,7 @@ export async function renderComments(container, ctx) {
   const onScroll = () => { markUpdatesRead(); markEngagementRead(); markDiscoveryRead(); if (atLatest()) { latestButton.classList.add('hidden'); markRead(); } };
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', syncConversationTop, { passive: true });
   const poll = setInterval(() => {
     if (visibleNow()) { refreshComments(); if (!container.querySelector('#comments-activity details[open]')) refreshActivity().catch(() => {}); }
   }, 10000);
@@ -638,6 +662,7 @@ export async function renderComments(container, ctx) {
     unsubscribe();
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('resize', syncConversationTop);
   };
   try {
     unsubscribe = store.subscribeActivityComments(activityId, event => {

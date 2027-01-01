@@ -13,16 +13,68 @@ function fixture() {
  let timerId=0;
  const element=()=>({textContent:'',attributes:{},classList:{hidden:false,toggle(name,value){this[name]=value;}},setAttribute(name,value){this.attributes[name]=value;}});
  const nav=element(),badge=element(),card=element();badge.closest=()=>nav;card.dataset={commentCount:'activity-a'};
+ const updateBadge=element();updateBadge.dataset={commentBadge:'activity-a'};
+ const conversation=element();conversation.dataset={conversationUnread:'activity-a'};
+ const otherConversation=element();otherConversation.dataset={conversationUnread:'activity-b'};
  const list={innerHTML:'',buttons:[],querySelectorAll(){this.buttons=Array.from(this.innerHTML.matchAll(/data-notification-activity="([^"]+)"/g),m=>({dataset:{notificationActivity:m[1]}}));return this.buttons;}};
- const document={hidden:false,getElementById(id){return id==='active-tab-dot'?badge:id==='meetup-notices'?list:null;},querySelectorAll(){return[card];},addEventListener(name,fn){events.set(name,fn);},removeEventListener(name){events.delete(name);}};
+ const document={hidden:false,getElementById(id){return id==='active-tab-dot'?badge:id==='meetup-notices'?list:null;},querySelectorAll(selector){return selector==='[data-comment-count]'?[card]:selector==='[data-comment-badge]'?[updateBadge]:selector==='[data-conversation-unread]'?[conversation,otherConversation]:[];},addEventListener(name,fn){events.set(name,fn);},removeEventListener(name){events.delete(name);}};
  const store={getSessionUser:async()=>({id:'user-a'}),listNotifications:async()=>[],subscribeNotifications(callback){const sub={callback,closed:false};subscriptions.push(sub);return()=>{sub.closed=true;};}};
  const context={store,escapeHtml,document,Map,Set,setInterval(fn){const id=++timerId;timers.set(id,fn);return id;},clearInterval(id){timers.delete(id);}};
  vm.runInNewContext(source,context);
  let current=null;
  const controller=context.createCommentNotifications({navigate:(...args)=>navigations.push(args),showToast:(...args)=>toasts.push(args),currentActivity:()=>current});
- return{controller,store,timers,events,toasts,navigations,subscriptions,badge,card,list,nav,document,setCurrent(value){current=value;}};
+ return{controller,store,timers,events,toasts,navigations,subscriptions,badge,card,updateBadge,conversation,otherConversation,list,nav,document,setCurrent(value){current=value;}};
 }
 const note=(id,activity_id='activity-a',read_at=null)=>({id,activity_id,read_at,actor_name:'Julie',activity_title:'River walk',body:'Meet at the bridge'});
+
+test('conversation badges count unread comments only while activity update totals remain unchanged',async()=>{
+ const f=fixture();
+ f.store.listNotifications=async()=>[
+  {...note('comment'),kind:'comment'},note('legacy-comment'),
+  {...note('already-read','activity-a','2027-01-01T12:00:00Z'),kind:'comment'},
+  {...note('other-comment','activity-b'),kind:'comment'},
+  ...['activity_updated','activity_liked','activity_joined','activity_created','post_published','post_approval_requested'].map(kind=>({...note(kind),kind,post_id:kind})),
+ ];
+ await f.controller.start();
+ assert.equal(f.conversation.textContent,'2 new');
+ assert.equal(f.conversation.attributes['aria-label'],'2 unread comments');
+ assert.equal(f.conversation.classList.hidden,false);
+ assert.equal(f.otherConversation.textContent,'1 new');
+ assert.equal(f.otherConversation.attributes['aria-label'],'1 unread comment');
+ assert.equal(f.card.textContent,'6','existing activity total still includes its comment/edit/like/join/discovery notices');
+ assert.equal(f.updateBadge.textContent,'6 updates');
+ assert.equal(f.badge.textContent,'9','the overall total still includes other activities and posts');
+ f.controller.destroy();
+});
+
+test('read-comment refresh clears the conversation badge without hiding unread activity updates',async()=>{
+ const f=fixture();
+ let data=[{...note('comment'),kind:'comment'},{...note('update'),kind:'activity_updated'}];
+ f.store.listNotifications=async()=>data;
+ await f.controller.start();
+ assert.equal(f.conversation.classList.hidden,false);
+ data=data.map(item=>item.kind==='comment'?{...item,read_at:'2027-01-01T12:00:00Z'}:item);
+ await f.controller.refresh();
+ assert.equal(f.conversation.classList.hidden,true);
+ assert.equal(f.conversation.attributes['aria-label'],'0 unread comments');
+ assert.equal(f.card.textContent,'1');
+ assert.equal(f.card.classList.hidden,false);
+ assert.equal(f.updateBadge.textContent,'1 update');
+ assert.equal(f.badge.textContent,'1');
+ f.controller.destroy();
+});
+
+test('conversation badges cap visual counts but keep the full accessible count',async()=>{
+ const f=fixture();
+ f.store.listNotifications=async()=>Array.from({length:105},(_,index)=>({...note(`comment-${index}`),kind:'comment'}));
+ await f.controller.start();
+ assert.equal(f.conversation.textContent,'99+ new');
+ assert.equal(f.conversation.attributes['aria-label'],'105 unread comments');
+ assert.equal(f.otherConversation.classList.hidden,true);
+ f.controller.stop();
+ assert.equal(f.conversation.classList.hidden,true);
+ f.controller.destroy();
+});
 
 test('activity update notices show the changed details and open the activity without comment scroll',async()=>{
  const f=fixture();await f.controller.start();

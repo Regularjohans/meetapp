@@ -12,6 +12,8 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 
 **Plan-first confidence, 1 January 2027:** lead with the activity and its practical details, then who is hosting and going. Doing things with people you have not met before in public places is a core part of Wanna Join. Coming alone and meeting new friends should feel natural in the design and tone. Keep information simple and guide remaining questions to the existing shared comments. This sets the presentation priority; it does not add mandatory introductions, extra onboarding or a new venue restriction.
 
+**Finding the group, 1 January 2027:** Johan confirmed that a clear meeting point and the activity's comments are sufficient. People can coordinate the rest together; do not add another arrival or introduction workflow.
+
 ## Navigation and sign-in
 
 - Three main tabs: **Activities**, **Meetups**, **Posts**. Profile stays at the top.
@@ -29,6 +31,7 @@ For adults 18+ looking for spontaneous activities nearby. Prioritize a simple, u
 - Anyone signed in can read and write activity comments, including people who have not joined.
 - **Simple descriptions and questions, 1 January 2027 (Web PWA):** retain one optional description box with a prompt for what the plan involves, anything to bring and any cost. Help requests instead prompt for the help needed, approximate duration and anything to bring. Before joining, label the existing shared-comment action **Ask a question** and focus the composer directly; preserve this intent through sign-in. Hosts and participants keep **Comment**. Asking never joins the activity or creates a private conversation.
 - Keep communication in the activity’s shared comments. **No private messages.**
+- **Comments belong to the plan, approved 1 January 2027 (Web PWA):** make the existing conversation obvious for hosts and participants. Upcoming Meetups and joined/hosted Activities have one visible **Comments — Plan together here** row even when their details are collapsed. Open the same shared conversation directly, retain the activity title while reading, and provide a way back to its details. Keep **Ask a question** for people who have not joined. Unread comment badges count comments only, separately from other updates; only acknowledge comments when the latest message is visible above navigation. Preserve drafts and the existing reply/send flow. No new chat system, mandatory comment, backend notification scheme or per-card thread fetching.
 - New comments notify joined participants, respecting mute/block settings and excluding the author.
 - Activities support likes independently of joining.
 - A new like or join notifies the activity's host, excluding their own actions and respecting notification and block settings.

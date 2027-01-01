@@ -1,5 +1,15 @@
 # Wanna Join? — store release record
 
+## Comments connected to each plan — 1 January 2027
+
+Johan asked for comments to be obvious and useful within each activity or Help request. Web **v131** adds one visible **Comments — Plan together here** row below collapsed upcoming Meetups and joined/hosted Activities. It opens the existing composer directly. The shared thread is visually grouped, keeps the activity title in its sticky heading, and links back to the plan details. Nonparticipants retain **Ask a question**. The composer remains in the conversation's normal flow so it cannot cover messages; drafts survive navigation.
+
+New **1 new / N new** comment badges exclude likes, joins, edits and posts. Existing general update counts remain unchanged. Reading acknowledges the latest loaded timestamp only when that comment is visible above bottom navigation and below the conversation heading. Filtering repaints existing counts without another network fetch.
+
+Validation: **392/392 tests passed**, including mixed notification kinds, clearing read badges, exact timestamp cutoffs, navigation occlusion and sticky-header visibility. Isolated DemoStore checks at **390 / 320 px** verified visible collapsed-card actions, direct focus, shared replies, draft preservation, Help and pre-join flows, back-to-plan navigation, no horizontal overflow and no browser warnings/errors. No production comments or activities were written. Evidence: `/home/johan/meetapp/outputs/web-plan-comments-2027-01-01/`.
+
+**Website only; Android 23 / iOS 24 and store submissions remain frozen.** No backend, native, store-review or monitoring changes. The subsequent discussion about enjoyable repeat use has not introduced gamification or extra engagement notifications. Deployment verification will be recorded after publication.
+
 ## Simple descriptions and shared questions — 1 January 2027
 
 Following Johan’s preference for transparent, obvious descriptions and easy questions, web **v130** retains one optional description box with useful guidance for ordinary plans and Help requests. Before joining, **Ask a question** opens and focuses the existing shared-comment composer; hosts and participants keep **Comment**. A short hint explains that questions are welcome before joining or offering help. The comment focus intent survives sign-in. No automatic join, new field, private message or approval step is introduced.
