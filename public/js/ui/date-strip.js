@@ -1,6 +1,6 @@
 const dateISO = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-export function buildDateChoices({ today = new Date(), days = 14, selectedDate = 'ALL' } = {}) {
+export function buildDateChoices({ today = new Date(), days = 14, selectedDate = 'ALL', fixedDates = false } = {}) {
   const origin = new Date(today);
   if (!Number.isFinite(origin.getTime())) throw new RangeError('A valid starting date is required.');
   origin.setHours(12, 0, 0, 0);
@@ -13,18 +13,20 @@ export function buildDateChoices({ today = new Date(), days = 14, selectedDate =
     return `${date.toLocaleDateString('en-GB', { weekday: 'short' })} ${date.getDate()}${month}${anotherYear ? ` ${date.getFullYear()}` : ''}`;
   };
   const choice = (date, key = dateISO(date), label = shortDate(date)) => ({
-    key, label, ariaLabel: ['TODAY', 'TOMORROW'].includes(key) ? `${label}, ${fullDate(date)}` : fullDate(date),
+    key, label, ariaLabel: ['Today', 'Tomorrow'].includes(label) ? `${label}, ${fullDate(date)}` : fullDate(date),
   });
   for (let index = 0; index < count; index++) {
     const date = new Date(origin);
     date.setDate(origin.getDate() + index);
-    choices.set(dateISO(date), index === 0 ? choice(date, 'TODAY', 'Today') : index === 1 ? choice(date, 'TOMORROW', 'Tomorrow') : choice(date));
+    choices.set(dateISO(date), index === 0 ? choice(date, fixedDates ? dateISO(date) : 'TODAY', 'Today') : index === 1 ? choice(date, fixedDates ? dateISO(date) : 'TOMORROW', 'Tomorrow') : choice(date));
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(selectedDate) && !choices.has(selectedDate)) {
     const date = new Date(`${selectedDate}T12:00:00`);
     if (Number.isFinite(date.getTime()) && dateISO(date) === selectedDate) choices.set(selectedDate, choice(date));
   }
-  return [{ key: 'ALL', label: 'Any day', ariaLabel: 'Any day' }, ...[...choices].sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value)];
+  const ordered = [...choices].sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value);
+  // A plan needs one actual date; only browsing can use a relative day or Any day.
+  return fixedDates ? ordered : [{ key: 'ALL', label: 'Any day', ariaLabel: 'Any day' }, ...ordered];
 }
 
 export function mountDateStrip(scroller, { signal } = {}) {

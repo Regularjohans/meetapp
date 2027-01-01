@@ -1,7 +1,8 @@
 import { MAX_ACTIVITY_CATEGORIES, escapeHtml, formatFriendlyDate, localDateISO } from '../constants.js';
 import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_START_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, UNLIMITED_GROUP_SIZE, defaultMeetupSlot, formatActivitySchedule, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isUnlimitedGroupSize } from '../activity-order.js';
-import { cleanupCategoryPickers } from './category-picker.js';
+import { cleanupCategoryPickers, registerCategoryPickerCleanup } from './category-picker.js';
 import { mountCreateCategoryInput } from './create-category-input.js';
+import { buildDateChoices, mountDateStrip } from './date-strip.js';
 import { getCardToneMeta } from '../categories.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
 import { attachAddressAutocomplete } from '../address-search.js';
@@ -11,6 +12,7 @@ import { isHelpRequest, supportsHelpRequest, visibleActivityCategories, withHelp
 
 const BACK_ICON = '<svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const CALENDAR_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
 let postWheelAbort = null;
 const LAST_CITY_STORAGE_KEY = 'wannajoin_last_city_v1';
 const QUICK_GROUP_SIZES = [2, 4, 6, 8, 12];
@@ -92,7 +94,11 @@ export async function renderPost(container, ctx) {
   postWheelAbort?.abort();
   postWheelAbort = new AbortController();
   const wheelSignal = postWheelAbort.signal;
+  const formController = postWheelAbort;
+  const unregisterCleanup = registerCategoryPickerCleanup(() => formController.abort());
+  wheelSignal.addEventListener('abort', unregisterCleanup, { once: true });
   const user = await store.getSessionUser();
+  if (wheelSignal.aborted) return;
   const activityId = ctx.params?.activityId;
   const editing = Boolean(activityId);
   const back = () => editing ? ctx.navigate('comments', { activityId, from: ctx.params?.from || 'active' }) : ctx.navigate(ctx.params?.from === 'active' ? 'active' : 'explore');
@@ -104,6 +110,7 @@ export async function renderPost(container, ctx) {
     return;
   }
   const [profile, activities] = await Promise.all([store.getProfile(), editing ? store.listActivities() : []]);
+  if (wheelSignal.aborted) return;
   const existing = editing ? activities.find(activity => activity.id === activityId) : null;
   if (editing && (!existing || existing.creator_id !== user?.id)) {
     container.innerHTML = `<button type="button" id="post-back" class="back-btn">${BACK_ICON}<span>Activity</span></button><p class="card">${existing ? 'Only the host can edit this activity.' : 'This activity is no longer available.'}</p>`;
@@ -112,7 +119,6 @@ export async function renderPost(container, ctx) {
   }
   const today = localDateISO();
   const tomorrow = localDateISO(1);
-  const nextWeek = localDateISO(7);
   const initialCategories = existing?.categories || (existing?.category ? [existing.category] : ctx.params?.prefillCategories?.length ? ctx.params.prefillCategories : ctx.params?.prefillCategory ? [ctx.params.prefillCategory] : []);
   let helpRequested = isHelpRequest({ categories: initialCategories });
   const selectedCategories = new Set(!editing && initialCategories.length === 0
@@ -139,6 +145,9 @@ export async function renderPost(container, ctx) {
     : (ctx.params?.prefillPin && Number.isFinite(ctx.params.prefillPin.lat) && Number.isFinite(ctx.params.prefillPin.lng)
       ? { lat: Number(ctx.params.prefillPin.lat), lng: Number(ctx.params.prefillPin.lng) }
       : null);
+  const getDateChoices = selectedDate => buildDateChoices({ today: new Date(`${today}T12:00:00`), selectedDate, fixedDates: true });
+  let dateChoices = getDateChoices(date);
+  const renderDateChoices = selectedDate => dateChoices.map(({ key, label, ariaLabel }) => `<button type="button" class="explore-day-chip${key === selectedDate ? ' is-active' : ''}" data-quick-day="${escapeHtml(key)}" aria-label="${escapeHtml(ariaLabel)}" aria-pressed="${key === selectedDate}">${escapeHtml(label)}</button>`).join('');
 
   container.innerHTML = `
     <button type="button" id="post-back" class="back-btn">${BACK_ICON}<span>${editing ? helpRequested ? 'Request' : 'Activity' : ctx.params?.from === 'active' ? 'Meetups' : 'Activities'}</span></button>
@@ -186,13 +195,17 @@ export async function renderPost(container, ctx) {
           <button type="button" class="post-when-tab ${whenTab === 'flex' ? 'is-active' : ''}" data-when-tab="flex" aria-pressed="${whenTab === 'flex'}">Flexible</button>
         </div>
         <div id="post-exact-panel" class="stack-sm ${whenTab === 'exact' ? '' : 'hidden'}">
-          <div class="field"><label class="label" for="post-date">Day</label>
-            <div class="row-wrap" role="group" aria-label="Quick day">
-              <button type="button" class="chip ${date === today ? 'is-active' : ''}" data-quick-date="${today}" aria-pressed="${date === today}">Today</button>
-              <button type="button" class="chip ${date === tomorrow ? 'is-active' : ''}" data-quick-date="${tomorrow}" aria-pressed="${date === tomorrow}">Tomorrow</button>
-              <button type="button" class="chip ${date === nextWeek ? 'is-active' : ''}" data-quick-date="${nextWeek}" aria-pressed="${date === nextWeek}">Next week</button>
+          <div class="field post-date-field"><span class="label">Day</span>
+            <div class="discovery-date-row">
+              <div class="discovery-date-window">
+                <div id="post-day-strip" class="explore-day-strip" role="group" aria-label="Day — swipe dates or use arrow keys">${renderDateChoices(date)}</div>
+              </div>
+              <button type="button" id="post-date-picker" class="discovery-date-picker" aria-label="Choose a date" title="Choose a date" aria-expanded="false" aria-controls="post-date-field">${CALENDAR_ICON}</button>
             </div>
-            <input id="post-date" class="input" name="activity_date" type="date" ${editing ? '' : `min="${today}"`} value="${escapeHtml(date)}" ${whenTab === 'exact' ? 'required' : ''} />
+            <div id="post-date-field" class="hidden">
+              <label class="sr-only" for="post-date">Choose a date</label>
+              <input id="post-date" class="input" name="activity_date" type="date" ${editing ? '' : `min="${today}"`} value="${escapeHtml(date)}" ${whenTab === 'exact' ? 'required' : ''} />
+            </div>
           </div>
           <div class="field-grid post-time-fields">
             <div class="field"><label class="label" for="post-start">Meetup time</label>
@@ -312,6 +325,24 @@ export async function renderPost(container, ctx) {
   const groupHint = container.querySelector('#post-group-size-hint');
   const maxInput = container.querySelector('#post-max');
   const dateInput = container.querySelector('#post-date');
+  const dateScroller = container.querySelector('#post-day-strip');
+  const datePickerButton = container.querySelector('#post-date-picker');
+  const datePickerField = container.querySelector('#post-date-field');
+  const dateStrip = mountDateStrip(dateScroller, { signal: wheelSignal });
+  let syncedDate = null;
+  const setDatePickerOpen = open => {
+    datePickerField.classList.toggle('hidden', !open);
+    datePickerButton.setAttribute('aria-expanded', String(open));
+  };
+  datePickerButton.addEventListener('click', () => {
+    const open = datePickerField.classList.contains('hidden') || !dateInput.validity.valid;
+    setDatePickerOpen(open);
+    if (open) {
+      dateInput.focus({ preventScroll: true });
+      try { dateInput.showPicker?.(); } catch { /* The visible input remains usable. */ }
+    }
+  }, { signal: wheelSignal });
+  dateInput.addEventListener('invalid', () => setDatePickerOpen(true), { signal: wheelSignal });
   const startInput = container.querySelector('#post-start');
   const durationHoursInput = container.querySelector('#post-duration-hours');
   const durationMinutesInput = container.querySelector('#post-duration-minutes');
@@ -530,11 +561,24 @@ export async function renderPost(container, ctx) {
     });
     exactPanel?.classList.toggle('hidden', !isExact);
     flexPanel?.classList.toggle('hidden', isExact);
-    container.querySelectorAll('[data-quick-date]').forEach(button => {
-      const selected = button.dataset.quickDate === dateInput.value;
+    const nextDateChoices = getDateChoices(dateInput.value);
+    if (JSON.stringify(nextDateChoices) !== JSON.stringify(dateChoices)) {
+      const hadDateFocus = dateScroller.contains(document.activeElement);
+      dateChoices = nextDateChoices;
+      dateScroller.innerHTML = renderDateChoices(dateInput.value);
+      if (hadDateFocus) dateScroller.querySelector(`[data-quick-day="${dateInput.value}"]`)?.focus({ preventScroll: true });
+      syncedDate = null;
+    }
+    dateScroller.querySelectorAll('[data-quick-day]').forEach(button => {
+      const selected = button.dataset.quickDay === dateInput.value;
       button.classList.toggle('is-active', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
+    dateStrip.refresh();
+    if (isExact && syncedDate !== dateInput.value) {
+      dateStrip.center(dateInput.value, { smooth: syncedDate !== null });
+      syncedDate = dateInput.value;
+    } else if (!isExact) syncedDate = null;
     container.querySelectorAll('[data-flex-window]').forEach(btn => {
       const active = btn.dataset.flexWindow === flexWindow;
       btn.classList.toggle('is-active', active);
@@ -543,6 +587,7 @@ export async function renderPost(container, ctx) {
     flexDayField?.classList.toggle('hidden', flexWindow !== 'day');
     if (flexDateInput) flexDateInput.required = !isExact && flexWindow === 'day';
     dateInput.required = isExact;
+    dateInput.disabled = !isExact;
     startInput.required = isExact;
     if (!isExact) {
       durationMinutesInput.setCustomValidity('');
@@ -601,13 +646,16 @@ export async function renderPost(container, ctx) {
   limitCheckbox?.addEventListener('change', updateSummary);
   updateSummary();
   maxInput.addEventListener('input', updateSummary);
-  container.querySelectorAll('[data-quick-date]').forEach(button => {
-    button.onclick = () => {
-      dateInput.value = button.dataset.quickDate;
-      syncScheduleUI();
-    };
-  });
-  dateInput.addEventListener('input', syncScheduleUI);
+  dateScroller.addEventListener('click', event => {
+    const button = event.target.closest('[data-quick-day]');
+    if (!button || !dateScroller.contains(button)) return;
+    dateInput.value = button.dataset.quickDay;
+    setDatePickerOpen(false);
+    syncedDate = '';
+    syncScheduleUI();
+  }, { signal: wheelSignal });
+  dateInput.addEventListener('input', syncScheduleUI, { signal: wheelSignal });
+  dateInput.addEventListener('change', syncScheduleUI, { signal: wheelSignal });
   reloadButton.onclick = () => {
     ctx.showModal('<h3 class="modal-title">Reload activity?</h3><p>Your unsaved edits will be replaced by the latest version.</p><div class="row-between"><button type="button" class="btn btn-outline" id="reload-cancel">Keep editing</button><button type="button" class="btn btn-primary" id="reload-confirm">Reload</button></div>');
     document.getElementById('reload-cancel').onclick = ctx.closeModal;

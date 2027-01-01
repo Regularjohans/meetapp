@@ -36,6 +36,26 @@ test('dates in another month or year have unambiguous short labels', () => {
   assert.equal(selectedLabel('2028-02-05'), 'Sat 5 Feb 2028');
 });
 
+test('creation dates are fixed ISO days with no Any day, while retaining friendly labels', () => {
+  const today = new Date(2026, 11, 31, 23, 59);
+  const choices = buildDateChoices({ today, days: 4, fixedDates: true });
+  assert.deepEqual(choices.map(choice => choice.key), ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+  assert.deepEqual(choices.map(choice => choice.label), ['Today', 'Tomorrow', 'Sat 2 Jan 2027', 'Sun 3 Jan 2027']);
+  assert.match(choices[1].ariaLabel, /Tomorrow, Friday.*1 January 2027/);
+  assert.equal(buildDateChoices({ today, fixedDates: true }).length, 14);
+  assert.equal(buildDateChoices({ today })[0].key, 'ALL');
+});
+
+test('creation retains an edited past date or calendar-picked later date exactly once', () => {
+  const today = new Date(2027, 0, 1, 12);
+  const keys = selectedDate => buildDateChoices({ today, days: 3, selectedDate, fixedDates: true }).map(choice => choice.key);
+  assert.deepEqual(keys('2026-12-20'), ['2026-12-20', '2027-01-01', '2027-01-02', '2027-01-03']);
+  assert.deepEqual(keys('2028-02-05'), ['2027-01-01', '2027-01-02', '2027-01-03', '2028-02-05']);
+  for (const selected of ['2027-01-01', '2027-01-02', '2027-02-30', 'ALL', '']) {
+    assert.deepEqual(keys(selected), ['2027-01-01', '2027-01-02', '2027-01-03']);
+  }
+});
+
 test('Oslo daylight-saving transitions neither skip nor duplicate a local day', () => {
   const moduleURL = new URL('../public/js/ui/date-strip.js', import.meta.url).href;
   const script = `import { buildDateChoices } from ${JSON.stringify(moduleURL)};

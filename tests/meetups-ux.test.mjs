@@ -52,9 +52,8 @@ test('past meetups use subtle upbeat Run it again nudge instead of old Host agai
   assert.doesNotMatch(src, /<span>Host again<\/span>/);
 });
 
-test('create activity form offers Next week quick-pick and honors prefillFlexWindow', async () => {
+test('create activity form honors prefillFlexWindow', async () => {
   const src = await readFile(new URL('../public/js/ui/post.js', import.meta.url), 'utf8');
-  assert.match(src, /Next week/);
   assert.match(src, /ctx\.params\?\.prefillFlexWindow/);
 });
 

@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Shared scrolling dates in Create — 1 January 2027
+
+Web **v141** gives Create and Edit the same compact date row as Activities, with chronological dates, soft edges, hidden scrollbar, mouse/touch scrolling and keyboard navigation. It replaces the three quick-day buttons and permanently visible date input. A calendar shortcut reveals the existing native date input for other dates; its visible fallback stays open while entering date segments. Create always uses a fixed ISO day, with no Any day/reset behavior. Past edited dates and later selected dates remain in the strip. Meetup time, Duration, Flexible, browsing prefill and persistence stay unchanged. Exact-date validation is disabled while using Flexible, and route cleanup stops the strip's listeners/observer, including interrupted async mounts.
+
+Validation: **465/465 automated tests passed**, including fixed-date/year-boundary and past/future retention cases. The obsolete Next week source assertion was removed while retaining its flexible-prefill check. Syntax and scoped diff checks passed. Isolated DemoStore browser checks at **320 / 390 / 836 px** verified the 52 px row and 44 px targets, no horizontal overflow, selection/repeated selection, drag and keyboard browsing without selection, calendar cancellation and keyboard entry, Flexible roundtrips, future/past save-and-edit persistence, and Activities date prefill/reset. Zero browser warnings/errors. These are responsive browser checks, not physical-phone tests. Only local demo data was written. Evidence: `/home/johan/meetapp/outputs/web-create-dates-2027-01-01/`.
+
+**Website only; Android 23 / iOS 24 and store submissions stay frozen.** No native, backend, disclosure or scheduled-monitoring changes. Deployment verification will be recorded after publication.
+
 ## Shared category wheel in Activities and Create — 1 January 2027
 
 Web **v140** gives Activities and Create the same colored-dot pill renderer and endless wheel behavior. Create now has one visible **Search or add a category** field, the full assignable dictionary wheel and removable selected pills below. The old separate category dropdown, Quick pick arrows and pinned Custom control are removed. Custom choices remain available through search and return to the wheel when removed, including while editing saved plans. Ordinary selection updates reuse the existing wheel; only newly introduced custom tags rebuild its contents, preserving the scroll offset.
