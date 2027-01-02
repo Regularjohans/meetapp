@@ -3,6 +3,7 @@ import { groupCommentThreads } from '../activity-order.js';
 import { store } from '../store.js';
 import { openModerationModal } from './moderation-modal.js';
 import { renderAvatar } from './activity-actions.js';
+import { getLikeHeartColor } from './activity-likes.js';
 
 const PAGE_SIZE = 50;
 const MORE_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
@@ -42,7 +43,7 @@ export function bindPostComments(card, post, user, ctx) {
     const count = rows.length;
     const countEl = toggle.querySelector('[data-post-comment-count]');
     if (countEl) {
-      countEl.textContent = String(count);
+      countEl.textContent = count ? String(count) : '';
     } else {
       toggle.textContent = count ? `Comment · ${count}` : 'Comment';
     }
@@ -70,7 +71,7 @@ export function bindPostComments(card, post, user, ctx) {
             <div class="comment-actions">${isOwn
               ? `<button type="button" class="btn-link" data-comment-remove="${escapeHtml(row.id)}">Remove</button>`
               : `<button type="button" class="btn-link" data-comment-report="${escapeHtml(row.id)}">Report / Block</button>`}</div>
-          </details></div>${isReply && replyToName ? `<div class="comment-reply-tag">Replying to ${escapeHtml(replyToName)}</div>` : ''}<p class="comment-body">${escapeHtml(row.body)}</p><div class="comment-footer-actions"><button type="button" class="comment-action-btn comment-like-btn${liked ? ' is-liked' : ''}" data-comment-like="${escapeHtml(row.id)}" aria-pressed="${liked}">${HEART_ICON}<span>${likeCount > 0 ? likeCount : 'Like'}</span></button><button type="button" class="comment-action-btn" data-comment-reply="${escapeHtml(row.id)}">Reply</button></div></article>`;
+          </details></div>${isReply && replyToName ? `<div class="comment-reply-tag">Replying to ${escapeHtml(replyToName)}</div>` : ''}<p class="comment-body">${escapeHtml(row.body)}</p><div class="comment-footer-actions"><button type="button" class="comment-action-btn comment-like-btn${liked ? ' is-liked' : ''}" data-comment-like="${escapeHtml(row.id)}" aria-pressed="${liked}"${liked ? ` style="--like-heart-color:${getLikeHeartColor(`pcomment:${row.id}`)}"` : ''}>${HEART_ICON}<span>${likeCount > 0 ? likeCount : 'Like'}</span></button><button type="button" class="comment-action-btn" data-comment-reply="${escapeHtml(row.id)}">Reply</button></div></article>`;
     }).join('') : '<p class="hint compact-copy">No comments yet.</p>';
     list.querySelectorAll('[data-comment-like]').forEach(button => {
       button.onclick = async () => {
@@ -82,6 +83,7 @@ export function bindPostComments(card, post, user, ctx) {
         const nextLiked = !prevLiked;
         target.liked_by_me = nextLiked;
         target.like_count = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+        if (nextLiked) getLikeHeartColor(`pcomment:${id}`, true);
         renderRows();
         try {
           const result = await store.setPostCommentLike(id, nextLiked);

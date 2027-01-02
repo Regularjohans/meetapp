@@ -1892,6 +1892,7 @@ details.compact-card[open] .post-headline {
 }
 .activity-booking-card[class*="card-tone-"]::before,
 .card.compact-card[class*="card-tone-"]::before,
+.post-story-card[class*="card-tone-"]::before,
 #comments-activity[class*="card-tone-"]::before,
 .post-live-card[class*="card-tone-"]::before,
 .joined-modal-ticket[class*="card-tone-"]::before {
@@ -1905,6 +1906,7 @@ details.compact-card[open] .post-headline {
 }
 .activity-booking-card[data-stripe-count="2"]::before,
 .card.compact-card[data-stripe-count="2"]::before,
+.post-story-card[data-stripe-count="2"]::before,
 #comments-activity[data-stripe-count="2"]::before,
 .post-live-card[data-stripe-count="2"]::before,
 .joined-modal-ticket[data-stripe-count="2"]::before {
@@ -1912,6 +1914,7 @@ details.compact-card[open] .post-headline {
 }
 .activity-booking-card[data-stripe-count="3"]::before,
 .card.compact-card[data-stripe-count="3"]::before,
+.post-story-card[data-stripe-count="3"]::before,
 #comments-activity[data-stripe-count="3"]::before,
 .post-live-card[data-stripe-count="3"]::before,
 .joined-modal-ticket[data-stripe-count="3"]::before {
@@ -1919,6 +1922,7 @@ details.compact-card[open] .post-headline {
 }
 .activity-booking-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
 .card.compact-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
+.post-story-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
 #comments-activity.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
 .post-live-card.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before,
 .joined-modal-ticket.card-tone-rainbow:not([data-stripe-count="2"]):not([data-stripe-count="3"])::before {
@@ -3154,33 +3158,23 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   font-variant-numeric: tabular-nums;
 }
 .meetup-section-body { padding-top: 10px; gap: 8px; }
-.post-card-shell {
+.post-card-shell.post-story-card {
+  position: relative;
+  overflow: visible;
+  padding-top: 3px;
+  border-radius: 18px;
   background: var(--surface);
-  border-color: var(--border);
+  border: 1px solid var(--border);
   box-shadow: 0 1px 3px rgba(31, 41, 35, .035);
 }
-.post-card-shell > details.post-story-card[class*="card-tone-"] {
-  background: var(--surface);
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  padding-top: 3px;
-}
-.post-card-shell > details.post-story-card[class*="card-tone-"]:hover { transform: none; }
-.post-story-card > .compact-card-body {
-  border-top: 0;
-  padding: 4px 12px 12px;
-}
-.post-story-card:has([data-post-comment]:active) { transform: none; transition: none; }
-.post-story-card > .post-story-summary {
-  display: block;
-  padding: 0;
+.post-story-card[class*="card-tone-"]::before {
+  border-radius: 17px 17px 0 0;
 }
 .post-story-main {
   display: flex;
   align-items: flex-start;
-  gap: 11px;
-  padding: 12px 30px 6px 12px;
+  gap: 12px;
+  padding: 14px 10px 8px 12px;
   min-width: 0;
 }
 .post-date-tile {
@@ -3195,22 +3189,95 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+}
+.post-summary-tags { gap: 4px; }
+.post-options-menu {
+  position: relative;
+  flex: 0 0 auto;
+  margin-top: -4px;
+}
+.post-options-menu > summary {
+  list-style: none;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.post-options-menu > summary::-webkit-details-marker { display: none; }
+.post-options-menu > summary:hover,
+.post-options-menu[open] > summary {
+  background: rgba(25, 36, 29, 0.06);
+  color: var(--text);
+}
+.post-options-list {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 10;
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 10px 26px rgba(21, 30, 24, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.post-options-list > button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 40px;
+  border: 0;
+  box-shadow: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.post-options-list > button:hover {
+  background: rgba(45, 90, 61, 0.07);
+}
+.post-edit-wrap {
+  padding: 4px 12px 12px;
 }
 .post-card-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 6px 2px 12px;
+  padding: 2px 8px 6px 12px;
   border-top: 0;
   color: var(--text-muted);
-  font-size: .74rem;
-  line-height: 1.35;
 }
+.post-author-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.post-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.post-comments-btn {
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+}
+.post-comments-btn > .icon-svg { width: 17px; height: 17px; }
 .post-card-shell .post-comments {
   padding: 12px;
   border-top: 1px solid var(--border);
+  border-radius: 0 0 17px 17px;
   background: var(--surface);
 }
 .post-card-shell .post-comment-entry {
@@ -3265,14 +3332,10 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .post-story-quote {
   margin: 0;
   width: 100%;
-  font-size: 0.95rem;
+  font-size: 0.96rem;
   font-weight: 650;
-  line-height: 1.38;
+  line-height: 1.42;
   color: var(--text);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   overflow-wrap: anywhere;
 }
 details.post-story-card[open] .post-story-quote {
@@ -3438,11 +3501,11 @@ details.post-story-card[open] .post-extra-count { display: none; }
   stroke-width: 2;
 }
 .comment-like-btn.is-liked {
-  color: #C24155;
+  color: var(--text-muted);
 }
 .comment-like-btn.is-liked .comment-heart {
-  fill: #C24155;
-  stroke: #C24155;
+  fill: var(--like-heart-color, #C24155);
+  stroke: var(--like-heart-color, #C24155);
 }
 .comment-reply-bar {
   display: flex;

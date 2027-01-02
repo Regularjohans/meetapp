@@ -4,6 +4,7 @@ import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
 import { bindPostComments } from './post-comments.js';
 import { CHAT_BUBBLE_ICON, SHARE_ICON, renderAvatar, sharePost } from './activity-actions.js';
+import { bindPostLike, renderPostLike } from './activity-likes.js';
 import { getAreaFilter, matchesAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 const PEN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
@@ -197,16 +198,21 @@ export async function renderFeed(container, ctx) {
   for (const post of published) {
     const card = [...container.querySelectorAll('[data-post-id]')].find(el => el.dataset.postId === post.id);
     const shell = card.closest('[data-post-shell]') || card;
+    const menu = shell.querySelector('.post-options-menu');
     card.querySelector('[data-reload-post]')?.addEventListener('click', () => ctx.navigate('feed', { postId: post.id }));
     shell.querySelector('[data-plan-like-this]')?.addEventListener('click', () => {
+      if (menu) menu.open = false;
       ctx.navigate('post', buildPlanLikeThisParams(post));
     });
+    const likeBtn = shell.querySelector('[data-like-post]');
+    if (likeBtn) bindPostLike(likeBtn, post, user, ctx);
     const editForm = card.querySelector('[data-edit-post-form]');
     const editButton = card.querySelector('[data-edit-post]');
     if (editForm) {
       const toggleEditor = editing => {
+        if (menu) menu.open = false;
         editForm.classList.toggle('hidden', !editing);
-        card.querySelector('[data-post-actions]')?.classList.toggle('hidden', editing);
+        card.querySelector('[data-post-edit-wrap]')?.classList.toggle('hidden', !editing);
         shell.querySelector('[data-post-comment-area]')?.classList.toggle('hidden', editing);
         if (editing) editForm.elements.reflection.focus();
       };
@@ -222,6 +228,16 @@ export async function renderFeed(container, ctx) {
     }
     if (user) bindPostComments(shell, post, user, ctx);
   }
+
+  container.addEventListener('click', event => {
+    const clickedMenu = event.target.closest?.('.post-options-menu');
+    container.querySelectorAll('.post-options-menu[open]').forEach(openMenu => {
+      if (openMenu !== clickedMenu) openMenu.open = false;
+    });
+    if (clickedMenu && event.target.closest?.('.post-options-list button')) {
+      clickedMenu.open = false;
+    }
+  });
 
   container.querySelectorAll('[data-share-post]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -297,7 +313,7 @@ export async function renderFeed(container, ctx) {
   const reads = new Set();
   const markPublishedRead = async () => {
     if (!user || document.hidden) return;
-    const displayed = new Set(Array.from(container.querySelectorAll('#published-posts [data-post-id][open]')).map(card => card.dataset.postId));
+    const displayed = new Set(Array.from(container.querySelectorAll('#published-posts [data-post-id]')).map(card => card.dataset.postId));
     const cutoffs = new Map();
     for (const notice of notices) {
       if (notice.kind !== 'post_published' || notice.read_at || !displayed.has(notice.post_id)) continue;
@@ -314,60 +330,54 @@ export async function renderFeed(container, ctx) {
       ctx.refreshNotifications?.();
     }
   };
-  container.querySelectorAll('[data-post-id]').forEach(card => card.addEventListener('toggle', () => {
-    if (!card.isConnected || !card.open) return;
-    markPublishedRead();
-  }));
   await markPublishedRead();
 }
 
-function renderPublishedMoment(m, currentUserId, expanded) {
+function renderPublishedMoment(m, currentUserId) {
   const isOwner = currentUserId && m.author_id === currentUserId;
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta({ category: m.category, categories: m.categories });
   const cats = (Array.isArray(m.categories) && m.categories.length ? m.categories : [m.category || 'Other']).filter(Boolean);
   const authorName = m.author_name || 'Member';
-  const dateLabel = m.activity_date ? formatFriendlyDate(m.activity_date) : '';
   const activitySub = [m.activity_title, m.city].filter(Boolean).join(' · ');
-  const extraCatCount = Math.max(0, cats.length - 2);
   const commentCount = Math.max(0, Number(m.comment_count || 0));
   const dateTile = getPostDateTile(m.activity_date);
+  const id = escapeHtml(m.id);
   return `
-    <article class="conversation-card post-card-shell" data-post-shell="${escapeHtml(m.id)}">
-      <details class="card compact-card post-story-card card-tone-${primaryTone}" data-post-id="${escapeHtml(m.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
-        <summary class="compact-card-summary post-story-summary">
-          <div class="post-story-main">
-            <div class="booking-time post-date-tile tone-${primaryTone}" aria-hidden="true">
-              <span class="booking-time-start">${escapeHtml(dateTile.top)}</span>
-              <span class="booking-time-end">${escapeHtml(dateTile.bottom)}</span>
-            </div>
-            <div class="post-story-body">
-              <p class="moment-quote post-story-quote">${escapeHtml(m.reflection || m.activity_title)}</p>
-              ${activitySub ? `<div class="post-activity-sub">${escapeHtml(activitySub)}</div>` : ''}
-              ${cats.length ? `<div class="row-wrap post-summary-tags" style="gap:4px;">
-                ${cats.map((cat, idx) => `<span class="pill pill-xs tone-${getCategoryTone(cat)}${idx >= 2 ? ' post-extra-tag' : ''}">${escapeHtml(cat)}</span>`).join('')}
-                ${extraCatCount > 0 ? `<span class="card-more-tags post-extra-count">+${extraCatCount}</span>` : ''}
-              </div>` : ''}
-            </div>
-          </div>
-          <div class="post-card-footer">
-            <span class="discovery-host">${renderAvatar(authorName, 'xs')}<strong>${escapeHtml(authorName)}</strong>${dateLabel ? `<span class="post-date-sep">· ${escapeHtml(dateLabel)}</span>` : ''}</span>
-            ${currentUserId
-              ? `<button type="button" class="activity-conversation-link is-compact" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}" aria-label="Comments for ${escapeHtml(m.activity_title || authorName)}">${CHAT_BUBBLE_ICON}<span class="conversation-count" data-post-comment-count>${commentCount}</span></button>`
-              : commentCount > 0
-                ? `<span class="post-comment-pill" aria-label="${commentCount} comment${commentCount === 1 ? '' : 's'}">${CHAT_BUBBLE_ICON}<span>${commentCount}</span></span>`
-                : ''}
-          </div>
-        </summary>
-        <div class="compact-card-body stack-sm">
-          <div class="post-actions" data-post-actions>
-            <button type="button" class="btn btn-outline btn-sm" data-plan-like-this="${escapeHtml(m.id)}">Plan one like this</button>
-            <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-post="${escapeHtml(m.id)}">${SHARE_ICON}<span>Share</span></button>
-            ${isOwner ? renderAuthorActions(m) : currentUserId ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>` : ''}
-          </div>
-          ${isOwner ? `${renderPostEditor(m)}${renderPostError()}` : ''}
+    <article class="conversation-card post-card-shell post-story-card card-tone-${primaryTone}" data-post-shell="${id}" data-post-id="${id}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}">
+      <div class="post-story-main">
+        <div class="booking-time post-date-tile tone-${primaryTone}" aria-hidden="true">
+          <span class="booking-time-start">${escapeHtml(dateTile.top)}</span>
+          <span class="booking-time-end">${escapeHtml(dateTile.bottom)}</span>
         </div>
-      </details>
-      ${currentUserId ? `<div data-post-comment-area><section class="inline-comments-panel post-comments stack-sm hidden" id="post-comments-${escapeHtml(m.id)}" aria-label="Comments" data-post-comments></section></div>` : ''}
+        <div class="post-story-body">
+          <p class="moment-quote post-story-quote">${escapeHtml(m.reflection || m.activity_title)}</p>
+          ${activitySub ? `<div class="post-activity-sub">${escapeHtml(activitySub)}</div>` : ''}
+          ${cats.length ? `<div class="row-wrap post-summary-tags">
+            ${cats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}
+          </div>` : ''}
+        </div>
+        <details class="post-options-menu">
+          <summary aria-label="Post options">•••</summary>
+          <div class="post-options-list" data-post-actions>
+            <button type="button" class="btn btn-ghost btn-sm" data-plan-like-this="${id}">Plan one like this</button>
+            <button type="button" class="btn btn-ghost btn-sm inline-icon-btn" data-share-post="${id}">${SHARE_ICON}<span>Share</span></button>
+            ${isOwner ? renderAuthorActions(m) : currentUserId ? `<button type="button" class="btn btn-ghost btn-sm report-action-link" data-mod-moment="${id}">Report / Block</button>` : ''}
+          </div>
+        </details>
+      </div>
+      ${isOwner ? `<div class="post-edit-wrap hidden" data-post-edit-wrap>${renderPostEditor(m)}${renderPostError()}</div>` : ''}
+      <div class="post-card-footer">
+        <span class="post-author-avatar" title="${escapeHtml(authorName)}" aria-label="Posted by ${escapeHtml(authorName)}">${renderAvatar(authorName, 'sm')}</span>
+        <div class="post-footer-actions">
+          ${currentUserId
+            ? `<button type="button" class="activity-conversation-link post-comments-btn" data-post-comment aria-expanded="false" aria-controls="post-comments-${id}" aria-label="Comments for ${escapeHtml(m.activity_title || authorName)}">${CHAT_BUBBLE_ICON}<span>Comments</span><span class="conversation-count" data-post-comment-count>${commentCount || ''}</span></button>`
+            : commentCount > 0
+              ? `<span class="post-comment-pill" aria-label="${commentCount} comment${commentCount === 1 ? '' : 's'}">${CHAT_BUBBLE_ICON}<span>Comments</span><span>${commentCount}</span></span>`
+              : ''}
+          ${renderPostLike(m)}
+        </div>
+      </div>
+      ${currentUserId ? `<div data-post-comment-area><section class="inline-comments-panel post-comments stack-sm hidden" id="post-comments-${id}" aria-label="Comments" data-post-comments></section></div>` : ''}
     </article>
   `;
 }

@@ -819,14 +819,21 @@ export class LiveStore {
 
     const blockedIds = await this.#getBlockedUserIds();
     const commentCountMap = new Map();
+    const postLikeCountMap = new Map();
+    const myLikedPosts = new Set();
     if (this.user) {
-      const commentRows = await Promise.resolve(
-        this.supabase.from('post_comments').select('post_id, author_id')
-      ).catch(() => ({ data: [] }));
+      const [commentRows, likeRows] = await Promise.all([
+        Promise.resolve(this.supabase.from('post_comments').select('post_id, author_id')).catch(() => ({ data: [] })),
+        Promise.resolve(this.supabase.from('post_likes').select('post_id, user_id')).catch(() => ({ data: [] })),
+      ]);
       for (const r of commentRows?.data || []) {
         if (!blockedIds.has(r.author_id)) {
           commentCountMap.set(r.post_id, (commentCountMap.get(r.post_id) || 0) + 1);
         }
+      }
+      for (const r of likeRows?.data || []) {
+        postLikeCountMap.set(r.post_id, (postLikeCountMap.get(r.post_id) || 0) + 1);
+        if (r.user_id === this.user.id) myLikedPosts.add(r.post_id);
       }
     }
 
@@ -844,10 +851,30 @@ export class LiveStore {
         meeting_lat: m.activity?.meeting_lat ?? null,
         meeting_lng: m.activity?.meeting_lng ?? null,
         comment_count: commentCountMap.get(m.id) || 0,
+        like_count: postLikeCountMap.get(m.id) || 0,
+        liked_by_me: myLikedPosts.has(m.id),
         participant_names: [],
         participant_ids: m.participant_ids || [],
         declined_by: m.declined_by || [],
       }));
+  }
+
+  async setPostLiked(postId, liked) {
+    if (!this.user) throw new Error('Sign in to like posts.');
+    await this.#prepareProfile();
+    if (liked) {
+      const { error } = await this.supabase.from('post_likes')
+        .insert({ post_id: postId, user_id: this.user.id });
+      if (error && error.code !== '23505') throw error;
+    } else {
+      const { error } = await this.supabase.from('post_likes')
+        .delete().eq('post_id', postId).eq('user_id', this.user.id);
+      if (error) throw error;
+    }
+    const { count, error: countError } = await this.supabase.from('post_likes')
+      .select('user_id', { count: 'exact', head: true }).eq('post_id', postId);
+    if (countError) throw countError;
+    return { like_count: count ?? 0, liked_by_me: Boolean(liked) };
   }
 
   async createPublicMoment(activityId, { reflection }) {

@@ -14,8 +14,8 @@ try {
   }
 } catch { /* Color memory is optional; actual likes still come from the store. */ }
 
-function heartColor(activity, fresh = false) {
-  const id = String(activity.id);
+export function getLikeHeartColor(key, fresh = false) {
+  const id = String(key);
   const previous = likeHues.get(id);
   if (fresh || previous === undefined) {
     // Re-liking picks a visibly different hue; first likes span the full spectrum.
@@ -30,13 +30,54 @@ function heartColor(activity, fresh = false) {
   return `hsl(${likeHues.get(id)} 72% 32%)`;
 }
 
-const heart = activity => `<svg viewBox="0 0 24 24" aria-hidden="true"${activity.liked_by_me ? ` style="--like-heart-color:${heartColor(activity)}"` : ''}><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>`;
+function heartColor(activity, fresh = false) {
+  return getLikeHeartColor(activity.id, fresh);
+}
 
-function count(activity) { return Math.max(0, Number(activity.like_count) || 0); }
+const heartSvg = (key, liked) => `<svg viewBox="0 0 24 24" aria-hidden="true"${liked ? ` style="--like-heart-color:${getLikeHeartColor(key)}"` : ''}><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /></svg>`;
+const heart = activity => heartSvg(activity.id, Boolean(activity.liked_by_me));
+
+function count(item) { return Math.max(0, Number(item.like_count) || 0); }
 function label(activity) { return `${activity.liked_by_me ? 'Unlike' : 'Like'} ${activity.title}. ${count(activity)} ${count(activity) === 1 ? 'like' : 'likes'}`; }
+function postLikeLabel(post) { return `${post.liked_by_me ? 'Unlike' : 'Like'} post by ${post.author_name || 'Member'}. ${count(post)} ${count(post) === 1 ? 'like' : 'likes'}`; }
 
 export function renderActivityLike(activity) {
   return `<button type="button" class="activity-like" data-like-activity="${escapeHtml(activity.id)}" aria-pressed="${Boolean(activity.liked_by_me)}" aria-label="${escapeHtml(label(activity))}">${heart(activity)}<span>${count(activity)}</span></button>`;
+}
+
+export function renderPostLike(post) {
+  const id = String(post.id);
+  return `<button type="button" class="activity-like" data-like-post="${escapeHtml(id)}" aria-pressed="${Boolean(post.liked_by_me)}" aria-label="${escapeHtml(postLikeLabel(post))}">${heartSvg(`post:${id}`, Boolean(post.liked_by_me))}<span>${count(post)}</span></button>`;
+}
+
+export function bindPostLike(button, post, user, ctx) {
+  if (!button) return;
+  let pending = false;
+  const key = `post:${post.id}`;
+  button.onclick = async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!user) { ctx.requireAuth('feed', { postId: post.id }); return; }
+    if (pending || button.disabled) return;
+    pending = true;
+    button.setAttribute('aria-disabled', 'true');
+    button.setAttribute('aria-busy', 'true');
+    try {
+      const liked = !post.liked_by_me;
+      const result = await store.setPostLiked(post.id, liked);
+      post.liked_by_me = result.liked_by_me;
+      post.like_count = result.like_count;
+      if (liked && post.liked_by_me) getLikeHeartColor(key, true);
+      button.innerHTML = `${heartSvg(key, Boolean(post.liked_by_me))}<span>${count(post)}</span>`;
+      button.setAttribute('aria-pressed', String(Boolean(post.liked_by_me)));
+      button.setAttribute('aria-label', postLikeLabel(post));
+    } catch (err) { ctx.showToast(err.message || 'Could not change your like. Try again.', true); }
+    finally {
+      pending = false;
+      button.removeAttribute('aria-disabled');
+      button.removeAttribute('aria-busy');
+    }
+  };
 }
 
 export function bindActivityLike(button, activity, user, ctx, { from = 'explore', onChange } = {}) {
