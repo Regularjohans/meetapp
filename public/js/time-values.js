@@ -44,14 +44,21 @@ export function formatDuration(total) {
 
 export function calculateEndTime(startMinutes, durationMinutes) {
   if (!validMinutes(startMinutes)) {
-    return { valid: false, endTime: null, error: 'Choose a meetup time.' };
+    return { valid: false, endTime: null, endsNextDay: false, error: 'Choose a meetup time.' };
   }
   if (!validMinutes(durationMinutes) || durationMinutes === 0) {
-    return { valid: false, endTime: null, error: 'Choose a duration longer than zero.' };
+    return { valid: false, endTime: null, endsNextDay: false, error: 'Choose a duration longer than zero.' };
   }
-  const end = startMinutes + durationMinutes;
-  if (end >= MINUTES_PER_DAY) {
-    return { valid: false, endTime: null, error: 'The activity must end before midnight.' };
+  const total = startMinutes + durationMinutes;
+  const endsNextDay = total >= MINUTES_PER_DAY;
+  return { valid: true, endTime: formatMeetupTime(total % MINUTES_PER_DAY), endsNextDay, error: '' };
+}
+
+export function calculateDurationMinutes(startMinutes, endMinutes) {
+  if (!validMinutes(startMinutes) || !validMinutes(endMinutes) || startMinutes === endMinutes) {
+    return null;
   }
-  return { valid: true, endTime: formatMeetupTime(end), error: '' };
+  return endMinutes > startMinutes
+    ? endMinutes - startMinutes
+    : MINUTES_PER_DAY - startMinutes + endMinutes;
 }

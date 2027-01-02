@@ -61,10 +61,18 @@ function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
-function addMinutesHM(hm, minutes) {
+function offsetIsoToCompact(isoDate, offsetDays = 0) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + offsetDays);
+  return `${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}`;
+}
+
+function addMinutesWithRollover(hm, minutes) {
   const [h, m] = hm.split(':').map(Number);
-  const total = Math.min(h * 60 + m + minutes, 23 * 60 + 59);
-  return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
+  const total = h * 60 + m + minutes;
+  const dayOffset = Math.floor(total / 1440);
+  const rem = ((total % 1440) + 1440) % 1440;
+  return { hm: `${pad2(Math.floor(rem / 60))}:${pad2(rem % 60)}`, dayOffset };
 }
 
 export function buildActivityIcs(activity, now = new Date()) {
@@ -75,10 +83,20 @@ export function buildActivityIcs(activity, now = new Date()) {
   const dateCompact = activity.activity_date.replace(/-/g, '');
   const startHM = rawStart.slice(0, 5);
   const rawEnd = String(activity.end_time || '').trim();
-  const validEnd = /^([01]\d|2[0-3]):[0-5]\d/.test(rawEnd) && rawEnd.slice(0, 5) > startHM;
-  const endHM = validEnd ? rawEnd.slice(0, 5) : addMinutesHM(startHM, 60);
+  const validEnd = /^([01]\d|2[0-3]):[0-5]\d/.test(rawEnd) && rawEnd.slice(0, 5) !== startHM;
+  let endHM;
+  let endDayOffset;
+  if (validEnd) {
+    endHM = rawEnd.slice(0, 5);
+    endDayOffset = endHM < startHM ? 1 : 0;
+  } else {
+    const added = addMinutesWithRollover(startHM, 60);
+    endHM = added.hm;
+    endDayOffset = added.dayOffset;
+  }
+  const endDateCompact = offsetIsoToCompact(activity.activity_date, endDayOffset);
   const dtStart = `${dateCompact}T${startHM.replace(':', '')}00`;
-  const dtEnd = `${dateCompact}T${endHM.replace(':', '')}00`;
+  const dtEnd = `${endDateCompact}T${endHM.replace(':', '')}00`;
   const dtStamp = `${now.getUTCFullYear()}${pad2(now.getUTCMonth() + 1)}${pad2(now.getUTCDate())}T${pad2(now.getUTCHours())}${pad2(now.getUTCMinutes())}${pad2(now.getUTCSeconds())}Z`;
   const url = buildActivityUrl(activity.id);
   const title = String(activity.title || 'Wanna Join? activity').trim();
@@ -188,7 +206,7 @@ export function buildHostAgainParams(activity, now = new Date()) {
     const nowMins = now.getHours() * 60 + now.getMinutes();
     params.prefillDate = startMins >= nowMins + 15 ? today : tomorrow;
     params.prefillStart = rawStart;
-    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(rawEnd) && rawEnd > rawStart) {
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(rawEnd) && rawEnd !== rawStart) {
       params.prefillEnd = rawEnd;
     }
   } else {
