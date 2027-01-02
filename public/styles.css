@@ -3011,7 +3011,7 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 }
 .activity-like { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 44px; padding: 6px 10px; border: 1px solid transparent; background: transparent; color: var(--text-muted); border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; transition: none; box-shadow: none; -webkit-tap-highlight-color: transparent; }
 .activity-like svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-.activity-like[aria-pressed="true"] svg { color: var(--like-heart-color, currentColor); fill: currentColor; }
+.activity-like[aria-pressed="true"] svg { color: var(--like-heart-color, currentColor); fill: var(--like-heart-fill, var(--like-heart-color, currentColor)); }
 .booking-card:has(.activity-like:active) { transform: none; transition: none; }
 .activity-like:disabled, .activity-like[aria-disabled="true"] { cursor: wait; }
 
@@ -3265,15 +3265,19 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .post-footer-actions {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 2px;
   margin-left: auto;
 }
-.post-comments-btn {
-  gap: 6px;
-  padding: 6px 10px;
+.post-comments-btn,
+.post-share-btn {
+  gap: 5px;
+  padding: 6px 8px;
   font-size: 0.8rem;
 }
-.post-comments-btn > .icon-svg { width: 17px; height: 17px; }
+.post-comments-btn > .icon-svg,
+.post-share-btn > .icon-svg { width: 17px; height: 17px; }
 .post-card-shell .post-comments {
   padding: 12px;
   border-top: 1px solid var(--border);
@@ -3504,7 +3508,7 @@ details.post-story-card[open] .post-extra-count { display: none; }
   color: var(--text-muted);
 }
 .comment-like-btn.is-liked .comment-heart {
-  fill: var(--like-heart-color, #C24155);
+  fill: var(--like-heart-fill, var(--like-heart-color, #C24155));
   stroke: var(--like-heart-color, #C24155);
 }
 .comment-reply-bar {

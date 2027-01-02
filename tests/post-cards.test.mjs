@@ -1,8 +1,8 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buildPlanLikeThisParams, getPostDateTile } from '../public/js/ui/feed.js';
-import { getLikeHeartColor, renderPostLike } from '../public/js/ui/activity-likes.js';
+import { getPostDateTile } from '../public/js/ui/feed.js';
+import { HEART_STYLE_KINDS, getLikeHeartColor, getLikeHeartStyle, renderHeartSvg, renderPostLike } from '../public/js/ui/activity-likes.js';
 import { DemoStore } from '../public/js/demo-store.js';
 
 afterEach(() => { delete globalThis.localStorage; });
@@ -16,19 +16,7 @@ test('getPostDateTile formats valid dates as day over short month and falls back
   assert.deepEqual(getPostDateTile(null), { top: 'Post', bottom: '·' });
 });
 
-test('buildPlanLikeThisParams carries categories and optional city into Create', () => {
-  assert.deepEqual(
-    buildPlanLikeThisParams({ categories: ['Sauna', 'Fjord dip'], city: ' Oslo ' }),
-    { from: 'feed', prefillCategories: ['Sauna', 'Fjord dip'], prefillCity: 'Oslo' },
-  );
-  assert.deepEqual(
-    buildPlanLikeThisParams({ category: 'Walk', city: '' }),
-    { from: 'feed', prefillCategories: ['Walk'] },
-  );
-  assert.deepEqual(buildPlanLikeThisParams({}), { from: 'feed', prefillCategories: [] });
-});
-
-test('flat Post cards omit expand/collapse, show Comments label, author initial only and always-visible likes', async () => {
+test('flat Post cards keep Share visible, remove Plan one like this, and use patterned random hearts', async () => {
   const [feedSrc, exploreSrc, actionsSrc, commentsSrc, postCommentsSrc, discoveryCss, stylesCss] = await Promise.all([
     readFile(new URL('../public/js/ui/feed.js', import.meta.url), 'utf8'),
     readFile(new URL('../public/js/ui/explore.js', import.meta.url), 'utf8'),
@@ -42,35 +30,56 @@ test('flat Post cards omit expand/collapse, show Comments label, author initial 
   assert.match(actionsSrc, /export const CHAT_BUBBLE_ICON\b/);
   assert.match(feedSrc, /import \{ CHAT_BUBBLE_ICON,/);
   assert.match(feedSrc, /post-date-tile/);
-  assert.match(feedSrc, /post-options-menu/);
   assert.match(feedSrc, /post-author-avatar/);
   assert.match(feedSrc, /<span>Comments<\/span>/);
+  assert.match(feedSrc, /post-share-btn/);
   assert.match(feedSrc, /renderPostLike\(m\)/);
   assert.match(feedSrc, /data-post-comment/);
-  assert.match(feedSrc, /data-plan-like-this/);
   assert.match(feedSrc, /data-stripe-count=/);
+  assert.doesNotMatch(feedSrc, /Plan one like this|data-plan-like-this|buildPlanLikeThisParams/);
   assert.doesNotMatch(feedSrc, /<details class="card compact-card post-story-card/);
   assert.doesNotMatch(feedSrc, /post-date-sep/);
   assert.match(exploreSrc, /renderActivityConversationLink\(a, \{ compact: true \}\)/);
   assert.match(exploreSrc, /discovery-card-footer/);
-  assert.match(commentsSrc, /getLikeHeartColor\(`acomment:/);
-  assert.match(postCommentsSrc, /getLikeHeartColor\(`pcomment:/);
+  assert.match(commentsSrc, /renderHeartSvg\(`acomment:/);
+  assert.match(postCommentsSrc, /renderHeartSvg\(`pcomment:/);
   assert.doesNotMatch(discoveryCss, /\.discovery-host-row\s*\{[^}]*border-top:\s*1px/);
   assert.match(discoveryCss, /\.discovery-card-footer\s*\{[^}]*border-top:\s*0/);
-  assert.match(stylesCss, /\.comment-like-btn\.is-liked \.comment-heart\s*\{\s*fill:\s*var\(--like-heart-color,/);
+  assert.match(stylesCss, /\.activity-like\[aria-pressed="true"\] svg\s*\{[^}]*--like-heart-fill/);
+  assert.match(stylesCss, /\.comment-like-btn\.is-liked \.comment-heart\s*\{\s*fill:\s*var\(--like-heart-fill,/);
   assert.match(stylesCss, /\.post-story-card\[class\*="card-tone-"\]::before/);
 });
 
-test('random heart colors work consistently for posts and comments and change on re-like', () => {
+test('100 consecutive heart likes span rainbow, chessboard, tiger, zebra, dots and vast non-repeating variety', () => {
+  for (const required of ['rainbow', 'chessboard', 'tiger', 'zebra', 'dots', 'plaid', 'diamonds', 'aurora', 'radial']) {
+    assert.ok(HEART_STYLE_KINDS.includes(required), `Missing kind: ${required}`);
+  }
+
+  const seenKinds = new Set();
+  const seenSignatures = new Set();
+  for (let i = 0; i < 100; i += 1) {
+    const key = `variety-test:${i}`;
+    const style = getLikeHeartStyle(key, true);
+    seenKinds.add(style.kind);
+    seenSignatures.add(`${style.kind}:${Math.floor(style.hue / 18)}:${style.variant % 4}`);
+    const svg = renderHeartSvg(key, true, { className: 'comment-heart' });
+    if (style.kind === 'solid') {
+      assert.match(svg, /--like-heart-fill:hsl\(/);
+    } else {
+      assert.match(svg, /<defs>.*<\/defs>/);
+      assert.match(svg, /--like-heart-fill:url\(#hf-\d+\)/);
+    }
+  }
+  assert.ok(seenKinds.size >= 10, `Expected >= 10 distinct kinds, got ${seenKinds.size}`);
+  assert.ok(seenSignatures.size >= 85, `Expected >= 85 unique signatures out of 100, got ${seenSignatures.size}`);
+
   const first = getLikeHeartColor('pcomment:test-1', true);
   assert.match(first, /^hsl\(\d+ 72% 32%\)$/);
   assert.equal(getLikeHeartColor('pcomment:test-1'), first);
-  const second = getLikeHeartColor('pcomment:test-1', true);
-  assert.notEqual(second, first);
+  assert.notEqual(getLikeHeartColor('pcomment:test-1', true), first);
 
   const html = renderPostLike({ id: 'p-1', author_name: 'Nikita', liked_by_me: true, like_count: 3 });
   assert.match(html, /data-like-post="p-1"/);
-  assert.match(html, /--like-heart-color:hsl\(\d+ 72% 32%\)/);
   assert.match(html, /<span>3<\/span>/);
 });
 
