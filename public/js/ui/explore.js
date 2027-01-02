@@ -913,14 +913,18 @@ export async function renderExplore(container, ctx) {
     });
 
     resultsEl.querySelectorAll('[data-share-activity]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
         const act = allUpcoming.find((x) => x.id === btn.dataset.shareActivity);
         if (act) shareActivity(act, ctx);
       });
     });
 
     resultsEl.querySelectorAll('[data-report-activity]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
         const act = allUpcoming.find((x) => x.id === btn.dataset.reportActivity);
         if (!act) return;
         if (!user && !store.isDemoMode()) {
@@ -935,6 +939,13 @@ export async function renderExplore(container, ctx) {
           authorName: act.host_name,
           onDone: () => renderExplore(container, ctx),
         });
+      });
+    });
+
+    resultsEl.querySelectorAll('.discovery-host-avatar').forEach((avatar) => {
+      avatar.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
       });
     });
 
@@ -1063,6 +1074,9 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   const tile = getActivityTimeTile(a);
   const isFresh = isNewActivity(a);
   const cardDate = showDate ? formatCardDateLabel(a, formatFriendlyDate) : '';
+  const hostName = a.host_name || 'Member';
+  const hostTooltip = `${labels.host} ${hostName}`;
+  const ownerActions = renderActivityOwnerActions(a, userId);
   return `
     <article class="conversation-card activity-card-shell" data-inline-activity="${escapeHtml(a.id)}"><details class="activity-booking-card compact-card discovery-card card-tone-${primaryTone}${joined ? ' is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
       <summary class="booking-card discovery-card-summary${joined ? ' is-joined' : ''}">
@@ -1080,17 +1094,19 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
               ${mainCategory ? `<span class="pill pill-xs tone-${getCategoryTone(mainCategory)}">${escapeHtml(mainCategory)}</span>` : ''}
               ${costLabel ? `<span class="discovery-cost">${costLabel}</span>` : ''}
               ${startsSoon ? `<span class="discovery-soon">${escapeHtml(startsSoon)}</span>` : isFresh ? '<span class="discovery-new">New</span>' : ''}
+              <span class="discovery-capacity">${escapeHtml(capacityLabel)}</span>
+              ${isHost ? `<span class="discovery-membership">${labels.isHelp ? 'Your request' : 'Hosting'}</span>` : joined ? `<span class="discovery-membership">✓ ${escapeHtml(labels.joined)}</span>` : ''}
             </div>
           </div>
         </div>
         <div class="discovery-card-footer">
-          <div class="discovery-host-details">
-            <span class="discovery-host">${renderAvatar(a.host_name || 'Member', 'xs')}<span>${escapeHtml(labels.host)} <strong>${escapeHtml(a.host_name || 'Member')}</strong></span></span>
-            <span class="discovery-meta-dot" aria-hidden="true">·</span>
-            <span class="discovery-capacity">${escapeHtml(capacityLabel)}</span>
-            ${isHost ? `<span class="discovery-membership">${labels.isHelp ? 'Your request' : 'Hosting'}</span>` : joined ? `<span class="discovery-membership">✓ ${escapeHtml(labels.joined)}</span>` : ''}
+          <span class="discovery-host-avatar avatar-tooltip-host" tabindex="0" data-tooltip="${escapeHtml(hostTooltip)}" title="${escapeHtml(hostTooltip)}" aria-label="${escapeHtml(hostTooltip)}">${renderAvatar(hostName, 'sm')}</span>
+          <div class="card-social-actions">
+            ${renderActivityConversationLink(a, { compact: true })}
+            <button type="button" class="activity-conversation-link card-footer-btn" data-share-activity="${escapeHtml(a.id)}" aria-label="Share activity">${SHARE_ICON}<span>Share</span></button>
+            ${!isHost ? `<button type="button" class="activity-conversation-link card-footer-btn card-report-btn" data-report-activity="${escapeHtml(a.id)}">Report / Block</button>` : ''}
+            ${renderActivityLike(a)}
           </div>
-          <div class="card-social-actions">${renderActivityConversationLink(a, { compact: true })}${renderActivityLike(a)}</div>
         </div>
       </summary>
       <div class="compact-card-body stack-sm">
@@ -1104,11 +1120,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
         <div class="row-between">
           ${!joined && !full && !isHost ? `<button type="button" class="btn btn-primary btn-sm" data-join-activity="${escapeHtml(a.id)}">${escapeHtml(labels.join)}</button>` : joined && !isHost ? `<button type="button" class="btn btn-outline btn-sm" data-leave-activity="${escapeHtml(a.id)}">${escapeHtml(labels.leave)}</button>` : '<span></span>'}
         </div>
-        <div class="content-actions">
-          <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-activity="${escapeHtml(a.id)}">${SHARE_ICON}<span>Share invite</span></button>
-          ${renderActivityOwnerActions(a, userId)}
-          ${!isHost ? `<button type="button" class="btn-link report-action-link" data-report-activity="${escapeHtml(a.id)}">Report / Block</button>` : ''}
-        </div>
+        ${ownerActions ? `<div class="content-actions">${ownerActions}</div>` : ''}
       </div>
     </details>${renderActivityCommentPanel(a)}</article>
   `;

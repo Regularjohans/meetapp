@@ -302,43 +302,31 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  padding: 0 6px 2px 12px;
+  gap: 6px;
+  padding: 2px 8px 6px 12px;
   border-top: 0;
   color: var(--text-muted);
-  font-size: .74rem;
+  font-size: .76rem;
   line-height: 1.35;
 }
-.discovery-host-details {
-  display: flex;
-  flex-wrap: wrap;
+.discovery-host-avatar {
+  display: inline-flex;
   align-items: center;
-  gap: 3px 6px;
-  min-width: 0;
-  flex: 1 1 auto;
+  justify-content: center;
+  flex-shrink: 0;
 }
-.discovery-meta-dot { color: var(--text-muted); opacity: .7; }
 .discovery-card-footer .card-social-actions {
   display: inline-flex;
   align-items: center;
-  gap: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 2px;
   padding: 0;
   margin-left: auto;
   background: transparent;
 }
-.discovery-card-footer .activity-like { padding: 6px 8px; }
-.discovery-host {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-width: 0;
-}
-.discovery-host > span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.discovery-host .avatar { flex-shrink: 0; }
-.discovery-host strong { font-weight: 650; color: var(--text); }
-.discovery-capacity { white-space: nowrap; color: var(--primary); font-weight: 650; }
+.discovery-card-footer .activity-like { padding: 6px 7px; }
+.discovery-capacity { white-space: nowrap; color: var(--primary); font-size: .71rem; font-weight: 650; }
 .discovery-membership {
   color: var(--primary);
   background: var(--primary-soft);

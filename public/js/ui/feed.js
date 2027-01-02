@@ -235,6 +235,10 @@ export async function renderFeed(container, ctx) {
       const id = btn.getAttribute('data-mod-moment');
       const moment = published.find((item) => item.id === id);
       if (!moment) return;
+      if (!user && !store.isDemoMode()) {
+        ctx.requireAuth('feed');
+        return;
+      }
       openModerationModal(ctx, {
         targetType: 'moment',
         targetId: moment.id,
@@ -340,16 +344,16 @@ function renderPublishedMoment(m, currentUserId) {
             ${cats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}
           </div>` : ''}
         </div>
-        ${isOwner || currentUserId ? `<details class="post-options-menu">
+        ${isOwner ? `<details class="post-options-menu">
           <summary aria-label="Post options">•••</summary>
           <div class="post-options-list" data-post-actions>
-            ${isOwner ? renderAuthorActions(m) : `<button type="button" class="btn btn-ghost btn-sm report-action-link" data-mod-moment="${id}">Report / Block</button>`}
+            ${renderAuthorActions(m)}
           </div>
         </details>` : ''}
       </div>
       ${isOwner ? `<div class="post-edit-wrap hidden" data-post-edit-wrap>${renderPostEditor(m)}${renderPostError()}</div>` : ''}
       <div class="post-card-footer">
-        <span class="post-author-avatar" title="${escapeHtml(authorName)}" aria-label="Posted by ${escapeHtml(authorName)}">${renderAvatar(authorName, 'sm')}</span>
+        <span class="post-author-avatar avatar-tooltip-host" tabindex="0" data-tooltip="${escapeHtml(authorName)}" title="${escapeHtml(authorName)}" aria-label="Posted by ${escapeHtml(authorName)}">${renderAvatar(authorName, 'sm')}</span>
         <div class="post-footer-actions">
           ${currentUserId
             ? `<button type="button" class="activity-conversation-link post-comments-btn" data-post-comment aria-expanded="false" aria-controls="post-comments-${id}" aria-label="Comments for ${escapeHtml(m.activity_title || authorName)}">${CHAT_BUBBLE_ICON}<span>Comments</span><span class="conversation-count" data-post-comment-count>${commentCount || ''}</span></button>`
@@ -357,6 +361,7 @@ function renderPublishedMoment(m, currentUserId) {
               ? `<span class="post-comment-pill" aria-label="${commentCount} comment${commentCount === 1 ? '' : 's'}">${CHAT_BUBBLE_ICON}<span>Comments</span><span>${commentCount}</span></span>`
               : ''}
           <button type="button" class="activity-conversation-link post-share-btn" data-share-post="${id}" aria-label="Share post">${SHARE_ICON}<span>Share</span></button>
+          ${!isOwner ? `<button type="button" class="activity-conversation-link card-footer-btn card-report-btn" data-mod-moment="${id}">Report / Block</button>` : ''}
           ${renderPostLike(m)}
         </div>
       </div>

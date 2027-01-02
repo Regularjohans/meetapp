@@ -3262,6 +3262,40 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   justify-content: center;
   flex-shrink: 0;
 }
+.avatar-tooltip-host {
+  position: relative;
+  cursor: default;
+  border-radius: 999px;
+}
+.avatar-tooltip-host:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.avatar-tooltip-host::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 30;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--text);
+  color: #FFFFFF;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  box-shadow: 0 4px 12px rgba(21, 30, 24, 0.18);
+}
+.avatar-tooltip-host:hover::after,
+.avatar-tooltip-host:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0);
+}
 .post-footer-actions {
   display: inline-flex;
   align-items: center;
@@ -3271,13 +3305,25 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   margin-left: auto;
 }
 .post-comments-btn,
-.post-share-btn {
-  gap: 5px;
-  padding: 6px 8px;
-  font-size: 0.8rem;
+.post-share-btn,
+.card-footer-btn {
+  gap: 4px;
+  padding: 6px 7px;
+  font-size: 0.78rem;
+  min-height: 36px;
 }
 .post-comments-btn > .icon-svg,
-.post-share-btn > .icon-svg { width: 17px; height: 17px; }
+.post-share-btn > .icon-svg,
+.card-footer-btn > .icon-svg { width: 17px; height: 17px; }
+.card-report-btn {
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.card-report-btn:hover,
+.card-report-btn:focus-visible {
+  color: var(--danger, #b42318);
+}
 .post-card-shell .post-comments {
   padding: 12px;
   border-top: 1px solid var(--border);
