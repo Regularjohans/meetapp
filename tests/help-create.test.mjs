@@ -93,7 +93,7 @@ test('editing an existing request restores intent, helper count and request labe
   assert.match(html, /id="post-heading">Edit request/);
   assert.match(html, /id="post-looking-for-help" checked/);
   assert.match(html, /id="post-max"[^>]*min="1" max="11" value="2"/);
-  assert.match(html, />Helpers needed \(1–11\)</);
+  assert.match(html, />Helpers needed</);
   assert.match(html, />Save request<\/button>/);
 });
 
