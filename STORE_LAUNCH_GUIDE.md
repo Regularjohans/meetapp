@@ -6,6 +6,8 @@ Web **v151** implements tap → search → select in Create/Edit, keeps cancella
 
 Validation: **540/540 automated tests passed.** Local DemoStore browser checks verified city switching, keyboard selection, official Kirkeveien address results, entrance selection, Escape preserving committed place, old-pin removal on city/manual-description changes, create/save/edit pin persistence, and coordinate Google Maps URLs. 320 px and 390 px constrained app layouts had no overflow, with location rows at least 50 px tall. These are browser layout checks, not physical-phone tests. Test activity was local only. Screenshot: outputs/location-picker-2027-01-02/search-390.jpg. Android 23 / iOS 24 stay frozen.
 
+Delivery verified: canonical **93c12b3**, public **36bb704**, [Pages run 53237949323](https://github.com/Regularjohans/wannajoin/actions/runs/53237949323) succeeded. All ten deployed web files match the tested commit byte-for-byte. Live browser loaded the new pickers and Frognerparken entrance result without console warnings/errors; no live activity was posted. Live proof: outputs/location-picker-2027-01-02/live-search.jpg.
+
 ## Group size controls — 2 January 2027
 
 Web v150 removes count presets, keeping typing and minus/plus only. Optional limits and Help semantics remain intact. 534 automated tests passed; isolated 320 px app layout verified typing, increment/decrement, summary updates, no presets and no control overflow. Android 23 / iOS 24 and submissions unchanged.
