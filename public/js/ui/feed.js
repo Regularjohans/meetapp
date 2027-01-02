@@ -323,7 +323,7 @@ export async function renderFeed(container, ctx) {
 
 function renderPublishedMoment(m, currentUserId, expanded) {
   const isOwner = currentUserId && m.author_id === currentUserId;
-  const { primaryTone } = getCardToneMeta({ category: m.category, categories: m.categories });
+  const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta({ category: m.category, categories: m.categories });
   const cats = (Array.isArray(m.categories) && m.categories.length ? m.categories : [m.category || 'Other']).filter(Boolean);
   const authorName = m.author_name || 'Member';
   const dateLabel = m.activity_date ? formatFriendlyDate(m.activity_date) : '';
@@ -334,7 +334,7 @@ function renderPublishedMoment(m, currentUserId, expanded) {
   const dateTile = getPostDateTile(m.activity_date);
   return `
     <article class="conversation-card post-card-shell" data-post-shell="${escapeHtml(m.id)}">
-      <details class="card compact-card post-story-card card-tone-${primaryTone}" data-post-id="${escapeHtml(m.id)}" ${expanded ? 'open' : ''}>
+      <details class="card compact-card post-story-card card-tone-${primaryTone}" data-post-id="${escapeHtml(m.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
         <summary class="compact-card-summary post-story-summary">
           <div class="post-story-main">
             <div class="booking-time post-date-tile tone-${primaryTone}" aria-hidden="true">

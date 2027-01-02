@@ -42,5 +42,8 @@ test('Activity and Post cards share the compact chat-bubble icon and clean divid
   assert.match(exploreSrc, /discovery-card-footer/);
   assert.doesNotMatch(discoveryCss, /\.discovery-host-row\s*\{[^}]*border-top:\s*1px/);
   assert.match(discoveryCss, /\.discovery-card-footer\s*\{[^}]*border-top:\s*0/);
-  assert.match(stylesCss, /\.post-card-shell > details\.post-story-card\[class\*="card-tone-"\]::before\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(feedSrc, /data-stripe-count=/);
+  assert.doesNotMatch(discoveryCss, /\.discovery-view\s+\.discovery-card::before\s*\{\s*display:\s*none;\s*\}/);
+  assert.doesNotMatch(stylesCss, /\.post-card-shell\s*>\s*details\.post-story-card\[class\*="card-tone-"\]::before\s*\{\s*display:\s*none;\s*\}/);
 });
+

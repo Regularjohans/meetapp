@@ -3163,7 +3163,6 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   border-color: transparent;
   box-shadow: none;
 }
-.post-card-shell > details.post-story-card[class*="card-tone-"]::before { display: none; }
 .post-card-shell > details.post-story-card[class*="card-tone-"]:hover { transform: none; }
 .post-story-card:has([data-post-comment]:active) { transform: none; transition: none; }
 .post-story-card > .post-story-summary {
