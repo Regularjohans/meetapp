@@ -40,8 +40,9 @@
 .calendar-agenda-chevron { flex: none; font-size: 1.3rem; color: var(--primary); }
 .calendar-section-note { margin: -5px 0 11px; font-size: 0.74rem; color: var(--text-muted); }
 .calendar-empty { padding: 16px; border: 1px dashed #D6DED3; border-radius: 14px; background: rgba(235, 242, 237, 0.55); }
-.calendar-empty p { margin: 0 0 6px; color: var(--text-muted); font-size: 0.83rem; }
-.calendar-empty .btn-link { font-size: 0.8rem; font-weight: 750; }
+.calendar-empty p { margin: 0; color: var(--text-muted); font-size: 0.83rem; }
+.calendar-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.calendar-empty-actions .btn { min-height: 44px; }
 .calendar-view button:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 @media (max-width: 350px) {
   .calendar-weekdays, .calendar-grid { gap: 4px; }

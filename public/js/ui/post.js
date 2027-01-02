@@ -97,7 +97,7 @@ export async function renderPost(container, ctx) {
   if (wheelSignal.aborted) return;
   const activityId = ctx.params?.activityId;
   const editing = Boolean(activityId);
-  const back = () => editing ? ctx.navigate('comments', { activityId, from: ctx.params?.from || 'active' }) : ctx.navigate(ctx.params?.from === 'active' ? 'active' : 'explore');
+  const back = () => editing ? ctx.navigate('comments', { activityId, from: ctx.params?.from || 'active' }) : ctx.navigate(ctx.params?.from === 'active' ? 'active' : ctx.params?.from === 'calendar' ? 'calendar' : 'explore');
   if (!store.isDemoMode() && !user) {
     container.innerHTML = `<h1 class="section-heading">${editing ? 'Edit' : 'Create'} activity</h1>
       <div class="card stack-md"><p class="compact-copy">Sign in with Google or Apple to ${editing ? 'edit your activity' : 'make a plan'}.</p>

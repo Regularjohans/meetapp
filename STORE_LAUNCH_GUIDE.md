@@ -1,5 +1,9 @@
 # Wanna Join? — store release record
 
+## Calendar empty-day Find & Create actions — 2 January 2027
+
+Web **v162** replaces Calendar's plain `Browse activities →` link on empty days with **Find an activity for today / this day** (opens Activities filtered to that exact date) and **Create an activity for today / this day** (opens Create with that date prefilled and Calendar back navigation). Past empty days stay clean with `No plans on this day.` Validation: **584/584 automated tests passed** (0 failed). Delivery verified: public **f285e36**, [Pages run 53317276671](https://github.com/Regularjohans/wannajoin/actions/runs/53317276671) (`success` in 11s); all four deployed files match local copies byte-for-byte. Website only; Android 23 / iOS 24 remain frozen.
+
 ## Uniform card footers, hover name avatars & visible Share / Report — 2 January 2027
 
 Web **v161** moves Activity capacity (`1/4 going`) and membership badges (`Hosting` / `✓ Joined`) into the tag row above the footer so every Activity and Post card has the exact same clean bottom footer height with no uneven wrapping. Both cards show only the circular initial avatar on the left (instant CSS hover/focus tooltip reveals the full name) and keep **Comments · Share · Report / Block · Like** always visible on the right (`•••` on Posts is now owner-only; `preventDefault`/`stopPropagation` on Activity footer actions prevents toggling `<details>`). Validation: **583/583 automated tests passed** (0 failed). Delivery verified: public **32ee9d9**, [Pages run 53315988785](https://github.com/Regularjohans/wannajoin/actions/runs/53315988785) (`success` in 15s); all five deployed files match local copies byte-for-byte. Note: during deployment, `wannajoin-pwa`'s `origin` (`meetapp.git`) `main` branch was also fast-forwarded from historical `ec7086b` to `32ee9d9` before pushing to `wannajoin/main`. Website only; Android 23 / iOS 24 remain frozen.

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { buildCalendarModel, calendarDateISO, calendarEntrySchedule, calendarMonthDays, normalizeCalendarMonth, parseCalendarDate, selectCalendarMonthDate, shiftCalendarMonth } from '../public/js/calendar-view.js';
+import { getCalendarEmptyDayActionParams } from '../public/js/ui/calendar.js';
 
 const now = new Date('2026-12-31T12:00:00');
 const activity = (id, extra = {}) => ({ id, creator_id: 'other', title: id, activity_date: '2026-12-31', start_time: '15:00:00', end_time: '16:00:00', status: 'open', my_participation: { status: 'joined' }, ...extra });
@@ -118,4 +120,27 @@ test('overnight activities stay on their start date with next-day label and expi
 
   const ended = buildCalendarModel(rows, { userId: 'me', now: new Date('2027-01-01T01:30:00'), month: '2026-12' });
   assert.equal(ended.byDate.get('2026-12-31')[0].state, 'past');
+});
+
+test('calendar empty-day actions prefill exact date for today/future and hide actions on past days', async () => {
+  assert.equal(getCalendarEmptyDayActionParams('2027-01-01', '2027-01-02'), null);
+  assert.deepEqual(getCalendarEmptyDayActionParams('2027-01-02', '2027-01-02'), {
+    dayLabel: 'today',
+    browseParams: { selectedDate: 'TODAY' },
+    createParams: { prefillDate: '2027-01-02', from: 'calendar' },
+  });
+  assert.deepEqual(getCalendarEmptyDayActionParams('2027-01-09', '2027-01-02'), {
+    dayLabel: 'this day',
+    browseParams: { selectedDate: '2027-01-09' },
+    createParams: { prefillDate: '2027-01-09', from: 'calendar' },
+  });
+
+  const [calendarSrc, postSrc] = await Promise.all([
+    readFile(new URL('../public/js/ui/calendar.js', import.meta.url), 'utf8'),
+    readFile(new URL('../public/js/ui/post.js', import.meta.url), 'utf8'),
+  ]);
+  assert.match(calendarSrc, /Find an activity for \$\{emptyActions\.dayLabel\}/);
+  assert.match(calendarSrc, /Create an activity for \$\{emptyActions\.dayLabel\}/);
+  assert.match(calendarSrc, /No plans on this day\./);
+  assert.match(postSrc, /ctx\.params\?\.from === 'calendar' \? 'calendar'/);
 });

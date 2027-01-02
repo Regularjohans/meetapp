@@ -11,6 +11,16 @@ export function cleanupCalendarResources() {
   generation += 1;
 }
 
+export function getCalendarEmptyDayActionParams(selectedDay, today) {
+  if (!selectedDay || !today || selectedDay < today) return null;
+  const isToday = selectedDay === today;
+  return {
+    dayLabel: isToday ? 'today' : 'this day',
+    browseParams: { selectedDate: isToday ? 'TODAY' : selectedDay },
+    createParams: { prefillDate: selectedDay, from: 'calendar' },
+  };
+}
+
 export async function renderCalendar(container, ctx) {
   cleanupCalendarResources();
   const version = generation;
@@ -35,13 +45,17 @@ export async function renderCalendar(container, ctx) {
     const selectedEntries = model.byDate.get(selectedDay) || [];
     const monthLabel = parseCalendarDate(`${model.month}-01`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
     const monthCount = model.entries.filter(entry => !entry.isFlexibleWindow && entry.date?.slice(0, 7) === model.month).length + model.flexible.length;
+    const emptyActions = getCalendarEmptyDayActionParams(selectedDay, model.today);
+    const emptyMarkup = !emptyActions
+      ? `<div class="calendar-empty"><p>No plans on this day.</p></div>`
+      : `<div class="calendar-empty"><p>No plans for ${emptyActions.dayLabel}.</p><div class="calendar-empty-actions"><button type="button" class="btn btn-outline btn-sm" data-calendar-browse>Find an activity for ${emptyActions.dayLabel}</button><button type="button" class="btn btn-primary btn-sm" data-calendar-create>Create an activity for ${emptyActions.dayLabel}</button></div></div>`;
     container.innerHTML = `<section class="calendar-view" aria-labelledby="calendar-title">
       <div class="calendar-heading"><h1 class="section-heading" id="calendar-title">Calendar</h1><p class="section-sub">All your activities, in one place</p></div>
       <div class="calendar-month-bar"><button type="button" class="calendar-month-arrow" id="calendar-prev" aria-label="Previous month">${CHEVRON('previous')}</button><div class="calendar-month-name"><h2 id="calendar-month" aria-live="polite">${escapeHtml(monthLabel)}</h2><span>${monthCount} ${monthCount === 1 ? 'plan' : 'plans'}</span></div><button type="button" class="calendar-month-arrow" id="calendar-next" aria-label="Next month">${CHEVRON('next')}</button></div>
       <div class="calendar-weekdays" aria-hidden="true">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => `<span>${day}</span>`).join('')}</div>
       <div class="calendar-grid" role="group" aria-labelledby="calendar-month">${model.days.map(day => renderDay(day, selectedDay)).join('')}</div>
       <section class="calendar-agenda" aria-labelledby="calendar-agenda-title"><div class="calendar-agenda-heading"><h2 id="calendar-agenda-title">${selectedDay === model.today ? 'Today' : escapeHtml(formatCalendarDate(selectedDay, { weekday: 'short' }))}</h2><span>${selectedEntries.length ? `${selectedEntries.length} ${selectedEntries.length === 1 ? 'plan' : 'plans'}` : ''}</span></div>
-        ${selectedEntries.length ? `<div class="calendar-agenda-list">${selectedEntries.map(renderAgendaEntry).join('')}</div>` : `<div class="calendar-empty"><p>No plans for ${selectedDay === model.today ? 'today' : 'this day'}.</p><button type="button" class="btn-link" data-calendar-browse>Browse activities →</button></div>`}
+        ${selectedEntries.length ? `<div class="calendar-agenda-list">${selectedEntries.map(renderAgendaEntry).join('')}</div>` : emptyMarkup}
       </section>
       ${model.flexible.length ? `<section class="calendar-flexible" aria-labelledby="calendar-flexible-title"><div class="calendar-agenda-heading"><h2 id="calendar-flexible-title">Flexible plans</h2><span>${model.flexible.length}</span></div><p class="calendar-section-note">Plans without a fixed day.</p><div class="calendar-agenda-list">${model.flexible.map(renderAgendaEntry).join('')}</div></section>` : ''}
       ${model.undated.length ? `<section class="calendar-flexible" aria-labelledby="calendar-undated-title"><div class="calendar-agenda-heading"><h2 id="calendar-undated-title">Date to be confirmed</h2></div><div class="calendar-agenda-list">${model.undated.map(renderAgendaEntry).join('')}</div></section>` : ''}
@@ -57,7 +71,12 @@ export async function renderCalendar(container, ctx) {
     container.querySelectorAll('[data-calendar-activity]').forEach(button => {
       button.onclick = () => ctx.navigate('comments', { activityId: button.dataset.calendarActivity, from: 'calendar' });
     });
-    container.querySelectorAll('[data-calendar-browse]').forEach(button => { button.onclick = () => ctx.navigate('explore'); });
+    container.querySelectorAll('[data-calendar-browse]').forEach(button => {
+      button.onclick = () => { if (emptyActions) ctx.navigate('explore', emptyActions.browseParams); };
+    });
+    container.querySelectorAll('[data-calendar-create]').forEach(button => {
+      button.onclick = () => { if (emptyActions) ctx.navigate('post', emptyActions.createParams); };
+    });
     if (focus) container.querySelector(focus)?.focus({ preventScroll: true });
   };
   const changeMonth = offset => {
