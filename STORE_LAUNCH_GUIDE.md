@@ -1,5 +1,9 @@
 # Wanna Join? — store release record
 
+## Colored top stripes restored on cards — 2 January 2027
+
+Web **v156** restores the 3 px single/multi-color top stripe (`::before`) on both Activity cards and Post cards, keeping the clean white card surface, compact divider-free footer, left colored square, shared chat-bubble icon + count, 1-tap inline comments, and **Plan one like this**. Validation: **578/578 automated tests passed** (0 failed). Delivery verified: canonical **d4ab1f7**, public **857a551**, [Pages run 53308093387](https://github.com/Regularjohans/wannajoin/actions/runs/53308093387) (`success` in 15s); all four deployed files match local copies byte-for-byte. Website only; Android 23 / iOS 24 remain frozen.
+
 ## Unified Activity and Post cards — 2 January 2027
 
 Web **v155** unifies Activity and Post cards into one clean, balanced white card family: removes the middle divider line and merges the Activity card footer to tighten height and spacing, removes colored top stripes from both feed cards, gives Posts the matching colored left square (day/month date tile), uses one shared chat-bubble icon + numeric count button (`💬 0`, `💬 3`) without repeated `Comments` text on Activities and Posts, enables 1-tap inline comments beneath Post cards without expanding details, and adds **Plan one like this** inside expanded Posts to prefill Create with that category and city. Meetups keeps the labelled `Comments` action.
