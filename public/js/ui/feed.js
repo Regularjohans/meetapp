@@ -328,7 +328,6 @@ function renderPublishedMoment(m, currentUserId, expanded) {
   const authorName = m.author_name || 'Member';
   const dateLabel = m.activity_date ? formatFriendlyDate(m.activity_date) : '';
   const activitySub = [m.activity_title, m.city].filter(Boolean).join(' · ');
-  const previewCats = cats.slice(0, 2);
   const extraCatCount = Math.max(0, cats.length - 2);
   const commentCount = Math.max(0, Number(m.comment_count || 0));
   const dateTile = getPostDateTile(m.activity_date);
@@ -344,9 +343,9 @@ function renderPublishedMoment(m, currentUserId, expanded) {
             <div class="post-story-body">
               <p class="moment-quote post-story-quote">${escapeHtml(m.reflection || m.activity_title)}</p>
               ${activitySub ? `<div class="post-activity-sub">${escapeHtml(activitySub)}</div>` : ''}
-              ${previewCats.length ? `<div class="row-wrap post-summary-tags" style="gap:4px;">
-                ${previewCats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}
-                ${extraCatCount > 0 ? `<span class="card-more-tags">+${extraCatCount}</span>` : ''}
+              ${cats.length ? `<div class="row-wrap post-summary-tags" style="gap:4px;">
+                ${cats.map((cat, idx) => `<span class="pill pill-xs tone-${getCategoryTone(cat)}${idx >= 2 ? ' post-extra-tag' : ''}">${escapeHtml(cat)}</span>`).join('')}
+                ${extraCatCount > 0 ? `<span class="card-more-tags post-extra-count">+${extraCatCount}</span>` : ''}
               </div>` : ''}
             </div>
           </div>
@@ -360,7 +359,6 @@ function renderPublishedMoment(m, currentUserId, expanded) {
           </div>
         </summary>
         <div class="compact-card-body stack-sm">
-          ${cats.length ? `<div class="row-wrap card-tags">${cats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}</div>` : ''}
           <div class="post-actions" data-post-actions>
             <button type="button" class="btn btn-outline btn-sm" data-plan-like-this="${escapeHtml(m.id)}">Plan one like this</button>
             <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-post="${escapeHtml(m.id)}">${SHARE_ICON}<span>Share</span></button>

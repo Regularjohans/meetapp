@@ -252,6 +252,15 @@
   border-color: var(--border);
   box-shadow: 0 1px 3px rgba(31, 41, 35, .035);
 }
+.discovery-view .activity-card-shell > details.discovery-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.discovery-view .discovery-card > .compact-card-body {
+  border-top: 0;
+  padding: 4px 12px 12px;
+}
 .discovery-view .discovery-card:hover { transform: none; }
 .discovery-card > .discovery-card-summary {
   display: block;

@@ -2713,6 +2713,7 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 /* Keep each plan and its shared conversation together. */
 .conversation-card{min-width:0;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);box-shadow:var(--shadow-sm);overflow:hidden}
 .conversation-card>details.compact-card{border:0;border-radius:0;box-shadow:none;margin:0}
+.conversation-card>details.compact-card[class*="card-tone-"]{border:0;border-radius:0;box-shadow:none;margin:0}
 .activity-conversation-link{display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;max-width:100%;min-height:44px;padding:6px 8px;text-align:left;font:inherit;font-size:.82rem;font-weight:600;color:var(--text-muted);background:transparent;border:0;border-radius:8px;cursor:pointer;box-shadow:none;-webkit-tap-highlight-color:transparent}
 .activity-conversation-link.is-compact{justify-content:center;gap:5px;min-width:44px;padding:6px 8px;font-size:.8rem;font-weight:600}
 .activity-conversation-link.is-compact>.icon-svg{width:17px;height:17px}
@@ -3160,10 +3161,16 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 }
 .post-card-shell > details.post-story-card[class*="card-tone-"] {
   background: var(--surface);
-  border-color: transparent;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
+  padding-top: 3px;
 }
 .post-card-shell > details.post-story-card[class*="card-tone-"]:hover { transform: none; }
+.post-story-card > .compact-card-body {
+  border-top: 0;
+  padding: 4px 12px 12px;
+}
 .post-story-card:has([data-post-comment]:active) { transform: none; transition: none; }
 .post-story-card > .post-story-summary {
   display: block;
@@ -3205,6 +3212,22 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   padding: 12px;
   border-top: 1px solid var(--border);
   background: var(--surface);
+}
+.post-card-shell .post-comment-entry {
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.post-card-shell .post-comment-own {
+  background: transparent;
+  border-radius: 0;
+  padding: 10px 0;
+}
+.post-card-shell .post-comment-entry:last-child {
+  border-bottom: 0;
 }
 .post-story-identity {
   display: flex;
@@ -3262,7 +3285,9 @@ details.post-story-card[open] .post-activity-sub {
   overflow: visible;
   text-overflow: clip;
 }
-details.post-story-card[open] .post-summary-tags { display: none; }
+.post-extra-tag { display: none; }
+details.post-story-card[open] .post-extra-tag { display: inline-flex; }
+details.post-story-card[open] .post-extra-count { display: none; }
 @media (max-width: 360px) {
   .post-story-main { gap: 9px; padding: 12px 28px 6px 10px; }
   .post-date-tile { flex-basis: 46px; }
