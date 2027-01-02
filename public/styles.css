@@ -3474,3 +3474,164 @@ details.post-story-card[open] .post-extra-count { display: none; }
 
 .meeting-place-link { color:inherit; text-decoration:underline; text-decoration-color:var(--border); text-underline-offset:3px; }
 .meeting-place-link:hover { color:var(--primary); }
+
+/* Lightweight looping Share Wheel modal */
+.share-sheet { min-width: 0; }
+.share-sheet-head { display: grid; gap: 3px; text-align: center; }
+.share-sheet-head .modal-title { margin: 0; }
+.share-sheet-preview {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.share-sheet-preview-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.share-sheet-preview-url { font-size: 0.76rem; }
+.share-wheel-window {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  padding: 4px 0;
+}
+.share-wheel-window::before,
+.share-wheel-window::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  pointer-events: none;
+  z-index: 2;
+}
+.share-wheel-window::before { left: 0; background: linear-gradient(90deg, var(--surface) 0%, rgba(255,255,255,0) 100%); }
+.share-wheel-window::after { right: 0; background: linear-gradient(270deg, var(--surface) 0%, rgba(255,255,255,0) 100%); }
+.share-wheel-strip {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  cursor: grab;
+  padding: 8px 4px;
+  user-select: none;
+}
+.share-wheel-strip::-webkit-scrollbar { display: none; }
+.share-wheel-strip.is-dragging { cursor: grabbing; }
+.share-wheel-strip .discovery-interest-cycle {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+  flex: 0 0 auto;
+  padding-right: 8px;
+}
+.share-platform-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 14px 8px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 650;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.share-platform-pill.is-centered {
+  transform: scale(1.04);
+  border-color: rgba(45, 90, 61, 0.34);
+  box-shadow: 0 4px 12px rgba(45, 90, 61, 0.12);
+}
+.share-platform-pill:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.share-platform-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--share-color, var(--primary));
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+.share-platform-svg { width: 16px; height: 16px; }
+.share-platform-icon-sm { width: 20px; height: 20px; }
+.share-platform-icon-sm .share-platform-svg { width: 12px; height: 12px; }
+.share-selected-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.share-selected-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 6px 4px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  border: 1px solid rgba(45, 90, 61, 0.22);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.share-selected-remove {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.share-selected-remove:hover,
+.share-selected-remove:focus-visible {
+  background: rgba(45, 90, 61, 0.14);
+  color: var(--text);
+  outline: none;
+}
+.share-fallback-links {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.share-fallback-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.share-fallback-link { text-decoration: none; }
+.share-sheet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-platform-pill { transition: none; }
+  .share-platform-pill.is-centered { transform: none; }
+}

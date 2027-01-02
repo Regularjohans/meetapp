@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v157';
+const CACHE_NAME = 'wannajoin-shell-v158';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -45,6 +45,7 @@ const APP_SHELL_ASSETS = [
   './js/ui/post-comments.js',
   './js/ui/activity-likes.js',
   './js/ui/activity-actions.js',
+  './js/ui/share-sheet.js',
   './js/safety.js',
   './js/store.js',
   './js/demo-store.js',

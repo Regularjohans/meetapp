@@ -4,6 +4,7 @@ import { UNLIMITED_GROUP_SIZE, formatActivitySchedule, getFlexibleTimeMode, isUn
 import { store } from '../store.js';
 import { formatParticipationLabel, isHelpRequest } from '../activity-intent.js';
 import { CANCELLATION_MESSAGE_MAX, isCancelledActivity } from '../activity-cancellation.js';
+import { openShareSheet } from './share-sheet.js';
 
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
 export const CHAT_BUBBLE_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
@@ -263,20 +264,13 @@ export async function shareActivity(activity, ctx) {
   if (!activity?.id) return;
   const shareUrl = buildActivityUrl(activity.id, window.location);
   const shareText = buildShareActivityMessage(activity, formatFriendlyDate);
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: activity.title, text: shareText, url: shareUrl });
-      return;
-    } catch (err) {
-      if (err?.name === 'AbortError') return;
-    }
-  }
-  try {
-    await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-    ctx.showToast('Invite link copied!');
-  } catch {
-    ctx.showToast('Could not copy link.', true);
-  }
+  await openShareSheet({
+    heading: 'Share invite',
+    title: activity.title,
+    text: shareText,
+    url: shareUrl,
+    copyToast: 'Invite link copied!',
+  }, ctx);
 }
 
 export async function sharePost(post, ctx) {
@@ -284,39 +278,25 @@ export async function sharePost(post, ctx) {
   const shareUrl = buildPostUrl(post.id, window.location);
   const snippet = String(post.reflection || post.activity_title || 'Shared an experience').trim().slice(0, 120);
   const shareText = `${[`“${snippet}”`, post.activity_title, post.city].filter(Boolean).join(' · ')} — Wanna Join?`;
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: post.activity_title || 'Wanna Join?', text: shareText, url: shareUrl });
-      return;
-    } catch (err) {
-      if (err?.name === 'AbortError') return;
-    }
-  }
-  try {
-    await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-    ctx.showToast('Post link copied!');
-  } catch {
-    ctx.showToast('Could not copy link.', true);
-  }
+  await openShareSheet({
+    heading: 'Share post',
+    title: post.activity_title || 'Wanna Join?',
+    text: shareText,
+    url: shareUrl,
+    copyToast: 'Post link copied!',
+  }, ctx);
 }
 
 export async function shareApp(ctx) {
   const shareUrl = 'https://regularjohans.github.io/wannajoin/';
   const shareText = 'Find everyday activities nearby or post your own — Wanna join?';
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: 'Wanna Join?', text: shareText, url: shareUrl });
-      return;
-    } catch (err) {
-      if (err?.name === 'AbortError') return;
-    }
-  }
-  try {
-    await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-    ctx.showToast('App link copied!');
-  } catch {
-    ctx.showToast('Could not copy link.', true);
-  }
+  await openShareSheet({
+    heading: 'Share Wanna Join?',
+    title: 'Wanna Join?',
+    text: shareText,
+    url: shareUrl,
+    copyToast: 'App link copied!',
+  }, ctx);
 }
 
 export function renderActivityOwnerActions(activity, userId, { showDelete = true } = {}) {
