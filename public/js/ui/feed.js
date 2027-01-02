@@ -23,18 +23,6 @@ export function getPostDateTile(activityDate) {
   return { top: String(day), bottom: SHORT_MONTHS[month - 1] };
 }
 
-export function buildPlanLikeThisParams(post) {
-  const cats = (Array.isArray(post?.categories) && post.categories.length
-    ? post.categories
-    : (post?.category ? [post.category] : [])).filter(Boolean);
-  const city = String(post?.city || '').trim();
-  return {
-    from: 'feed',
-    prefillCategories: [...cats],
-    ...(city ? { prefillCity: city } : {}),
-  };
-}
-
 export async function renderFeed(container, ctx) {
   // Capture the read cutoff before loading the posts; a later publication stays unread.
   const notices = await store.listNotifications().catch(() => []);
@@ -200,10 +188,6 @@ export async function renderFeed(container, ctx) {
     const shell = card.closest('[data-post-shell]') || card;
     const menu = shell.querySelector('.post-options-menu');
     card.querySelector('[data-reload-post]')?.addEventListener('click', () => ctx.navigate('feed', { postId: post.id }));
-    shell.querySelector('[data-plan-like-this]')?.addEventListener('click', () => {
-      if (menu) menu.open = false;
-      ctx.navigate('post', buildPlanLikeThisParams(post));
-    });
     const likeBtn = shell.querySelector('[data-like-post]');
     if (likeBtn) bindPostLike(likeBtn, post, user, ctx);
     const editForm = card.querySelector('[data-edit-post-form]');
@@ -356,14 +340,12 @@ function renderPublishedMoment(m, currentUserId) {
             ${cats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}
           </div>` : ''}
         </div>
-        <details class="post-options-menu">
+        ${isOwner || currentUserId ? `<details class="post-options-menu">
           <summary aria-label="Post options">•••</summary>
           <div class="post-options-list" data-post-actions>
-            <button type="button" class="btn btn-ghost btn-sm" data-plan-like-this="${id}">Plan one like this</button>
-            <button type="button" class="btn btn-ghost btn-sm inline-icon-btn" data-share-post="${id}">${SHARE_ICON}<span>Share</span></button>
-            ${isOwner ? renderAuthorActions(m) : currentUserId ? `<button type="button" class="btn btn-ghost btn-sm report-action-link" data-mod-moment="${id}">Report / Block</button>` : ''}
+            ${isOwner ? renderAuthorActions(m) : `<button type="button" class="btn btn-ghost btn-sm report-action-link" data-mod-moment="${id}">Report / Block</button>`}
           </div>
-        </details>
+        </details>` : ''}
       </div>
       ${isOwner ? `<div class="post-edit-wrap hidden" data-post-edit-wrap>${renderPostEditor(m)}${renderPostError()}</div>` : ''}
       <div class="post-card-footer">
@@ -374,6 +356,7 @@ function renderPublishedMoment(m, currentUserId) {
             : commentCount > 0
               ? `<span class="post-comment-pill" aria-label="${commentCount} comment${commentCount === 1 ? '' : 's'}">${CHAT_BUBBLE_ICON}<span>Comments</span><span>${commentCount}</span></span>`
               : ''}
+          <button type="button" class="activity-conversation-link post-share-btn" data-share-post="${id}" aria-label="Share post">${SHARE_ICON}<span>Share</span></button>
           ${renderPostLike(m)}
         </div>
       </div>
