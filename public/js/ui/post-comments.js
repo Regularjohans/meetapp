@@ -40,7 +40,12 @@ export function bindPostComments(card, post, user, ctx) {
   const current = () => card.isConnected && panel.isConnected;
   const syncToggleLabel = () => {
     const count = rows.length;
-    toggle.textContent = count ? `Comment · ${count}` : 'Comment';
+    const countEl = toggle.querySelector('[data-post-comment-count]');
+    if (countEl) {
+      countEl.textContent = String(count);
+    } else {
+      toggle.textContent = count ? `Comment · ${count}` : 'Comment';
+    }
   };
   const syncComposerHeight = () => {
     composer.style.height = 'auto';
@@ -164,7 +169,9 @@ export function bindPostComments(card, post, user, ctx) {
   }
   earlier.onclick = () => loadComments(true);
   panel.querySelector('[data-comments-retry]').onclick = () => loadComments();
-  toggle.onclick = () => {
+  toggle.onclick = (event) => {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
     const open = toggle.getAttribute('aria-expanded') !== 'true';
     toggle.setAttribute('aria-expanded', String(open)); panel.classList.toggle('hidden', !open);
     if (open) loadComments();

@@ -6,15 +6,19 @@ import { formatParticipationLabel, isHelpRequest } from '../activity-intent.js';
 import { CANCELLATION_MESSAGE_MAX, isCancelledActivity } from '../activity-cancellation.js';
 
 export const SHARE_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg>';
+export const CHAT_BUBBLE_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 export const MAP_PIN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
 export const CALENDAR_PLUS_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>';
 export const REPEAT_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
 
-export function renderActivityConversationLink(activity) {
+export function renderActivityConversationLink(activity, { compact = false } = {}) {
   const id = escapeHtml(activity.id);
   const count = Math.max(0, Number(activity.comment_count) || 0);
+  if (compact) {
+    return `<button type="button" class="activity-conversation-link is-compact" data-comments="${id}" data-inline-comments="${id}" data-compact-comments="true" aria-expanded="false" aria-controls="inline-comments-${id}" aria-label="Comments for ${escapeHtml(activity.title)}">${CHAT_BUBBLE_ICON}<span class="conversation-count" data-conversation-count>${count}</span><span class="conversation-unread hidden" data-conversation-unread="${id}"></span></button>`;
+  }
   return `<button type="button" class="activity-conversation-link" data-comments="${id}" data-inline-comments="${id}" aria-expanded="false" aria-controls="inline-comments-${id}" aria-label="Comments for ${escapeHtml(activity.title)}">
-    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    ${CHAT_BUBBLE_ICON}
     <span>Comments</span><span class="conversation-count" data-conversation-count>${count || ''}</span>
     <span class="conversation-unread hidden" data-conversation-unread="${id}"></span>
   </button>`;

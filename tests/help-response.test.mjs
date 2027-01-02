@@ -198,6 +198,19 @@ test('compact comment controls identify a hidden same-card panel and preserve es
   assert.doesNotMatch(toggle + panel, /<run>|<one>|Plan together here/);
 });
 
+test('compact activity comment button uses icon plus numeric count without repeated Comments text', () => {
+  const zero = renderActivityConversationLink({ id: 'a1', title: 'Park walk', comment_count: 0 }, { compact: true });
+  assert.match(zero, /data-compact-comments="true"/);
+  assert.match(zero, /class="activity-conversation-link is-compact"/);
+  assert.match(zero, /aria-label="Comments for Park walk"/);
+  assert.match(zero, /data-conversation-count>0</);
+  assert.doesNotMatch(zero, />Comments</);
+
+  const four = renderActivityConversationLink({ id: 'a2', title: 'Sauna', comment_count: 4 }, { compact: true });
+  assert.match(four, /data-conversation-count>4</);
+  assert.doesNotMatch(four, />Comments</);
+});
+
 test('collapsed and expanded meetup cards retain the same single inline conversation affordance', () => {
   for (const expanded of [false, true]) {
     for (const help of [false, true]) {

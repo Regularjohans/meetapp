@@ -217,3 +217,16 @@ test('reopening the already open thread does not fetch again and explicit focus 
   assert.equal(f.cards[0].composer.focused, 1);
   f.controls.cleanup();
 });
+
+test('compact inline comment buttons keep numeric 0 visible when empty', async () => {
+  const f = fixture();
+  f.cards[0].button.dataset.compactComments = 'true';
+  f.cards[0].click();
+  f.requests[0].ctx.onCommentCountChange({ loaded: 0, hasEarlier: false });
+  assert.equal(f.cards[0].label.textContent, '0');
+  f.requests[0].ctx.onCommentCountChange({ loaded: 3, hasEarlier: false });
+  assert.equal(f.cards[0].label.textContent, '3');
+  f.requests[0].resolve();
+  await setImmediate();
+  f.controls.cleanup();
+});

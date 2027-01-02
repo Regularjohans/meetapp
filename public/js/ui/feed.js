@@ -3,11 +3,36 @@ import { store } from '../store.js';
 import { getCardToneMeta, getCategoryTone } from '../categories.js';
 import { openModerationModal } from './moderation-modal.js';
 import { bindPostComments } from './post-comments.js';
-import { SHARE_ICON, renderAvatar, sharePost } from './activity-actions.js';
+import { CHAT_BUBBLE_ICON, SHARE_ICON, renderAvatar, sharePost } from './activity-actions.js';
 import { getAreaFilter, matchesAreaFilter, describeAreaFilter } from '../distance-filter.js';
 
 const PEN_ICON = '<svg class="icon-svg icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-const CHAT_BUBBLE_ICON = '<svg class="icon-svg icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function getPostDateTile(activityDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(activityDate || '').trim());
+  if (!match) return { top: 'Post', bottom: '·' };
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dt = new Date(year, month - 1, day);
+  if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) {
+    return { top: 'Post', bottom: '·' };
+  }
+  return { top: String(day), bottom: SHORT_MONTHS[month - 1] };
+}
+
+export function buildPlanLikeThisParams(post) {
+  const cats = (Array.isArray(post?.categories) && post.categories.length
+    ? post.categories
+    : (post?.category ? [post.category] : [])).filter(Boolean);
+  const city = String(post?.city || '').trim();
+  return {
+    from: 'feed',
+    prefillCategories: [...cats],
+    ...(city ? { prefillCity: city } : {}),
+  };
+}
 
 export async function renderFeed(container, ctx) {
   // Capture the read cutoff before loading the posts; a later publication stays unread.
@@ -171,14 +196,18 @@ export async function renderFeed(container, ctx) {
 
   for (const post of published) {
     const card = [...container.querySelectorAll('[data-post-id]')].find(el => el.dataset.postId === post.id);
+    const shell = card.closest('[data-post-shell]') || card;
     card.querySelector('[data-reload-post]')?.addEventListener('click', () => ctx.navigate('feed', { postId: post.id }));
+    shell.querySelector('[data-plan-like-this]')?.addEventListener('click', () => {
+      ctx.navigate('post', buildPlanLikeThisParams(post));
+    });
     const editForm = card.querySelector('[data-edit-post-form]');
     const editButton = card.querySelector('[data-edit-post]');
     if (editForm) {
       const toggleEditor = editing => {
         editForm.classList.toggle('hidden', !editing);
         card.querySelector('[data-post-actions]')?.classList.toggle('hidden', editing);
-        card.querySelector('[data-post-comment-area]')?.classList.toggle('hidden', editing);
+        shell.querySelector('[data-post-comment-area]')?.classList.toggle('hidden', editing);
         if (editing) editForm.elements.reflection.focus();
       };
       editButton.onclick = () => toggleEditor(true);
@@ -191,7 +220,7 @@ export async function renderFeed(container, ctx) {
         if (editForm.checkValidity()) saveEdit(post, editForm.elements.reflection.value);
       };
     }
-    if (user) bindPostComments(card, post, user, ctx);
+    if (user) bindPostComments(shell, post, user, ctx);
   }
 
   container.querySelectorAll('[data-share-post]').forEach(btn => {
@@ -246,7 +275,7 @@ export async function renderFeed(container, ctx) {
           if (dialog.isConnected) ctx.closeModal();
           // Navigation may have replaced this card while the request was pending.
           if (!card.isConnected) return;
-          card.remove();
+          (card.closest('[data-post-shell]') || card).remove();
           const list = container.querySelector('#published-posts');
           if (list && !list.children.length) {
             list.innerHTML = `<div class="card empty-state stack-md"><p class="compact-copy">No posts yet. Join an activity, then share your experience.</p><button type="button" class="btn btn-primary" id="feed-empty-explore">Browse activities</button></div>`;
@@ -294,47 +323,54 @@ export async function renderFeed(container, ctx) {
 
 function renderPublishedMoment(m, currentUserId, expanded) {
   const isOwner = currentUserId && m.author_id === currentUserId;
-  const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta({ category: m.category, categories: m.categories });
+  const { primaryTone } = getCardToneMeta({ category: m.category, categories: m.categories });
   const cats = (Array.isArray(m.categories) && m.categories.length ? m.categories : [m.category || 'Other']).filter(Boolean);
   const authorName = m.author_name || 'Member';
   const dateLabel = m.activity_date ? formatFriendlyDate(m.activity_date) : '';
   const activitySub = [m.activity_title, m.city].filter(Boolean).join(' · ');
   const previewCats = cats.slice(0, 2);
   const extraCatCount = Math.max(0, cats.length - 2);
-  const commentCount = Number(m.comment_count || 0);
+  const commentCount = Math.max(0, Number(m.comment_count || 0));
+  const dateTile = getPostDateTile(m.activity_date);
   return `
-    <details class="card compact-card post-story-card card-tone-${primaryTone}" data-post-id="${escapeHtml(m.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
-      <summary class="compact-card-summary post-story-summary">
-        <div class="post-story-header">
-          ${renderAvatar(authorName, 'sm')}
-          <div class="post-story-identity">
-            <div class="post-author-row">
-              <span class="post-author-name">${escapeHtml(authorName)}</span>
-              ${dateLabel ? `<span class="post-date-sep">· ${escapeHtml(dateLabel)}</span>` : ''}
+    <article class="conversation-card post-card-shell" data-post-shell="${escapeHtml(m.id)}">
+      <details class="card compact-card post-story-card card-tone-${primaryTone}" data-post-id="${escapeHtml(m.id)}" ${expanded ? 'open' : ''}>
+        <summary class="compact-card-summary post-story-summary">
+          <div class="post-story-main">
+            <div class="booking-time post-date-tile tone-${primaryTone}" aria-hidden="true">
+              <span class="booking-time-start">${escapeHtml(dateTile.top)}</span>
+              <span class="booking-time-end">${escapeHtml(dateTile.bottom)}</span>
             </div>
-            ${activitySub ? `<div class="post-activity-sub">${escapeHtml(activitySub)}</div>` : ''}
+            <div class="post-story-body">
+              <p class="moment-quote post-story-quote">${escapeHtml(m.reflection || m.activity_title)}</p>
+              ${activitySub ? `<div class="post-activity-sub">${escapeHtml(activitySub)}</div>` : ''}
+              ${previewCats.length ? `<div class="row-wrap post-summary-tags" style="gap:4px;">
+                ${previewCats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}
+                ${extraCatCount > 0 ? `<span class="card-more-tags">+${extraCatCount}</span>` : ''}
+              </div>` : ''}
+            </div>
           </div>
+          <div class="post-card-footer">
+            <span class="discovery-host">${renderAvatar(authorName, 'xs')}<strong>${escapeHtml(authorName)}</strong>${dateLabel ? `<span class="post-date-sep">· ${escapeHtml(dateLabel)}</span>` : ''}</span>
+            ${currentUserId
+              ? `<button type="button" class="activity-conversation-link is-compact" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}" aria-label="Comments for ${escapeHtml(m.activity_title || authorName)}">${CHAT_BUBBLE_ICON}<span class="conversation-count" data-post-comment-count>${commentCount}</span></button>`
+              : commentCount > 0
+                ? `<span class="post-comment-pill" aria-label="${commentCount} comment${commentCount === 1 ? '' : 's'}">${CHAT_BUBBLE_ICON}<span>${commentCount}</span></span>`
+                : ''}
+          </div>
+        </summary>
+        <div class="compact-card-body stack-sm">
+          ${cats.length ? `<div class="row-wrap card-tags">${cats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}</div>` : ''}
+          <div class="post-actions" data-post-actions>
+            <button type="button" class="btn btn-outline btn-sm" data-plan-like-this="${escapeHtml(m.id)}">Plan one like this</button>
+            <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-post="${escapeHtml(m.id)}">${SHARE_ICON}<span>Share</span></button>
+            ${isOwner ? renderAuthorActions(m) : currentUserId ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>` : ''}
+          </div>
+          ${isOwner ? `${renderPostEditor(m)}${renderPostError()}` : ''}
         </div>
-        <p class="moment-quote post-story-quote">${escapeHtml(m.reflection || m.activity_title)}</p>
-        ${previewCats.length || commentCount > 0 ? `<div class="post-summary-footer">
-          <div class="row-wrap" style="gap:4px;">
-            ${previewCats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}
-            ${extraCatCount > 0 ? `<span class="card-more-tags">+${extraCatCount}</span>` : ''}
-          </div>
-          ${commentCount > 0 ? `<span class="post-comment-pill" aria-label="${commentCount} comment${commentCount === 1 ? '' : 's'}">${CHAT_BUBBLE_ICON}<span>${commentCount}</span></span>` : ''}
-        </div>` : ''}
-      </summary>
-      <div class="compact-card-body stack-sm">
-      ${cats.length ? `<div class="row-wrap card-tags">${cats.map(cat => `<span class="pill pill-xs tone-${getCategoryTone(cat)}">${escapeHtml(cat)}</span>`).join('')}</div>` : ''}
-      <div class="post-actions" data-post-actions>
-        ${currentUserId ? `<button type="button" class="btn btn-outline btn-sm" data-post-comment aria-expanded="false" aria-controls="post-comments-${escapeHtml(m.id)}">Comment${commentCount ? ` · ${commentCount}` : ''}</button>` : ''}
-        <button type="button" class="btn btn-outline btn-sm inline-icon-btn" data-share-post="${escapeHtml(m.id)}">${SHARE_ICON}<span>Share</span></button>
-        ${isOwner ? renderAuthorActions(m) : currentUserId ? `<button type="button" class="btn-link" data-mod-moment="${escapeHtml(m.id)}">Report / Block</button>` : ''}
-      </div>
-      ${isOwner ? `${renderPostEditor(m)}${renderPostError()}` : ''}
-      ${currentUserId ? `<div data-post-comment-area><section class="post-comments stack-sm hidden" id="post-comments-${escapeHtml(m.id)}" aria-label="Comments" data-post-comments></section></div>` : ''}
-      </div>
-    </details>
+      </details>
+      ${currentUserId ? `<div data-post-comment-area><section class="inline-comments-panel post-comments stack-sm hidden" id="post-comments-${escapeHtml(m.id)}" aria-label="Comments" data-post-comments></section></div>` : ''}
+    </article>
   `;
 }
 

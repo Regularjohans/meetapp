@@ -43,7 +43,7 @@ export function bindInlineActivityComments(container, activities, ctx, { from = 
           const count = hasEarlier ? Math.max(loaded, Number(activity.comment_count) || 0) : loaded;
           activity.comment_count = count;
           const label = button.querySelector('[data-conversation-count]');
-          if (label) label.textContent = count ? String(count) : '';
+          if (label) label.textContent = button.dataset.compactComments === 'true' ? String(count) : (count ? String(count) : '');
         },
       }, { inline: true, activity });
     } catch (error) {
