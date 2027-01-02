@@ -4,7 +4,7 @@ import { activityStart, formatActivitySchedule, formatStartsSoon, getActivityTim
 import { isCancelledActivity, renderCancellationNotice } from '../../js/activity-cancellation.js';
 import { getActivityIntentLabels } from '../../js/activity-intent.js';
 import { getDemoGPS, requestLiveGPS } from '../../js/safety.js';
-import { SHARE_ICON, buildMapsUrl, downloadActivityIcs, renderAvatar, shareActivity } from '../../js/ui/activity-actions.js';
+import { SHARE_ICON, buildHostAgainParams, buildMapsUrl, downloadActivityIcs, renderAvatar, shareActivity } from '../../js/ui/activity-actions.js';
 import { openActivitySheet } from './explore.js';
 
 let activeTab = 'upcoming';
@@ -104,7 +104,7 @@ export async function renderMeetups(container, ctx) {
           </div>
         </button>
         ${canPost || existingPost || isHost ? `<div class="ag-card-footer">
-          <span class="hint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isPast && isHost && !canPost ? 'Host another anytime' : ''}</span>
+          <span>${isPast && isHost ? `<button type="button" class="btn-link" style="font-size:0.74rem;padding:0;" data-host-again="${escapeHtml(a.id)}">Host again →</button>` : ''}</span>
           <div class="ag-footer-actions">
             ${canPost ? `<button type="button" class="btn btn-soft btn-xs" data-write-post="${escapeHtml(a.id)}">Share how it went</button>` : ''}
             ${existingPost ? `<button type="button" class="btn btn-outline btn-xs" data-view-posts="1">View post</button>` : ''}
@@ -181,6 +181,12 @@ export async function renderMeetups(container, ctx) {
       btn.onclick = () => {
         const a = activities.find(x => x.id === btn.dataset.writePost);
         if (a) ctx.navigate('posts', { composeActivityId: a.id });
+      };
+    });
+    container.querySelectorAll('[data-host-again]').forEach(btn => {
+      btn.onclick = () => {
+        const a = activities.find(x => x.id === btn.dataset.hostAgain);
+        if (a) ctx.navigate('create', buildHostAgainParams(a));
       };
     });
   };

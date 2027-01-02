@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../js/constants.js';
+import { getCategoryTone, searchCategories } from '../../js/categories.js';
 import { renderAvatar, shareApp, SHARE_ICON } from '../../js/ui/activity-actions.js';
 
 export async function renderProfile(container, ctx) {
@@ -86,8 +87,8 @@ export async function renderProfile(container, ctx) {
     </div>
 
     <a class="ag-version-card" href="../">
-      <span>← Compare with Johan’s saved v162</span>
-      <span>Open</span>
+      <span>Best of Both · Open saved v162</span>
+      <span>Switch →</span>
     </a>
 
     <details class="ag-surface-card ag-disclosure">
@@ -109,6 +110,12 @@ export async function renderProfile(container, ctx) {
       <form id="ag-pr-notif" class="stack-sm">
         <label class="ag-toggle-row"><span>All notifications</span><span class="ag-switch"><input id="ag-n-all" type="checkbox"${prefs.enabled ? ' checked' : ''} /><span></span></span></label>
         <label class="ag-toggle-row"><span>New activities</span><span class="ag-switch"><input id="ag-n-act" type="checkbox"${prefs.new_activities ? ' checked' : ''} /><span></span></span></label>
+        <div class="field">
+          <label class="label" for="ag-n-cat-q">Activity alert categories <span class="hint">(empty = all)</span></label>
+          <div class="row-wrap" id="ag-n-cat-sel"></div>
+          <input id="ag-n-cat-q" class="input" type="search" placeholder="Filter alerts by category…" />
+          <div class="row-wrap" id="ag-n-cat-res"></div>
+        </div>
         <label class="ag-toggle-row"><span>New posts</span><span class="ag-switch"><input id="ag-n-post" type="checkbox"${prefs.new_posts ? ' checked' : ''} /><span></span></span></label>
         <button type="submit" class="btn btn-primary btn-sm">Save preferences</button>
       </form>
@@ -155,6 +162,23 @@ export async function renderProfile(container, ctx) {
       renderProfile(container, ctx);
     } catch (err) { ctx.showToast(err.message || 'Could not save profile.', true); }
   };
+  const notifCats = new Set(Array.isArray(prefs?.activity_categories) ? prefs.activity_categories : []);
+  const paintNotifCats = (q = '') => {
+    const selEl = container.querySelector('#ag-n-cat-sel');
+    const resEl = container.querySelector('#ag-n-cat-res');
+    if (!selEl || !resEl) return;
+    selEl.innerHTML = [...notifCats].map(c => `<button type="button" class="pill pill-xs pill-btn tone-${getCategoryTone(c)}" data-nrm="${escapeHtml(c)}">${escapeHtml(c)} ×</button>`).join('');
+    selEl.querySelectorAll('[data-nrm]').forEach(btn => {
+      btn.onclick = () => { notifCats.delete(btn.dataset.nrm); paintNotifCats(container.querySelector('#ag-n-cat-q')?.value || ''); };
+    });
+    const hits = searchCategories(q).filter(c => !notifCats.has(c)).slice(0, q ? 10 : 6);
+    resEl.innerHTML = hits.map(c => `<button type="button" class="pill pill-xs pill-btn tone-${getCategoryTone(c)}" data-nadd="${escapeHtml(c)}">+ ${escapeHtml(c)}</button>`).join('');
+    resEl.querySelectorAll('[data-nadd]').forEach(btn => {
+      btn.onclick = () => { notifCats.add(btn.dataset.nadd); paintNotifCats(container.querySelector('#ag-n-cat-q')?.value || ''); };
+    });
+  };
+  paintNotifCats();
+  container.querySelector('#ag-n-cat-q')?.addEventListener('input', (e) => paintNotifCats(e.target.value));
   container.querySelector('#ag-pr-notif')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -163,6 +187,7 @@ export async function renderProfile(container, ctx) {
         enabled: container.querySelector('#ag-n-all').checked,
         new_activities: container.querySelector('#ag-n-act').checked,
         new_posts: container.querySelector('#ag-n-post').checked,
+        activity_categories: [...notifCats],
       });
       ctx.showToast('Preferences saved.');
     } catch (err) { ctx.showToast(err.message || 'Could not save.', true); }
@@ -180,10 +205,25 @@ export async function renderProfile(container, ctx) {
     ctx.refreshHeader();
     renderProfile(container, ctx);
   });
-  container.querySelector('#ag-pr-delete')?.addEventListener('click', async () => {
-    if (!window.confirm('Permanently delete your Wanna Join? account and all your data?')) return;
-    try { await api.deleteAccount(); ctx.showToast('Account deleted.'); ctx.refreshHeader(); renderProfile(container, ctx); }
-    catch (err) { ctx.showToast(err.message || 'Could not delete account.', true); }
+  container.querySelector('#ag-pr-delete')?.addEventListener('click', () => {
+    const bodyEl = ctx.openSheet('Delete account?', `
+      <p class="hint">This permanently removes your Wanna Join? account, activities, posts, and comments. Your Google or Apple account is not affected.</p>
+      <div class="row-between">
+        <button type="button" class="btn btn-outline btn-sm" id="ag-da-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="ag-da-confirm">Delete permanently</button>
+      </div>
+    `);
+    bodyEl.querySelector('#ag-da-cancel').onclick = () => ctx.closeSheet();
+    bodyEl.querySelector('#ag-da-confirm').onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        await api.deleteAccount();
+        ctx.closeSheet();
+        ctx.showToast('Account deleted.');
+        ctx.refreshHeader();
+        renderProfile(container, ctx);
+      } catch (err) { ctx.showToast(err.message || 'Could not delete account.', true); e.currentTarget.disabled = false; }
+    };
   });
 }
 

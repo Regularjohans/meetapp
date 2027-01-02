@@ -161,13 +161,25 @@ export async function renderPosts(container, ctx) {
     };
   });
   container.querySelectorAll('[data-del-post]').forEach(btn => {
-    btn.onclick = async () => {
-      if (!window.confirm('Delete this post for everyone?')) return;
-      try {
-        await api.deletePublicMoment(btn.dataset.delPost);
-        ctx.showToast('Post deleted.');
-        renderPosts(container, ctx);
-      } catch (err) { ctx.showToast(err.message || 'Could not delete post.', true); }
+    btn.onclick = () => {
+      const postId = btn.dataset.delPost;
+      const bodyEl = ctx.openSheet('Delete post?', `
+        <p class="hint">This deletes the post for everyone.</p>
+        <div class="row-between">
+          <button type="button" class="btn btn-outline btn-sm" id="ag-dp-cancel">Cancel</button>
+          <button type="button" class="btn btn-danger btn-sm" id="ag-dp-confirm">Delete post</button>
+        </div>
+      `);
+      bodyEl.querySelector('#ag-dp-cancel').onclick = () => ctx.closeSheet();
+      bodyEl.querySelector('#ag-dp-confirm').onclick = async (e) => {
+        e.currentTarget.disabled = true;
+        try {
+          await api.deletePublicMoment(postId);
+          ctx.closeSheet();
+          ctx.showToast('Post deleted.');
+          renderPosts(container, ctx);
+        } catch (err) { ctx.showToast(err.message || 'Could not delete post.', true); }
+      };
     };
   });
 
@@ -187,7 +199,7 @@ export async function renderPosts(container, ctx) {
             <p class="ag-comment-body">${escapeHtml(c.body || '')}</p>
             <div class="ag-comment-foot">
               <button type="button" class="comment-like-btn${c.liked_by_me ? ' is-liked' : ''}" data-plike="${escapeHtml(c.id)}" aria-pressed="${Boolean(c.liked_by_me)}">${renderHeartSvg(`pcomment:${c.id}`, Boolean(c.liked_by_me), { className: 'comment-heart' })}<span>${c.like_count || ''}</span></button>
-              ${user && c.author_id === user.id ? `<button type="button" class="ag-foot-btn is-report" data-pdel="${escapeHtml(c.id)}">Delete</button>` : ''}
+              ${user && c.author_id === user.id ? `<button type="button" class="ag-foot-btn is-report" data-pdel="${escapeHtml(c.id)}">Delete</button>` : user ? `<button type="button" class="ag-foot-btn is-report" data-preport="${escapeHtml(c.id)}">Report</button>` : ''}
             </div>
           </div>`;
           }).join('') : '<p class="hint">No comments yet.</p>'}
@@ -215,6 +227,14 @@ export async function renderPosts(container, ctx) {
         btn.onclick = async () => {
           await api.deletePostComment(btn.dataset.pdel);
           loadPostComments(postId, panel);
+        };
+      });
+      panel.querySelectorAll('[data-preport]').forEach(btn => {
+        btn.onclick = () => {
+          const c = rows.find(x => x.id === btn.dataset.preport);
+          if (!c) return;
+          const cName = c.display_name || c.author?.display_name || c.author_name || 'Member';
+          openModerationModal(ctx, { targetType: 'post_comment', targetId: c.id, targetLabel: 'comment', authorId: c.author_id, authorName: cName, onDone: () => loadPostComments(postId, panel) });
         };
       });
       panel.querySelector('[data-pform]')?.addEventListener('submit', async (e) => {

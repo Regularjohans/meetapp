@@ -32,6 +32,7 @@ let currentParams = {};
 let navSeq = 0;
 let toastTimer = null;
 let lastFocusEl = null;
+let activeOnClose = null;
 
 function activeApi() {
   return previewActive && previewStore ? previewStore : store;
@@ -56,6 +57,9 @@ function showToast(message, isDanger = false) {
 }
 
 function closeSheet() {
+  const fn = activeOnClose;
+  activeOnClose = null;
+  try { fn?.(); } catch {}
   sheetRoot.innerHTML = '';
   document.body.style.overflow = '';
   if (lastFocusEl && typeof lastFocusEl.focus === 'function') {
@@ -64,7 +68,13 @@ function closeSheet() {
   lastFocusEl = null;
 }
 
-function openSheet(title, bodyHtml, { onMount } = {}) {
+function openSheet(title, bodyHtml, { onMount, onClose } = {}) {
+  if (activeOnClose) {
+    const prev = activeOnClose;
+    activeOnClose = null;
+    try { prev(); } catch {}
+  }
+  activeOnClose = onClose || null;
   if (!lastFocusEl) lastFocusEl = document.activeElement;
   sheetRoot.innerHTML = `<div class="ag-sheet-backdrop" role="dialog" aria-modal="true" aria-label="${escapeHtml(title || 'Details')}">
     <div class="ag-sheet">

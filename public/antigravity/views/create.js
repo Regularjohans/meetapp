@@ -3,12 +3,12 @@ import { getCardToneMeta, getCategoryTone, searchCategories } from '../../js/cat
 import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, UNLIMITED_GROUP_SIZE, defaultMeetupSlot, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isUnlimitedGroupSize } from '../../js/activity-order.js';
 import { HELP_REQUEST_TAG, isHelpRequest, visibleActivityCategories, withHelpRequest } from '../../js/activity-intent.js';
 import { calculateDurationMinutes, calculateEndTime, formatMeetupTime } from '../../js/time-values.js';
+import { renderTimeControls, mountTimeControls } from '../../js/ui/time-controls.js';
 import { attachAddressAutocomplete } from '../../js/address-search.js';
 import { chooseMeetingPoint } from '../../js/ui/meeting-map.js';
 import { shareActivity } from '../../js/ui/activity-actions.js';
 
 const STARTER_IDEAS = ['Walk', 'Coffee', 'Board games', 'Football', 'Study', 'Cinema', 'Help moving'];
-const DURATIONS = [30, 45, 60, 90, 120, 180, 240, 360];
 
 let abortCtrl = null;
 
@@ -53,13 +53,21 @@ export async function renderCreate(container, ctx) {
   let city = existing?.city || ctx.params?.prefillCity || profile?.home_city || 'Oslo';
   let meetingSpot = existing?.meeting_spot || ctx.params?.prefillSpot || '';
   let date = existing?.activity_date || ctx.params?.prefillDate || slot.date;
-  let start = String(existing?.start_time || slot.start).slice(0, 5);
-  let duration = existing ? (calculateDurationMinutes(minutes(start), minutes(String(existing.end_time || '').slice(0, 5))) ?? 90) : 90;
-  let whenTab = existing && getFlexibleTimeMode(existing) ? 'flex' : 'exact';
-  let flexWindow = (existing && getFlexibleTimeMode(existing)) || 'weekend';
+  let start = String(existing?.start_time || ctx.params?.prefillStart || slot.start).slice(0, 5);
+  const prefillEnd = existing?.end_time
+    ? String(existing.end_time).slice(0, 5)
+    : ctx.params?.prefillEnd
+      ? String(ctx.params.prefillEnd).slice(0, 5)
+      : ctx.params?.prefillStart
+        ? calculateEndTime(minutes(start), 90).endTime
+        : slot.end;
+  let duration = calculateDurationMinutes(minutes(start), minutes(prefillEnd)) ?? 90;
+  let whenTab = (existing ? getFlexibleTimeMode(existing) : ctx.params?.prefillFlexWindow) ? 'flex' : 'exact';
+  let flexWindow = (existing ? getFlexibleTimeMode(existing) : ctx.params?.prefillFlexWindow) || 'weekend';
   let selectedCats = new Set(existing ? visibleActivityCategories(existing) : (ctx.params?.prefillCategories || []));
-  let limitGroup = existing ? !isUnlimitedGroupSize(existing.max_people) : false;
-  let maxPeople = existing && !isUnlimitedGroupSize(existing.max_people) ? Number(existing.max_people) : 4;
+  const rawMax = existing?.max_people ?? ctx.params?.prefillMaxPeople ?? null;
+  let limitGroup = rawMax != null && !isUnlimitedGroupSize(rawMax);
+  let maxPeople = limitGroup ? Number(rawMax) : 4;
   let pin = existing?.meeting_lat != null && existing?.meeting_lng != null ? { lat: Number(existing.meeting_lat), lng: Number(existing.meeting_lng) } : null;
 
   const endInfo = () => calculateEndTime(minutes(start), duration);
@@ -132,15 +140,11 @@ export async function renderCreate(container, ctx) {
             <button type="button" class="ag-chip" data-qdate="${today}">Today</button>
             <button type="button" class="ag-chip" data-qdate="${tomorrow}">Tomorrow</button>
           </div>
-          <div style="display:grid;grid-template-columns:1.2fr 0.9fr;gap:8px;">
-            <input id="ag-c-date" class="input" type="date" value="${escapeHtml(date)}" required />
-            <input id="ag-c-start" class="input tabular" type="time" value="${escapeHtml(start)}" required />
-          </div>
+          <input id="ag-c-date" class="input" type="date" value="${escapeHtml(date)}" required />
+          ${renderTimeControls({ start, duration })}
           <div class="row-between">
             <span class="hint" id="ag-c-end-hint"></span>
-            <select id="ag-c-dur" class="select" style="width:auto;min-width:110px;">
-              ${DURATIONS.map(d => `<option value="${d}"${d === duration ? ' selected' : ''}>${d >= 60 ? `${d / 60}h` : `${d}m`}</option>`).join('')}
-            </select>
+            <span class="hint" style="font-size:0.72rem;">Scroll digits or tap to type</span>
           </div>
         </div>
         <div id="ag-c-flex" class="row-wrap${whenTab === 'exact' ? ' hidden' : ''}">
@@ -188,6 +192,7 @@ export async function renderCreate(container, ctx) {
       </div>
 
       <p id="ag-c-error" class="hint card-danger hidden" role="alert"></p>
+      <button type="button" class="btn btn-outline btn-sm hidden" id="ag-c-reload">Reload latest version</button>
       <button type="submit" class="btn btn-primary btn-full" id="ag-c-submit">${existing ? 'Save changes' : 'Publish plan'}</button>
     </form>
   `;
@@ -200,6 +205,16 @@ export async function renderCreate(container, ctx) {
       hintEl.textContent = e.endTime ? `Ends at ${e.endTime}${e.nextDay ? ' (next day)' : ''}` : 'Choose a valid time';
     }
   };
+  const timeControls = mountTimeControls(container, {
+    signal,
+    onChange(result) {
+      if (result.startMinutes !== null) start = formatMeetupTime(result.startMinutes);
+      if (result.durationMinutes !== null) duration = result.durationMinutes;
+      updatePreview();
+    },
+  });
+  timeControls.setEnabled(whenTab === 'exact');
+  timeControls.sync();
 
   const paintCats = (q = '') => {
     const selWrap = container.querySelector('#ag-c-selected');
@@ -246,8 +261,6 @@ export async function renderCreate(container, ctx) {
   container.querySelector('#ag-c-city').oninput = (e) => { city = e.target.value; updatePreview(); };
   container.querySelector('#ag-c-spot').oninput = (e) => { meetingSpot = e.target.value; updatePreview(); };
   container.querySelector('#ag-c-date').oninput = (e) => { date = e.target.value; updatePreview(); };
-  container.querySelector('#ag-c-start').oninput = (e) => { start = e.target.value; updatePreview(); };
-  container.querySelector('#ag-c-dur').onchange = (e) => { duration = Number(e.target.value) || 60; updatePreview(); };
   container.querySelectorAll('[data-qdate]').forEach(btn => {
     btn.onclick = () => { date = btn.dataset.qdate; container.querySelector('#ag-c-date').value = date; updatePreview(); };
   });
@@ -257,9 +270,11 @@ export async function renderCreate(container, ctx) {
       container.querySelectorAll('[data-when]').forEach(b => b.classList.toggle('is-active', b.dataset.when === whenTab));
       container.querySelector('#ag-c-exact').classList.toggle('hidden', whenTab !== 'exact');
       container.querySelector('#ag-c-flex').classList.toggle('hidden', whenTab !== 'flex');
+      timeControls.setEnabled(whenTab === 'exact');
       updatePreview();
     };
   });
+  container.querySelector('#ag-c-reload').onclick = () => ctx.navigate('create', { activityId: editingId });
   container.querySelectorAll('[data-flex]').forEach(btn => {
     btn.onclick = () => {
       flexWindow = btn.dataset.flex;
@@ -310,8 +325,11 @@ export async function renderCreate(container, ctx) {
   container.querySelector('#ag-c-form').onsubmit = async (e) => {
     e.preventDefault();
     const errEl = container.querySelector('#ag-c-error');
+    const reloadBtn = container.querySelector('#ag-c-reload');
     const submitBtn = container.querySelector('#ag-c-submit');
     errEl.classList.add('hidden');
+    reloadBtn.classList.add('hidden');
+    if (whenTab === 'exact') timeControls.flush();
 
     const finalCats = withHelpRequest([...selectedCats], mode === 'help');
     if (!finalCats.length) finalCats.push('Social');
@@ -374,8 +392,10 @@ export async function renderCreate(container, ctx) {
         document.getElementById('ag-pub-done')?.addEventListener('click', () => { ctx.closeSheet(); ctx.navigate('meetups'); });
       }
     } catch (err) {
-      errEl.textContent = err.message || 'Could not save plan.';
+      const msg = err.message || 'Could not save plan.';
+      errEl.textContent = msg;
       errEl.classList.remove('hidden');
+      if (existing && /updated|conflict|changed|revision/i.test(msg)) reloadBtn.classList.remove('hidden');
       submitBtn.disabled = false;
       submitBtn.textContent = existing ? 'Save changes' : 'Publish plan';
     }

@@ -19,6 +19,11 @@ import { formatDistanceKm, formatDistanceRadius, getAreaFilter, hasUserLocation,
 import { CHAT_BUBBLE_ICON, SHARE_ICON, buildMapsUrl, downloadActivityIcs, renderAvatar, shareActivity } from '../../js/ui/activity-actions.js';
 import { getLikeHeartStyle, renderHeartSvg } from '../../js/ui/activity-likes.js';
 import { openModerationModal } from '../../js/ui/moderation-modal.js';
+import { mountLoopingCategoryStrip } from '../../js/ui/looping-category-strip.js';
+
+const commentDrafts = new Map();
+let moodLoopAbort = null;
+let moodScrollOffset = 0;
 
 const state = {
   search: '',
@@ -117,6 +122,11 @@ export async function renderExplore(container, ctx) {
     state.interests.clear();
     state.categories.clear();
   }
+  if (ctx.params?.filterCategory) {
+    state.categories.clear();
+    state.categories.add(ctx.params.filterCategory);
+    state.interests.clear();
+  }
   container.innerHTML = `<div class="ag-skeleton"></div><div class="ag-skeleton"></div><div class="ag-skeleton"></div>`;
   const [user, raw] = await Promise.all([
     api.getSessionUser().catch(() => null),
@@ -174,9 +184,13 @@ export async function renderExplore(container, ctx) {
         ${[...DATE_PRESETS, ...activeChipDate].map(d => `<button type="button" class="ag-chip${state.date === d.key ? ' is-active' : ''}" data-date="${escapeHtml(d.key)}">${escapeHtml(d.label)}</button>`).join('')}
       </div>
 
-      <div class="ag-scroll-strip" role="group" aria-label="Moods">
-        <button type="button" class="ag-chip is-mood${state.interests.size === 0 ? ' is-active' : ''}" data-interest="">All</button>
-        ${DISCOVERY_INTERESTS.map(i => `<button type="button" class="ag-chip is-mood${state.interests.has(i.key) ? ' is-active' : ''}" data-interest="${escapeHtml(i.key)}">${escapeHtml(i.label)}</button>`).join('')}
+      <div class="ag-loop-window">
+        <div class="ag-loop-strip" id="ag-mood-strip" role="group" aria-label="Moods">
+          <div class="discovery-interest-cycle" data-loop-content>
+            <button type="button" class="ag-chip is-mood${state.interests.size === 0 ? ' is-active' : ''}" data-interest="">All</button>
+            ${DISCOVERY_INTERESTS.map(i => `<button type="button" class="ag-chip is-mood${state.interests.has(i.key) ? ' is-active' : ''}" data-interest="${escapeHtml(i.key)}">${escapeHtml(i.label)}</button>`).join('')}
+          </div>
+        </div>
       </div>
 
       <div class="ag-pulse-line">
@@ -224,6 +238,16 @@ export async function renderExplore(container, ctx) {
     container.querySelectorAll('[data-date]').forEach(btn => {
       btn.onclick = () => { state.date = btn.dataset.date; paint(); };
     });
+    moodLoopAbort?.abort();
+    moodLoopAbort = new AbortController();
+    const moodScroller = container.querySelector('#ag-mood-strip');
+    if (moodScroller) {
+      mountLoopingCategoryStrip(moodScroller, {
+        signal: moodLoopAbort.signal,
+        offset: moodScrollOffset,
+        onScroll: (offset) => { moodScrollOffset = offset; },
+      });
+    }
     container.querySelectorAll('[data-interest]').forEach(btn => {
       btn.onclick = () => {
         const key = btn.dataset.interest;
@@ -382,14 +406,14 @@ function openFilterSheet(ctx, onApply) {
 
 export async function openActivitySheet(activityId, ctx, { focusComments = false, onUpdated } = {}) {
   const api = ctx.api;
-  const bodyEl = ctx.openSheet('Loading…', '<div class="ag-skeleton"></div>');
+  const loadingEl = ctx.openSheet('Loading…', '<div class="ag-skeleton"></div>');
   const [user, activities] = await Promise.all([
     api.getSessionUser().catch(() => null),
     api.listActivities().catch(() => []),
   ]);
   const a = activities.find(item => item.id === activityId);
   if (!a) {
-    bodyEl.innerHTML = '<p class="hint">This activity is no longer available.</p>';
+    loadingEl.innerHTML = '<p class="hint">This activity is no longer available.</p>';
     return;
   }
 
@@ -404,12 +428,21 @@ export async function openActivitySheet(activityId, ctx, { focusComments = false
   const participants = (a.participants || []).filter(p => !['left', 'walked_away'].includes(p.status));
   let replyTo = null;
 
+  let muted = false;
+  let unsubComments = null;
+  if (user && typeof api.getActivityMuted === 'function') {
+    muted = await api.getActivityMuted(a.id).catch(() => false);
+  }
   const titleEl = document.querySelector('.ag-sheet-title');
   if (titleEl) titleEl.textContent = a.title || 'Activity';
   const dialogEl = document.querySelector('.ag-sheet-backdrop');
   if (dialogEl) dialogEl.setAttribute('aria-label', a.title || 'Activity');
 
-  bodyEl.innerHTML = `
+  const cleanupSheet = () => {
+    try { unsubComments?.(); } catch {}
+    unsubComments = null;
+  };
+  const bodyEl = ctx.openSheet(a.title || 'Activity', `
     ${cancelled ? renderCancellationNotice(a) : ''}
     <div class="ag-detail-facts">
       <div><strong>When:</strong> ${escapeHtml(formatActivitySchedule(a, formatFriendlyDate))}</div>
@@ -417,13 +450,14 @@ export async function openActivitySheet(activityId, ctx, { focusComments = false
       <div><strong>Host:</strong> ${escapeHtml(a.host_name || 'Member')} · ${escapeHtml(formatParticipationLabel(a))}</div>
     </div>
     ${a.description ? `<p class="compact-copy" style="white-space:pre-wrap;">${escapeHtml(a.description)}</p>` : ''}
-    ${cats.length ? `<div class="row-wrap">${cats.map(c => `<span class="pill pill-xs tone-${getCategoryTone(c)}">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
+    ${cats.length ? `<div class="row-wrap">${cats.map(c => `<button type="button" class="pill pill-xs pill-btn tone-${getCategoryTone(c)}" data-sheet-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div>` : ''}
     ${participants.length ? `<div class="stack-xs"><span class="label">Who’s going</span><div class="ag-avatar-stack">${participants.map(p => `<span class="ag-attendee-chip">${renderAvatar(p.display_name || 'Member', 'xs')}<span>${escapeHtml(p.display_name || 'Member')}</span></span>`).join('')}</div></div>` : ''}
     <div class="row-wrap">
       ${!cancelled && !isHost && !joined && !full ? `<button type="button" class="btn btn-primary btn-sm" id="ag-d-join">${escapeHtml(labels.join)}</button>` : ''}
       ${!cancelled && !isHost && joined ? `<button type="button" class="btn btn-outline btn-sm" id="ag-d-leave">${escapeHtml(labels.leave)}</button>` : ''}
       <button type="button" class="btn btn-outline btn-sm" id="ag-d-ics">Add to calendar</button>
       <button type="button" class="btn btn-outline btn-sm" id="ag-d-share">${SHARE_ICON} Share</button>
+      ${user ? `<button type="button" class="btn btn-outline btn-sm" id="ag-d-mute">${muted ? 'Unmute' : 'Mute'}</button>` : ''}
       ${isHost && !cancelled ? `<button type="button" class="btn btn-outline btn-sm" id="ag-d-edit">Edit</button><button type="button" class="btn btn-danger-outline btn-sm" id="ag-d-cancel">Cancel</button>` : ''}
       ${!isHost ? `<button type="button" class="btn btn-ghost btn-sm" id="ag-d-report" style="color:var(--danger);">Report / Block</button>` : ''}
     </div>
@@ -433,13 +467,32 @@ export async function openActivitySheet(activityId, ctx, { focusComments = false
       ${user ? `<form id="ag-d-comment-form" class="stack-xs">
         <div id="ag-d-reply-banner" class="hint hidden"></div>
         <div class="ag-comment-form">
-          <textarea id="ag-d-comment-input" name="comment" class="textarea" rows="1" maxlength="1000" placeholder="Ask a question or say hi…" required></textarea>
+          <textarea id="ag-d-comment-input" name="comment" class="textarea" rows="1" maxlength="1000" placeholder="Ask a question or say hi…" required>${escapeHtml(commentDrafts.get(a.id) || '')}</textarea>
           <button type="submit" class="btn btn-primary btn-sm">Send</button>
         </div>
       </form>` : `<p class="hint">Sign in (or open Preview mode) to join the conversation.</p>`}
     </div>
-  `;
+  `, { onClose: cleanupSheet });
 
+  bodyEl.querySelectorAll('[data-sheet-cat]').forEach(btn => {
+    btn.onclick = () => {
+      ctx.closeSheet();
+      ctx.navigate('explore', { filterCategory: btn.dataset.sheetCat });
+    };
+  });
+  bodyEl.querySelector('#ag-d-mute')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      muted = !muted;
+      await api.setActivityMuted(a.id, muted);
+      btn.textContent = muted ? 'Unmute' : 'Mute';
+      ctx.showToast(muted ? 'Notifications muted for this activity.' : 'Notifications unmuted.');
+    } catch (err) {
+      muted = !muted;
+      ctx.showToast(err.message || 'Could not update mute.', true);
+    } finally { btn.disabled = false; }
+  });
   bodyEl.querySelector('#ag-d-ics').onclick = () => downloadActivityIcs(a, ctx);
   bodyEl.querySelector('#ag-d-share').onclick = () => shareActivity(a, ctx);
   bodyEl.querySelector('#ag-d-report')?.addEventListener('click', () => {
@@ -447,16 +500,28 @@ export async function openActivitySheet(activityId, ctx, { focusComments = false
     openModerationModal(ctx, { targetType: 'activity', targetId: a.id, targetLabel: 'activity', authorId: a.creator_id, authorName: a.host_name, onDone: onUpdated });
   });
   bodyEl.querySelector('#ag-d-edit')?.addEventListener('click', () => { ctx.closeSheet(); ctx.navigate('create', { activityId: a.id }); });
-  bodyEl.querySelector('#ag-d-cancel')?.addEventListener('click', async () => {
-    const msg = window.prompt('Optional message for participants (leave blank to skip):', '');
-    if (msg === null) return;
-    try {
-      await api.cancelActivity(a.id, { message: msg });
-      ctx.showToast('Activity cancelled.');
-      ctx.closeSheet();
-      onUpdated?.();
-      ctx.refreshHeader();
-    } catch (err) { ctx.showToast(err.message || 'Could not cancel.', true); }
+  bodyEl.querySelector('#ag-d-cancel')?.addEventListener('click', () => {
+    const cancelEl = ctx.openSheet('Cancel activity?', `
+      <p class="hint">This keeps the plan visible as Cancelled in participants’ history and posts your optional message in comments.</p>
+      <form id="ag-cancel-form" class="stack-sm">
+        <textarea id="ag-cancel-msg" name="message" class="textarea" maxlength="1000" placeholder="Optional note (e.g. sick today, let’s reschedule)…"></textarea>
+        <div class="row-between">
+          <button type="button" class="btn btn-outline btn-sm" id="ag-cancel-keep">Keep plan</button>
+          <button type="submit" class="btn btn-danger btn-sm">Cancel activity</button>
+        </div>
+      </form>
+    `);
+    cancelEl.querySelector('#ag-cancel-keep').onclick = () => openActivitySheet(a.id, ctx, { onUpdated });
+    cancelEl.querySelector('#ag-cancel-form').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api.cancelActivity(a.id, { message: cancelEl.querySelector('#ag-cancel-msg').value.trim() });
+        ctx.showToast('Activity cancelled.');
+        ctx.closeSheet();
+        onUpdated?.();
+        ctx.refreshHeader();
+      } catch (err) { ctx.showToast(err.message || 'Could not cancel.', true); }
+    };
   });
   bodyEl.querySelector('#ag-d-join')?.addEventListener('click', async () => {
     if (!user) { ctx.requireAuth('explore'); return; }
@@ -502,12 +567,42 @@ export async function openActivitySheet(activityId, ctx, { focusComments = false
           <div class="ag-comment-foot">
             <button type="button" class="comment-like-btn${c.liked_by_me ? ' is-liked' : ''}" data-like-comment="${escapeHtml(c.id)}" aria-pressed="${Boolean(c.liked_by_me)}">${renderHeartSvg(key, Boolean(c.liked_by_me), { className: 'comment-heart' })}<span>${likes || ''}</span></button>
             ${user && !isReply ? `<button type="button" class="ag-foot-btn" data-reply-to="${escapeHtml(c.id)}" data-reply-name="${escapeHtml(name)}">Reply</button>` : ''}
-            ${own ? `<button type="button" class="ag-foot-btn is-report" data-del-comment="${escapeHtml(c.id)}">Delete</button>` : ''}
+            ${own ? `<button type="button" class="ag-foot-btn" data-edit-comment="${escapeHtml(c.id)}">Edit</button><button type="button" class="ag-foot-btn is-report" data-del-comment="${escapeHtml(c.id)}">Delete</button>` : user ? `<button type="button" class="ag-foot-btn is-report" data-report-comment="${escapeHtml(c.id)}">Report</button>` : ''}
           </div>
         </div>`;
       };
       commentsWrap.innerHTML = threads.map(t => renderOne(t.comment, Boolean(t.isReply), t.replyToName || '')).join('');
       const allComments = threads.map(t => t.comment);
+      if (user && allComments.length) {
+        const latest = allComments[allComments.length - 1]?.created_at;
+        if (latest) Promise.resolve(api.markActivityCommentsRead?.(a.id, latest)).catch(() => {});
+        if (a.updated_at) Promise.resolve(api.markActivityUpdatesRead?.(a.id, a.updated_at)).catch(() => {});
+      }
+      commentsWrap.querySelectorAll('[data-edit-comment]').forEach(btn => {
+        btn.onclick = () => {
+          const c = allComments.find(x => x.id === btn.dataset.editComment);
+          if (!c) return;
+          const wrap = btn.closest('.ag-comment');
+          const bodyP = wrap.querySelector('.ag-comment-body');
+          bodyP.innerHTML = `<form class="stack-xs" data-cedit-form><textarea class="textarea" name="body" maxlength="2000" required>${escapeHtml(c.body || '')}</textarea><div class="row-wrap"><button type="submit" class="btn btn-primary btn-xs">Save</button><button type="button" class="btn btn-outline btn-xs" data-cedit-cancel>Cancel</button></div></form>`;
+          bodyP.querySelector('[data-cedit-cancel]').onclick = loadComments;
+          bodyP.querySelector('[data-cedit-form]').onsubmit = async (e) => {
+            e.preventDefault();
+            try {
+              await api.updateActivityComment(c.id, bodyP.querySelector('textarea').value.trim());
+              await loadComments();
+            } catch (err) { ctx.showToast(err.message || 'Could not update comment.', true); }
+          };
+        };
+      });
+      commentsWrap.querySelectorAll('[data-report-comment]').forEach(btn => {
+        btn.onclick = () => {
+          const c = allComments.find(x => x.id === btn.dataset.reportComment);
+          if (!c) return;
+          const cName = c.display_name || c.author?.display_name || c.author_name || 'Member';
+          openModerationModal(ctx, { targetType: 'activity_comment', targetId: c.id, targetLabel: 'comment', authorId: c.author_id, authorName: cName, onDone: loadComments });
+        };
+      });
       commentsWrap.querySelectorAll('[data-like-comment]').forEach(btn => {
         btn.onclick = async () => {
           if (!user) { ctx.requireAuth('explore'); return; }
@@ -548,18 +643,26 @@ export async function openActivitySheet(activityId, ctx, { focusComments = false
     }
   };
   await loadComments();
+  if (user && typeof api.subscribeActivityComments === 'function') {
+    try { unsubComments = api.subscribeActivityComments(a.id, () => loadComments()); } catch {}
+  }
 
   const form = bodyEl.querySelector('#ag-d-comment-form');
   if (form) {
+    const input = bodyEl.querySelector('#ag-d-comment-input');
+    input.oninput = () => {
+      if (input.value) commentDrafts.set(a.id, input.value);
+      else commentDrafts.delete(a.id);
+    };
     form.onsubmit = async (e) => {
       e.preventDefault();
-      const input = bodyEl.querySelector('#ag-d-comment-input');
       const text = input.value.trim();
       if (!text) return;
       input.disabled = true;
       try {
         await api.addActivityComment(a.id, text, `ag-${Date.now()}-${Math.random().toString(36).slice(2)}`, replyTo);
         input.value = '';
+        commentDrafts.delete(a.id);
         replyTo = null;
         bodyEl.querySelector('#ag-d-reply-banner')?.classList.add('hidden');
         await loadComments();

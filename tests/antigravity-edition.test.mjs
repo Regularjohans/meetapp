@@ -34,10 +34,14 @@ test('Antigravity Edition modules parse cleanly and every relative import exists
 });
 
 test('Antigravity Edition shell includes core navigation and links back to Johan v162', async () => {
-  const [html, sw, profile] = await Promise.all([
+  const [html, sw, profile, createSrc, exploreSrc, postsSrc, meetupsSrc] = await Promise.all([
     readFile(path.join(AG_DIR, 'index.html'), 'utf8'),
     readFile(path.join(ROOT, 'public', 'sw.js'), 'utf8'),
     readFile(path.join(AG_DIR, 'views', 'profile.js'), 'utf8'),
+    readFile(path.join(AG_DIR, 'views', 'create.js'), 'utf8'),
+    readFile(path.join(AG_DIR, 'views', 'explore.js'), 'utf8'),
+    readFile(path.join(AG_DIR, 'views', 'posts.js'), 'utf8'),
+    readFile(path.join(AG_DIR, 'views', 'meetups.js'), 'utf8'),
   ]);
   assert.match(html, /href="\.\/styles\.css"/);
   assert.match(html, /src="\.\/app\.js"/);
@@ -50,5 +54,17 @@ test('Antigravity Edition shell includes core navigation and links back to Johan
   assert.match(sw, /url\.pathname\.includes\('\/antigravity\/'\)/);
   assert.match(profile, /href="\.\.\/"/);
   assert.match(profile, /ag-try-preview/);
+  assert.match(createSrc, /renderTimeControls/);
+  assert.match(createSrc, /mountTimeControls/);
+  assert.doesNotMatch(createSrc, /type="time"/);
+  assert.match(exploreSrc, /mountLoopingCategoryStrip/);
+  assert.match(exploreSrc, /updateActivityComment/);
+  assert.match(exploreSrc, /setActivityMuted/);
+  assert.match(exploreSrc, /commentDrafts/);
+  assert.match(meetupsSrc, /buildHostAgainParams/);
+  assert.match(profile, /activity_categories/);
+  for (const src of [createSrc, exploreSrc, postsSrc, profile, meetupsSrc]) {
+    assert.doesNotMatch(src, /window\.(prompt|confirm)\(/);
+  }
 });
 

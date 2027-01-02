@@ -422,6 +422,97 @@ button, input, select, textarea { font-family: inherit; }
 }
 .ag-scroll-strip::-webkit-scrollbar { display: none; }
 
+/* Infinite looping mood wheel */
+.ag-loop-window {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+.ag-loop-window::before,
+.ag-loop-window::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+  pointer-events: none;
+  z-index: 2;
+}
+.ag-loop-window::before { left: 0; background: linear-gradient(90deg, var(--bg) 0%, rgba(246, 244, 238, 0) 100%); }
+.ag-loop-window::after { right: 0; background: linear-gradient(270deg, var(--bg) 0%, rgba(246, 244, 238, 0) 100%); }
+.ag-loop-strip {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  cursor: grab;
+  padding: 2px 0;
+  user-select: none;
+}
+.ag-loop-strip::-webkit-scrollbar { display: none; }
+.ag-loop-strip.is-dragging { cursor: grabbing; }
+.ag-loop-strip .discovery-interest-cycle {
+  display: flex;
+  align-items: center;
+  column-gap: 6px;
+  flex: 0 0 auto;
+  padding-right: 6px;
+}
+
+/* Always-24h inline scrollable time & duration controls */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.post-time-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.post-time-control { min-width: 0; }
+.post-time-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.post-time-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.post-time-label small { font-weight: 600; opacity: 0.8; }
+.post-time-entry {
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.18rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.post-time-entry:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}
+.post-time-entry:disabled { opacity: 0.45; cursor: not-allowed; }
+
 .ag-chip {
   display: inline-flex;
   align-items: center;
