@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v162';
+const CACHE_NAME = 'wannajoin-shell-v163';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -121,6 +121,11 @@ self.addEventListener('fetch', (event) => {
 
   // Never intercept cross-origin requests (e.g., Supabase API, Storage, or ESM CDN)
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Keep side-by-side Antigravity Edition independent of the root shell cache
+  if (url.pathname.includes('/antigravity/')) {
     return;
   }
 
