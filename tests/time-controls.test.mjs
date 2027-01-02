@@ -7,63 +7,50 @@ import { renderTimeControls } from '../public/js/ui/time-controls.js';
 
 const source = (await readFile(new URL('../public/js/ui/time-controls.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/gm, '').replaceAll('export function ', 'function ');
+const inlineSource = (await readFile(new URL('../public/js/ui/inline-time-input.js', import.meta.url), 'utf8'))
+  .replaceAll('export function ', 'function ');
 
-function field(key, value) {
+function field(key, value, document) {
+  const captures = new Set();
   const input = Object.assign(new EventTarget(), {
     value, disabled: false, required: true, validationMessage: '', selections: 0,
+    selectionStart: 0, selectionEnd: 0,
     setCustomValidity(message) { this.validationMessage = message; },
-    select() { this.selections++; },
-    blur() { this.dispatchEvent(new Event('blur')); },
+    getBoundingClientRect: () => ({ left: 100, width: 100 }),
+    setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; },
+    select() { this.selections++; this.setSelectionRange(0, this.value.length); },
+    focus() { document.activeElement = this; },
+    blur() { document.activeElement = null; this.dispatchEvent(new Event('blur')); },
+    setPointerCapture(id) { captures.add(id); },
+    hasPointerCapture: id => captures.has(id),
+    releasePointerCapture(id) { captures.delete(id); },
   });
-  const attributes = new Map([['aria-expanded', 'false']]);
-  const toggle = Object.assign(new EventTarget(), {
-    disabled: false,
-    setAttribute: (name, next) => attributes.set(name, next),
-    getAttribute: name => attributes.get(name),
-  });
-  const total = values.parseMeetupTime(value) ?? 0;
-  const nodes = [Math.floor(total / 60), total % 60].map(value => ({ value, disabled: false }));
-  const panel = { hidden: true, querySelectorAll: () => nodes };
   const element = {
     dataset: { timeControl: key },
-    querySelector: selector => ({ '.post-time-entry': input, '.post-time-toggle': toggle, '.time-wheel-pair': panel })[selector],
+    querySelector: selector => selector === '.post-time-entry' ? input : null,
   };
-  return { input, toggle, panel, element, nodes };
+  return { input, element, captures };
 }
 
 function fixture(t, { start = '18:00', duration = '1:00' } = {}) {
-  const fields = { start: field('start', start), duration: field('duration', duration) };
+  const document = { activeElement: null };
+  const fields = { start: field('start', start, document), duration: field('duration', duration, document) };
   const changes = [];
-  function mountTimeWheel(element, { signal, onChange }) {
-    let disposed = false;
-    const wheel = {
-      value: element.value, pending: null, visible: true,
-      setValue(value) { if (!disposed) { this.value = value; this.pending = null; } },
-      flush() {
-        if (!disposed && this.visible && this.pending !== null) {
-          const next = this.pending;
-          this.pending = null;
-          const changed = next !== this.value;
-          this.value = next;
-          if (changed) onChange(next);
-        }
-        return this.value;
-      },
-      setVisible(visible) { if (!visible) this.flush(); this.visible = visible; },
-      choose(value) { this.pending = value; this.flush(); },
-    };
-    signal.addEventListener('abort', () => { disposed = true; }, { once: true });
-    element.wheel = wheel;
-    return wheel;
-  }
-  const dependencies = { escapeHtml, ...values, mountTimeWheel };
+  const mountInlineTimeInput = new Function('document', `${inlineSource}\nreturn mountInlineTimeInput;`)(document);
+  const dependencies = { escapeHtml, ...values, mountInlineTimeInput };
   const mount = new Function(...Object.keys(dependencies), `${source}\nreturn mountTimeControls;`)(...Object.values(dependencies));
   const abort = new AbortController();
   const controls = mount({ querySelectorAll: () => Object.values(fields).map(field => field.element) }, {
     signal: abort.signal, onChange: result => changes.push(result),
   });
+  let timeStamp = 0;
   const event = (target, type, properties = {}) => {
-    const event = Object.assign(new Event(type, { cancelable: true }), properties);
+    const event = new Event(type, { cancelable: true });
+    for (const [key, value] of Object.entries({
+      deltaX: 0, deltaY: 0, deltaMode: 0, clientX: 175, clientY: 100,
+      pointerId: 1, pointerType: 'touch', button: 0, isPrimary: true,
+      timeStamp: timeStamp += 16, ...properties,
+    })) Object.defineProperty(event, key, { value });
     target.dispatchEvent(event);
     return event;
   };
@@ -72,16 +59,17 @@ function fixture(t, { start = '18:00', duration = '1:00' } = {}) {
   return { ...fields, controls, abort, changes, event, type, get result() { return changes.at(-1); } };
 }
 
-test('renderer provides compact editable values and two collapsed labelled wheel pairs', () => {
+test('renderer has one labelled editable digit field per value, without expanded controls', () => {
   const html = renderTimeControls({ start: '07:05', duration: 14 });
   assert.match(html, /id="post-start"[^>]+type="text"[^>]+inputmode="numeric"[^>]+value="07:05"/);
   assert.match(html, /id="post-duration"[^>]+value="0:14"/);
-  assert.equal((html.match(/class="post-time-toggle"/g) || []).length, 2);
-  assert.equal((html.match(/aria-expanded="false"/g) || []).length, 2);
-  assert.equal((html.match(/class="time-wheel-pair"[^>]+ hidden/g) || []).length, 2);
-  assert.match(html, /Duration <small>h:mm<\/small>/);
-  assert.match(html, /for="post-duration">Duration in hours and minutes/);
-  assert.doesNotMatch(html, /<select|data-quick-duration/);
+  assert.equal((html.match(/<input\b/g) || []).length, 2);
+  assert.match(html, /for="post-start">Meetup time/);
+  assert.match(html, /for="post-duration">Duration <small>h:mm<\/small>/);
+  assert.match(html, /aria-label="Duration in hours and minutes"/);
+  assert.match(html, /aria-describedby="post-end-label post-time-help"/);
+  assert.match(html, /Scroll or swipe up and down/);
+  assert.doesNotMatch(html, /<select|<button|data-quick-duration|post-time-toggle|time-wheel-pair|aria-expanded/);
   assert.match(renderTimeControls({ start: '"><unsafe>', duration: 60 }), /value="&quot;&gt;&lt;unsafe&gt;"/);
 });
 
@@ -94,13 +82,13 @@ test('typing updates the end without replacing a partial draft; blur normalizes 
   assert.equal(f.result.valid, false);
   assert.match(f.start.input.validationMessage, /18:30/);
   assert.equal(f.duration.input.validationMessage, '');
+  f.event(f.start.input, 'wheel', { deltaY: 40 });
+  assert.equal(f.start.input.value, '1:', 'scroll must not erase an incomplete typed value');
   f.type('start', '938');
   assert.equal(f.start.input.value, '938');
   assert.equal(f.result.endTime, '10:38');
   f.event(f.start.input, 'blur');
   assert.equal(f.start.input.value, '09:38');
-  assert.equal(f.start.nodes[0].wheel.value, 9);
-  assert.equal(f.start.nodes[1].wheel.value, 38);
 });
 
 test('start and typed duration change independently and Enter normalizes without submitting', t => {
@@ -133,68 +121,63 @@ test('zero duration and midnight show invalid state and recover without losing t
   assert.equal(f.duration.input.value, '030');
 });
 
-test('one pair opens at a time; focusing the editable value closes wheels and selects its text', t => {
-  const f = fixture(t);
-  f.event(f.start.toggle, 'click');
-  assert.equal(f.start.panel.hidden, false);
-  assert.equal(f.start.toggle.getAttribute('aria-expanded'), 'true');
-  assert.equal(f.duration.panel.hidden, true);
-  f.event(f.duration.toggle, 'click');
-  assert.equal(f.start.panel.hidden, true);
-  assert.equal(f.duration.panel.hidden, false);
-  assert.equal(f.start.toggle.getAttribute('aria-expanded'), 'false');
-  f.event(f.duration.input, 'focus');
-  assert.equal(f.duration.panel.hidden, true);
-  assert.equal(f.duration.input.selections, 1);
-  f.event(f.start.toggle, 'click');
-  f.event(f.start.toggle, 'click');
-  assert.equal(f.start.panel.hidden, true);
-});
-
-test('wheel changes keep typed fields, duration and end time in sync', t => {
-  const f = fixture(t);
-  f.event(f.start.toggle, 'click');
-  f.start.nodes[1].wheel.choose(38);
-  assert.equal(f.start.input.value, '18:38');
-  assert.equal(f.duration.input.value, '1:00');
-  assert.equal(f.result.endTime, '19:38');
-  f.event(f.duration.toggle, 'click');
-  f.duration.nodes[1].wheel.choose(47);
+test('scrolling the visible digits updates the end immediately and preserves the other field', t => {
+  const f = fixture(t, { start: '18:59', duration: '1:47' });
+  f.event(f.start.input, 'wheel', { deltaY: 40 });
+  assert.equal(f.start.input.value, '18:00');
   assert.equal(f.duration.input.value, '1:47');
-  assert.equal(f.result.endTime, '20:25');
-  f.duration.nodes[0].wheel.choose(0);
+  assert.equal(f.result.endTime, '19:47');
+  f.event(f.duration.input, 'wheel', { clientX: 125, deltaY: -40 });
   assert.equal(f.duration.input.value, '0:47');
-  assert.equal(f.result.endTime, '19:25');
+  assert.equal(f.result.endTime, '18:47');
+  f.event(f.duration.input, 'wheel', { deltaY: 40 });
+  assert.equal(f.duration.input.value, '0:48');
+  assert.equal(f.result.endTime, '18:48');
 });
 
-test('flushing pending hour and minute wheels preserves both visible choices', t => {
+test('zero duration stays editable and can become valid using the same minute digits', t => {
+  const f = fixture(t, { duration: '0:00' });
+  f.controls.sync();
+  assert.equal(f.result.valid, false);
+  f.event(f.duration.input, 'wheel', { deltaY: 40 });
+  assert.equal(f.duration.input.value, '0:01');
+  assert.equal(f.result.endTime, '18:01');
+  assert.equal(f.duration.input.validationMessage, '');
+});
+
+test('flush and date-driven setValues stop a gesture so stale movement cannot overwrite values', t => {
   const f = fixture(t);
-  f.event(f.duration.toggle, 'click');
-  f.duration.nodes[0].wheel.pending = 2;
-  f.duration.nodes[1].wheel.pending = 47;
-  const result = f.controls.flush();
-  assert.equal(f.duration.input.value, '2:47');
-  assert.equal(result.durationMinutes, 167);
-  assert.equal(result.endTime, '20:47');
+  f.event(f.duration.input, 'pointerdown');
+  f.event(f.duration.input, 'pointermove', { clientY: 68 });
+  assert.equal(f.duration.input.value, '1:02');
+  assert.equal(f.controls.flush().endTime, '19:02');
+  assert.equal(f.duration.captures.size, 0);
+  f.event(f.duration.input, 'pointermove', { clientY: 36 });
+  assert.equal(f.duration.input.value, '1:02');
+  f.event(f.start.input, 'pointerdown', { clientX: 125 });
+  f.controls.setValues({ start: '9', duration: 14 });
+  f.event(f.start.input, 'pointermove', { clientY: 52 });
+  assert.equal(f.start.input.value, '09:00');
+  assert.equal(f.duration.input.value, '0:14');
+  assert.equal(f.result.endTime, '09:14');
+  assert.equal(f.start.captures.size, 0);
 });
 
-test('flexible mode disables exact validation and preserves values when returning', t => {
+test('flexible mode disables exact validation and gestures, preserving values when returning', t => {
   const f = fixture(t);
   f.type('duration', '0:00');
-  f.event(f.start.toggle, 'click');
+  f.event(f.start.input, 'pointerdown');
   f.controls.setEnabled(false);
   for (const field of [f.start, f.duration]) {
     assert.equal(field.input.disabled, true);
     assert.equal(field.input.required, false);
     assert.equal(field.input.validationMessage, '');
-    assert.equal(field.toggle.disabled, true);
-    assert.equal(field.panel.hidden, true);
-    assert.ok(field.nodes.every(node => node.disabled));
+    assert.equal(field.captures.size, 0);
   }
-  f.event(f.start.toggle, 'click');
-  assert.equal(f.start.panel.hidden, true);
-  f.controls.setEnabled(true);
+  f.event(f.start.input, 'pointermove', { clientY: 52 });
+  f.event(f.start.input, 'wheel', { deltaY: 40 });
   assert.equal(f.start.input.value, '18:00');
+  f.controls.setEnabled(true);
   assert.equal(f.duration.input.value, '0:00');
   assert.match(f.duration.input.validationMessage, /duration/);
   assert.equal(f.duration.input.required, true);
@@ -204,16 +187,17 @@ test('flexible mode disables exact validation and preserves values when returnin
   assert.equal(f.duration.input.validationMessage, '');
 });
 
-test('aborting removes input and toggle listeners and prevents pending wheel callbacks', t => {
+test('aborting removes field and gesture listeners and releases an active pointer', t => {
   const f = fixture(t);
-  f.event(f.duration.toggle, 'click');
-  f.duration.nodes[1].wheel.pending = 45;
+  f.event(f.duration.input, 'pointerdown');
   f.abort.abort();
   const before = f.changes.length;
   f.type('start', '12:30');
-  f.event(f.start.toggle, 'click');
-  f.duration.nodes[1].wheel.flush();
+  f.event(f.duration.input, 'pointermove', { clientY: 52 });
+  f.event(f.duration.input, 'wheel', { deltaY: 40 });
+  f.event(f.start.input, 'keydown', { key: 'Enter' });
   assert.equal(f.changes.length, before);
-  assert.equal(f.start.panel.hidden, true);
+  assert.equal(f.duration.input.value, '1:00');
+  assert.equal(f.duration.captures.size, 0);
   f.controls.cleanup();
 });

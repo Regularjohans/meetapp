@@ -82,9 +82,8 @@ try {
   assert.equal(await start().getAttribute('inputmode'), 'numeric');
   assert.equal(await duration().getAttribute('type'), 'text');
   assert.equal(await duration().getAttribute('inputmode'), 'numeric');
-  assert.equal(await page.locator('#post-duration-hours').getAttribute('max'), '23');
-  assert.equal(await page.locator('#post-duration-minutes').getAttribute('max'), '59');
-  assert.equal(await page.locator('#post-duration-wheels').isVisible(), false);
+  assert.equal(await page.locator('.post-time-entry').count(), 2);
+  assert.equal(await page.locator('.post-time-toggle, .time-wheel-pair').count(), 0);
   await assertTime('18:00', 1, 0, '19:00');
   await page.locator('#post-title').fill('Independent meetup clock fixture');
   await page.locator('#post-description').fill('Keep this text while choosing the meetup time.');

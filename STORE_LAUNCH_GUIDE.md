@@ -1,5 +1,11 @@
 # Wanna Join? — store release record
 
+## Direct time and duration digits — 2 January 2027
+
+Web **v153** makes the visible Meetup time and Duration inputs support direct mouse-wheel, touch/pen drag and keyboard adjustment alongside typing. The left/right portions adjust hours/minutes with independent loops. No expanding panel or second set of digits. Touch swiping avoids focusing/opening the keyboard; tapping focuses the same input. Partial invalid drafts remain editable; Flexible, exact short durations, automatic end calculation and existing same-day validation are preserved. Android 23 / iOS 24 and store submissions untouched.
+
+Validation: **568/568 automated tests passed**, with a final 30-test focused rerun also covering selected-hour keyboard adjustment. Tests cover wheel modes/zoom and horizontal-scroll exclusion, both looping parts, touch tap versus drag, partial typing, pointer cleanup, Flexible, zero/midnight validation and end calculation. Isolated DemoStore browser checks verified direct mouse-wheel and keyboard adjustment, typing 18:30 / 1:30 → 20:00, Flexible preservation, create/save/reopen, and 320/390 px constrained app layouts with no control overflow and 45 px input targets. No browser warnings/errors. These are constrained browser layouts and simulated touch-event tests, not physical-phone tests. Updated browser script syntax checked, not executed. No production activity writes. Screenshot: outputs/inline-time-2027-01-02/320-layout.jpg.
+
 ## Direct location fields and strict Oslo results — 2 January 2027
 
 Web **v152** replaces the two-row location pickers with the original City and Meeting place inputs, directly editable in place. Suggestions appear beneath; no duplicate field or manual-use confirmation button. Selection commits a pin; manual text commits on blur/submit and clears stale coordinates; Escape restores the committed selection. City changes clear the previous place/pin. The map search receives the selected city too, and an address selected on the map updates its label along with its pin.

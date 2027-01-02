@@ -1,23 +1,16 @@
 import { escapeHtml } from '../constants.js';
 import { calculateEndTime, formatDuration, formatMeetupTime, parseDuration, parseMeetupTime } from '../time-values.js';
-import { mountTimeWheel, renderTimeWheel } from './time-wheel.js';
-
-const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+import { mountInlineTimeInput } from './inline-time-input.js';
 
 export function renderTimeControls({ start, duration }) {
   const fields = [
-    { key: 'start', label: 'Meetup time', value: start, total: parseMeetupTime(start) ?? 0 },
-    { key: 'duration', label: 'Duration', value: formatDuration(duration), total: duration },
+    { key: 'start', label: 'Meetup time', value: start },
+    { key: 'duration', label: 'Duration', value: formatDuration(duration) },
   ];
-  return `<div class="post-time-controls">${fields.map(({ key, label, value, total }) => `<div class="post-time-control" data-time-control="${key}">
+  return `<div class="post-time-controls"><span id="post-time-help" class="sr-only">Scroll or swipe up and down on the hours or minutes to adjust. Tap to type. Arrow keys adjust the digits at the cursor.</span>${fields.map(({ key, label, value }) => `<div class="post-time-control" data-time-control="${key}">
     <div class="post-time-row">
-      <button type="button" class="post-time-toggle" aria-controls="post-${key}-wheels" aria-expanded="false"><span>${label}${key === 'duration' ? ' <small>h:mm</small>' : ''}</span>${CHEVRON}</button>
-      <label class="sr-only" for="post-${key}">${label}${key === 'duration' ? ' in hours and minutes' : ''}</label>
-      <input id="post-${key}" name="${key === 'start' ? 'start_time' : 'duration'}" class="post-time-entry" type="text" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${escapeHtml(value)}" aria-describedby="post-end-label" required />
-    </div>
-    <div id="post-${key}-wheels" class="time-wheel-pair" role="group" aria-label="${label}" hidden>
-      ${renderTimeWheel({ id: `post-${key}-hours`, label: 'Hours', count: 24, value: Math.floor(total / 60), unit: 'hours' })}
-      ${renderTimeWheel({ id: `post-${key}-minutes`, label: 'Minutes', count: 60, value: total % 60, unit: 'minutes' })}
+      <label class="post-time-label" for="post-${key}">${label}${key === 'duration' ? ' <small>h:mm</small>' : ''}</label>
+      <input id="post-${key}" aria-label="${label}${key === 'duration' ? ' in hours and minutes' : ''}" name="${key === 'start' ? 'start_time' : 'duration'}" class="post-time-entry" type="text" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${escapeHtml(value)}" aria-describedby="post-end-label post-time-help" title="Scroll hours or minutes · tap to type" required />
     </div>
   </div>`).join('')}</div>`;
 }
@@ -30,14 +23,12 @@ export function mountTimeControls(container, { signal, onChange = () => {} } = {
   const fields = [...container.querySelectorAll('[data-time-control]')].map(element => ({
     key: element.dataset.timeControl,
     input: element.querySelector('.post-time-entry'),
-    toggle: element.querySelector('.post-time-toggle'),
-    panel: element.querySelector('.time-wheel-pair'),
-    wheels: [],
+    control: null,
   }));
   const start = fields.find(field => field.key === 'start');
   const duration = fields.find(field => field.key === 'duration');
 
-  function sync({ normalize = false, syncWheels = true } = {}) {
+  function sync({ normalize = false } = {}) {
     const startMinutes = parseMeetupTime(start.input.value);
     const durationMinutes = parseDuration(duration.input.value);
     const result = { ...calculateEndTime(startMinutes, durationMinutes), startMinutes, durationMinutes };
@@ -47,55 +38,25 @@ export function mountTimeControls(container, { signal, onChange = () => {} } = {
     start.input.setCustomValidity(enabled ? startError : '');
     duration.input.setCustomValidity(enabled ? durationError : '');
     for (const field of fields) {
-      // Zero is retained in the wheels so an invalid 0:00 duration can be corrected.
       const total = parseMeetupTime(field.input.value);
-      if (total !== null) {
-        if (normalize) field.input.value = field === start ? formatMeetupTime(total) : formatDuration(total);
-        if (syncWheels) {
-          field.wheels[0]?.setValue(Math.floor(total / 60));
-          field.wheels[1]?.setValue(total % 60);
-        }
-      }
+      if (normalize && total !== null) field.input.value = field === start ? formatMeetupTime(total) : formatDuration(total);
     }
     onChange(result);
     return result;
   }
   function flush() {
-    for (const field of fields) for (const wheel of field.wheels) wheel.flush();
+    fields.forEach(field => field.control.reset());
     return sync({ normalize: true });
   }
-  function close(field) {
-    if (field.panel.hidden) return;
-    for (const wheel of field.wheels) wheel.setVisible(false);
-    field.panel.hidden = true;
-    field.toggle.setAttribute('aria-expanded', 'false');
-  }
   for (const field of fields) {
-    field.wheels = [...field.panel.querySelectorAll('[data-time-wheel]')].map((element, index) => mountTimeWheel(element, {
+    field.control = mountInlineTimeInput(field.input, {
       signal: controller.signal,
-      onChange(value) {
-        const current = parseMeetupTime(field.input.value) ?? 0;
-        const total = index === 0 ? value * 60 + current % 60 : Math.floor(current / 60) * 60 + value;
+      getValue: () => parseMeetupTime(field.input.value),
+      onChange(total) {
         field.input.value = field === start ? formatMeetupTime(total) : formatDuration(total);
-        sync({ syncWheels: false });
+        sync();
       },
-    }));
-    field.wheels.forEach(wheel => wheel.setVisible(false));
-    field.toggle.addEventListener('click', () => {
-      const opening = field.panel.hidden;
-      flush();
-      fields.forEach(close);
-      if (opening && enabled) {
-        field.panel.hidden = false;
-        field.toggle.setAttribute('aria-expanded', 'true');
-        field.wheels.forEach(wheel => wheel.setVisible(true));
-      }
-    }, listeners);
-    field.input.addEventListener('focus', () => {
-      flush();
-      fields.forEach(close);
-      field.input.select();
-    }, listeners);
+    });
     field.input.addEventListener('input', () => sync(), listeners);
     field.input.addEventListener('blur', () => sync({ normalize: true }), listeners);
     field.input.addEventListener('keydown', event => {
@@ -107,18 +68,16 @@ export function mountTimeControls(container, { signal, onChange = () => {} } = {
     }, listeners);
   }
   function setEnabled(value) {
-    if (enabled !== Boolean(value)) { flush(); fields.forEach(close); }
+    if (enabled !== Boolean(value)) flush();
     enabled = Boolean(value);
     for (const field of fields) {
       field.input.disabled = !enabled;
       field.input.required = enabled;
-      field.toggle.disabled = !enabled;
-      field.panel.querySelectorAll('input').forEach(input => { input.disabled = !enabled; });
     }
-    return sync({ syncWheels: false });
+    return sync();
   }
   function setValues({ start: nextStart, duration: nextDuration }) {
-    fields.forEach(close);
+    fields.forEach(field => field.control.reset());
     start.input.value = nextStart;
     duration.input.value = formatDuration(nextDuration);
     return sync({ normalize: true });
