@@ -176,6 +176,12 @@ class StoreFacade {
     return this.impl.listPublicMoments();
   }
 
+  async setPostLiked(postId, liked) {
+    const result = await this.impl.setPostLiked(postId, liked);
+    this.notify();
+    return result;
+  }
+
   async createPublicMoment(activityId, payload) {
     const res = await this.impl.createPublicMoment(activityId, payload);
     this.notify();

@@ -988,6 +988,7 @@ export class DemoStore {
       )
       .map((m) => {
         const linked = this.state.activities.find((a) => a.id === m.activity_id);
+        const likes = (this.state.post_likes || []).filter(l => l.post_id === m.id);
         return {
           ...structuredClone(m),
           categories: linked?.categories?.length ? [...linked.categories] : m.categories?.length ? [...m.categories] : [m.category || 'Other'],
@@ -996,9 +997,26 @@ export class DemoStore {
           meeting_lat: m.meeting_lat ?? linked?.meeting_lat ?? null,
           meeting_lng: m.meeting_lng ?? linked?.meeting_lng ?? null,
           comment_count: (this.state.post_comments || []).filter(c => c.post_id === m.id && !blockedIds.has(c.author_id)).length,
+          like_count: likes.length,
+          liked_by_me: likes.some(l => l.user_id === uid),
         };
       })
       .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  }
+
+  async setPostLiked(postId, liked) {
+    const uid = this.state.profile?.id;
+    if (!uid) throw new Error('Sign in to like posts.');
+    this.state.post_likes ||= [];
+    const exists = this.state.post_likes.some(l => l.post_id === postId && l.user_id === uid);
+    if (liked && !exists) {
+      this.state.post_likes.push({ post_id: postId, user_id: uid, created_at: new Date().toISOString() });
+    } else if (!liked && exists) {
+      this.state.post_likes = this.state.post_likes.filter(l => !(l.post_id === postId && l.user_id === uid));
+    }
+    this.save();
+    const count = this.state.post_likes.filter(l => l.post_id === postId).length;
+    return { like_count: count, liked_by_me: Boolean(liked) };
   }
 
   async listBlockedUsers() {
@@ -1097,6 +1115,7 @@ export class DemoStore {
   }
 
   #momentData() {
+    this.state.post_likes ||= [];
     for (const moment of this.state.public_moments) {
       moment.content_revision ||= uuid();
       moment.declined_by ||= [];
