@@ -1083,14 +1083,15 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
             </div>
           </div>
         </div>
-        <div class="discovery-host-row">
+        <div class="discovery-card-footer">
           <div class="discovery-host-details">
             <span class="discovery-host">${renderAvatar(a.host_name || 'Member', 'xs')}<span>${escapeHtml(labels.host)} <strong>${escapeHtml(a.host_name || 'Member')}</strong></span></span>
+            <span class="discovery-meta-dot" aria-hidden="true">·</span>
+            <span class="discovery-capacity">${escapeHtml(capacityLabel)}</span>
             ${isHost ? `<span class="discovery-membership">${labels.isHelp ? 'Your request' : 'Hosting'}</span>` : joined ? `<span class="discovery-membership">✓ ${escapeHtml(labels.joined)}</span>` : ''}
           </div>
-          <span class="discovery-capacity">${escapeHtml(capacityLabel)}</span>
+          <div class="card-social-actions">${renderActivityConversationLink(a, { compact: true })}${renderActivityLike(a)}</div>
         </div>
-        <div class="card-social-actions">${renderActivityConversationLink(a)}${renderActivityLike(a)}</div>
       </summary>
       <div class="compact-card-body stack-sm">
         ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}

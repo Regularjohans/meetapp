@@ -2714,6 +2714,8 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .conversation-card{min-width:0;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);box-shadow:var(--shadow-sm);overflow:hidden}
 .conversation-card>details.compact-card{border:0;border-radius:0;box-shadow:none;margin:0}
 .activity-conversation-link{display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;max-width:100%;min-height:44px;padding:6px 8px;text-align:left;font:inherit;font-size:.82rem;font-weight:600;color:var(--text-muted);background:transparent;border:0;border-radius:8px;cursor:pointer;box-shadow:none;-webkit-tap-highlight-color:transparent}
+.activity-conversation-link.is-compact{justify-content:center;gap:5px;min-width:44px;padding:6px 8px;font-size:.8rem;font-weight:600}
+.activity-conversation-link.is-compact>.icon-svg{width:17px;height:17px}
 .activity-conversation-link:hover,.activity-conversation-link[aria-expanded="true"]{color:var(--primary)}
 .activity-conversation-link:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
 .activity-conversation-link>.icon-svg{width:18px;height:18px;flex-shrink:0}
@@ -3151,13 +3153,59 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   font-variant-numeric: tabular-nums;
 }
 .meetup-section-body { padding-top: 10px; gap: 8px; }
-.post-story-summary { gap: 10px; }
-.post-story-header {
+.post-card-shell {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 1px 3px rgba(31, 41, 35, .035);
+}
+.post-card-shell > details.post-story-card[class*="card-tone-"] {
+  background: var(--surface);
+  border-color: transparent;
+  box-shadow: none;
+}
+.post-card-shell > details.post-story-card[class*="card-tone-"]::before { display: none; }
+.post-card-shell > details.post-story-card[class*="card-tone-"]:hover { transform: none; }
+.post-story-card:has([data-post-comment]:active) { transform: none; transition: none; }
+.post-story-card > .post-story-summary {
+  display: block;
+  padding: 0;
+}
+.post-story-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 30px 6px 12px;
+  min-width: 0;
+}
+.post-date-tile {
+  flex: 0 0 48px;
+  min-width: 0;
+  padding: 8px 4px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.post-story-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.post-card-footer {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px 2px 12px;
+  border-top: 0;
+  color: var(--text-muted);
+  font-size: .74rem;
+  line-height: 1.35;
+}
+.post-card-shell .post-comments {
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 .post-story-identity {
   display: flex;
@@ -3179,12 +3227,12 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
   color: var(--text);
 }
 .post-date-sep {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: var(--text-muted);
   font-weight: 500;
 }
 .post-activity-sub {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--primary);
   white-space: nowrap;
@@ -3195,13 +3243,15 @@ button.toast { width:100%; text-align:left; font:inherit; cursor:pointer; border
 .post-story-quote {
   margin: 0;
   width: 100%;
-  font-size: 0.94rem;
-  line-height: 1.54;
+  font-size: 0.95rem;
+  font-weight: 650;
+  line-height: 1.38;
   color: var(--text);
   display: -webkit-box;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 details.post-story-card[open] .post-story-quote {
   display: block;
@@ -3213,15 +3263,12 @@ details.post-story-card[open] .post-activity-sub {
   overflow: visible;
   text-overflow: clip;
 }
-.post-summary-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding-top: 2px;
+details.post-story-card[open] .post-summary-tags { display: none; }
+@media (max-width: 360px) {
+  .post-story-main { gap: 9px; padding: 12px 28px 6px 10px; }
+  .post-date-tile { flex-basis: 46px; }
+  .post-card-footer { padding-right: 6px; padding-left: 10px; }
 }
-details.post-story-card[open] .post-summary-footer { display: none; }
 .post-comment-pill {
   display: inline-flex;
   align-items: center;
