@@ -3407,3 +3407,17 @@ details.post-story-card[open] .post-summary-footer { display: none; }
 .group-size-stepper input::-webkit-inner-spin-button,.group-size-stepper input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
 .group-size-step { width:44px; height:44px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font:inherit; font-size:22px; cursor:pointer; }
 .group-size-step:disabled { opacity:.35; cursor:default; }
+
+/* Compact tap → search → select location rows. Results stay in document flow. */
+.location-picker-value { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:12px; border:1px solid var(--border); border-radius:14px; background:#fff; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.location-picker-value > .location-picker-label { flex:1; min-width:0; overflow-wrap:anywhere; }
+.location-picker-value > span:last-child { color:var(--text-muted); }
+.location-picker-value[aria-expanded="true"] { border-color:var(--primary); }
+.location-picker-panel { margin-top:8px; }
+.location-picker .address-suggest-list { position:static; margin-top:6px; max-height:260px; box-shadow:none; }
+.location-picker .address-suggest-item { min-height:48px; }
+.location-picker .address-suggest-primary,.location-picker .address-suggest-secondary { white-space:normal; overflow-wrap:anywhere; }
+.location-picker-manual { width:100%; min-height:44px; padding:10px; border:0; border-radius:10px; background:transparent; color:var(--primary); text-align:left; font:inherit; overflow-wrap:anywhere; cursor:pointer; }
+
+.meeting-place-link { color:inherit; text-decoration:underline; text-decoration-color:var(--border); text-underline-offset:3px; }
+.meeting-place-link:hover { color:var(--primary); }

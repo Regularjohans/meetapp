@@ -37,6 +37,12 @@ export function buildMapsUrl(activity) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([spot, city].filter(Boolean).join(', '))}`;
 }
 
+export function renderMeetingPlaceLink(activity) {
+  const label = [activity?.meeting_spot, activity?.city].filter(Boolean).join(' · ') || 'Meeting pin';
+  const url = buildMapsUrl(activity);
+  return url ? `<a class="meeting-place-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(label)} — open in Google Maps">${escapeHtml(label)}</a>` : escapeHtml(label);
+}
+
 export function renderOpenInMapsLink(activity) {
   const url = buildMapsUrl(activity);
   if (!url) return '';

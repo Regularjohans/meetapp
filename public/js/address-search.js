@@ -1,4 +1,6 @@
+import { CITY_COORDS } from './distance-filter.js';
 const PHOTON_ENDPOINT = 'https://photon.komoot.io/api/';
+const KARTVERKET_ENDPOINT = 'https://api.kartverket.no/adresser/v1/sok';
 const MAX_CACHE_ENTRIES = 50;
 const DEBOUNCE_MS = 220;
 const MAP_PIN_ICON = '<svg class="address-suggest-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>';
@@ -91,14 +93,47 @@ export function parsePhotonResults(geojson, { mode = 'place', limit = 5 } = {}) 
   return out;
 }
 
-export async function searchAddresses(query, { bias = null, mode = 'place', limit = 5, signal, fetchImpl = globalThis.fetch } = {}) {
+export function localCityResults(query) {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const seen = new Set();
+  return Object.entries(CITY_COORDS).flatMap(([name, [lat, lng]]) => {
+    if (!name.includes(q) || seen.has(`${lat},${lng}`)) return [];
+    seen.add(`${lat},${lng}`);
+    const city = name.split(' ').map(part => part.charAt(0).toLocaleUpperCase() + part.slice(1)).join(' ');
+    return [{ primary: city, spotLabel: city, city, secondary: '', lat, lng }];
+  });
+}
+
+// Named pedestrian gate, not the park centroid. OSM node 3454582294,
+// checked 2027-01-02 against the main iron gate on Kirkeveien.
+export function osloEntranceResults(query, city = '') {
+  if (city && city.trim().toLowerCase() !== 'oslo') return [];
+  const q = query.toLowerCase().trim();
+  if (q.length < 3 || !['frognerparken', 'frogner park', 'vigelandsparken', 'vigeland park'].some(n => n.includes(q) || q.includes(n))) return [];
+  return [{ primary: 'Frognerparken main entrance', spotLabel: 'Frognerparken main entrance — Kirkeveien',
+    secondary: 'Kirkeveien · pedestrian gate · Oslo', city: 'Oslo', lat: 59.9249038, lng: 10.7077260 }];
+}
+
+export function parseKartverketResults(data) {
+  return (Array.isArray(data?.adresser) ? data.adresser : []).flatMap(a => {
+    const p = a.representasjonspunkt;
+    if (p?.lat == null || p?.lon == null || !validCoords(Number(p.lat), Number(p.lon)) || !a.adressetekst) return [];
+    return [{ primary: a.adressetekst, spotLabel: a.adressetekst,
+      secondary: `${a.postnummer || ''} ${a.poststed || a.kommunenavn || ''} · Kartverket`.trim(),
+      city: a.kommunenummer === '0301' ? 'Oslo' : a.poststed || a.kommunenavn || '',
+      lat: Number(p.lat), lng: Number(p.lon) }];
+  });
+}
+
+export async function searchAddresses(query, { bias = null, mode = 'place', city = '', limit = 5, signal, fetchImpl = globalThis.fetch } = {}) {
   const q = String(query || '').trim();
-  if (q.length < 2 || typeof fetchImpl !== 'function') return [];
+  if (signal?.aborted || q.length < 2 || typeof fetchImpl !== 'function') return [];
 
   const hasBias = bias && validCoords(Number(bias.lat), Number(bias.lng));
   const biasLat = hasBias ? Number(bias.lat).toFixed(4) : '';
   const biasLng = hasBias ? Number(bias.lng).toFixed(4) : '';
-  const cacheKey = `${mode}|${q.toLowerCase()}|${biasLat},${biasLng}|${limit}`;
+  const cacheKey = `${city.toLowerCase()}|${mode}|${q.toLowerCase()}|${biasLat},${biasLng}|${limit}`;
   if (queryCache.has(cacheKey)) {
     return queryCache.get(cacheKey);
   }
@@ -109,23 +144,41 @@ export async function searchAddresses(query, { bias = null, mode = 'place', limi
     params.set('lon', biasLng);
   }
   const url = `${PHOTON_ENDPOINT}?${params.toString()}`;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  if (signal?.aborted) abort();
+  const timeout = setTimeout(abort, 5000);
+  const fetchJson = async endpoint => {
+    try {
+      const response = await fetchImpl(endpoint, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      return response?.ok ? await response.json() : null;
+    } catch { return null; }
+  };
   try {
-    const response = await fetchImpl(url, { signal, headers: { Accept: 'application/json' } });
-    if (!response?.ok) return [];
-    const geojson = await response.json();
-    const results = parsePhotonResults(geojson, { mode, limit });
-    if (queryCache.size >= MAX_CACHE_ENTRIES) {
-      const oldestKey = queryCache.keys().next().value;
-      if (oldestKey !== undefined) queryCache.delete(oldestKey);
+    const isOslo = mode === 'place' && city.trim().toLowerCase() === 'oslo';
+    const addressParams = new URLSearchParams({ sok: q + '*', kommunenummer: '0301', treffPerSide: String(limit), utkoordsys: '4326' });
+    const [geojson, official] = await Promise.all([
+      fetchJson(url), isOslo ? fetchJson(`${KARTVERKET_ENDPOINT}?${addressParams}`) : null,
+    ]);
+    if (signal?.aborted) return [];
+    const results = [...(mode === 'place' ? osloEntranceResults(q, city) : localCityResults(q)),
+      ...parseKartverketResults(official), ...parsePhotonResults(geojson, { mode, limit })]
+      .filter((item, i, all) => all.findIndex(other => other.spotLabel.toLowerCase() === item.spotLabel.toLowerCase() && other.city === item.city) === i)
+      .slice(0, limit);
+    // Failed/empty requests must be retryable, not cached as permanent no-matches.
+    if (results.length) {
+      if (queryCache.size >= MAX_CACHE_ENTRIES) queryCache.delete(queryCache.keys().next().value);
+      queryCache.set(cacheKey, results);
     }
-    queryCache.set(cacheKey, results);
     return results;
-  } catch {
-    return [];
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
   }
 }
 
-export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = () => null, onSelect, signal } = {}) {
+export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = () => null, getCity = () => '', onSelect, signal } = {}) {
   if (!inputEl || !inputEl.parentElement) return () => {};
   const host = inputEl.parentElement;
   let listEl = host.querySelector('.address-suggest-list');
@@ -195,14 +248,12 @@ export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = (
           ${item.secondary ? `<span class="address-suggest-secondary">${escapeText(item.secondary)}</span>` : ''}
         </span>
       </button>
-    `).join('')}<div class="address-suggest-attr">Addresses via OpenStreetMap</div>`;
+    `).join('')}<div class="address-suggest-attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · <a href="https://api.kartverket.no/adresser/v1" target="_blank" rel="noopener noreferrer">Kartverket</a></div>`;
     listEl.classList.remove('hidden');
     inputEl.setAttribute('aria-expanded', 'true');
     listEl.querySelectorAll('[data-suggest-idx]').forEach((btn) => {
-      btn.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        choose(Number(btn.dataset.suggestIdx));
-      });
+      btn.addEventListener('mousedown', e => e.preventDefault());
+      btn.addEventListener('click', () => choose(Number(btn.dataset.suggestIdx)));
     });
   };
 
@@ -219,12 +270,14 @@ export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = (
       close();
       return;
     }
+    const local = mode === 'city' ? localCityResults(raw) : osloEntranceResults(raw, getCity?.());
+    render(local);
     timer = setTimeout(async () => {
       timer = null;
       if (!inputEl.isConnected || inputEl.value.trim() !== raw) return;
       const controller = new AbortController();
       activeFetch = controller;
-      const results = await searchAddresses(raw, { bias: getBias?.(), mode, limit: 5, signal: controller.signal });
+      const results = await searchAddresses(raw, { bias: getBias?.(), city: getCity?.(), mode, limit: 5, signal: controller.signal });
       if (activeFetch !== controller || !inputEl.isConnected || document.activeElement !== inputEl) return;
       activeFetch = null;
       if (inputEl.value.trim() !== raw) return;
@@ -233,6 +286,7 @@ export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = (
   };
 
   const onKeyDown = (e) => {
+    if (e.key === 'Enter') e.preventDefault();
     if (!isOpen()) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -249,6 +303,7 @@ export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = (
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
+      cancelPending();
       close();
     }
   };

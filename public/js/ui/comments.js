@@ -8,7 +8,7 @@ import { HELP_REQUEST_TAG, isHelpRequest, visibleActivityCategories, getActivity
 import { isCancelledActivity, renderCancellationNotice } from '../activity-cancellation.js';
 import { renderActivityLike, bindActivityLike } from './activity-likes.js';
 import { openModerationModal } from './moderation-modal.js';
-import { SHARE_ICON, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderAvatar, renderMeetingPlaceLink, renderAddToCalendarButton, bindAddToCalendarButtons, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 const PAGE_SIZE = 50;
 const MAX_BODY = 2000;
@@ -179,12 +179,12 @@ export async function renderComments(container, ctx, { inline = false, activity:
     const activePeople = (activity.participants || [])
       .filter(p => !['left', 'walked_away'].includes(p.status))
       .sort((x, y) => Number(y.user_id === activity.creator_id) - Number(x.user_id === activity.creator_id));
-    const links = [renderOpenInMapsLink(activity), currentActivity ? renderAddToCalendarButton(activity) : ''].filter(Boolean);
+    const links = [currentActivity ? renderAddToCalendarButton(activity) : ''].filter(Boolean);
     const distKm = userDistanceKm(activity, getAreaFilter());
     const distLabel = distKm != null ? formatDistanceKm(distKm) : '';
     const spotLine = [place, distLabel ? `${distLabel} away` : ''].filter(Boolean).join(' · ');
     const spotRow = spotLine || links.length
-      ? `<div class="card-spot-row">${spotLine ? `<p class="card-meta compact-copy">${escapeHtml(spotLine)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
+      ? `<div class="card-spot-row">${spotLine ? `<p class="card-meta compact-copy">${renderMeetingPlaceLink(activity)}${distLabel ? ` · ${escapeHtml(distLabel)} away` : ''}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
       : '';
     const cats = visibleActivityCategories(activity);
     const practical = getActivityPracticalMeta(cats);

@@ -1,5 +1,11 @@
 # Wanna Join? — store release record
 
+## City and meeting-place pickers — 2 January 2027
+
+Web **v151** implements tap → search → select in Create/Edit, keeps cancellation drafts separate, and clears stale pins on deliberate city/manual-location changes. Oslo street addresses use Kartverket's online register; named places retain Photon, with immediate existing-city suggestions and a mapped Frognerparken pedestrian-gate entry. Meeting-place text links directly to Google Maps using stored coordinates. No wholesale address download and no guarantee of all entrances. See LOCATION_SEARCH_NOTES.md for provider availability and sources. Website privacy copy discloses Kartverket; no native disclosure/package or store submission changes.
+
+Validation: **540/540 automated tests passed.** Local DemoStore browser checks verified city switching, keyboard selection, official Kirkeveien address results, entrance selection, Escape preserving committed place, old-pin removal on city/manual-description changes, create/save/edit pin persistence, and coordinate Google Maps URLs. 320 px and 390 px constrained app layouts had no overflow, with location rows at least 50 px tall. These are browser layout checks, not physical-phone tests. Test activity was local only. Screenshot: outputs/location-picker-2027-01-02/search-390.jpg. Android 23 / iOS 24 stay frozen.
+
 ## Group size controls — 2 January 2027
 
 Web v150 removes count presets, keeping typing and minus/plus only. Optional limits and Help semantics remain intact. 534 automated tests passed; isolated 320 px app layout verified typing, increment/decrement, summary updates, no presets and no control overflow. Android 23 / iOS 24 and submissions unchanged.

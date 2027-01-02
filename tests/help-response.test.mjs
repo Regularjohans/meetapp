@@ -7,7 +7,7 @@ import * as categories from '../public/js/categories.js';
 import * as intent from '../public/js/activity-intent.js';
 import * as cancellation from '../public/js/activity-cancellation.js';
 import { buildCalendarModel, calendarEntrySchedule, formatCalendarDate } from '../public/js/calendar-view.js';
-import { renderActivityConversationLink, renderActivityCommentPanel, renderActivityOwnerActions, renderAddToCalendarButton } from '../public/js/ui/activity-actions.js';
+import { renderActivityConversationLink, renderActivityCommentPanel, renderActivityOwnerActions, renderAddToCalendarButton, renderMeetingPlaceLink } from '../public/js/ui/activity-actions.js';
 
 // Execute the actual render functions with isolated DOM/store ports. No browser,
 // account, notification dispatch or network is involved in these fixtures.
@@ -21,7 +21,7 @@ const common = {
   getAreaFilter: () => ({}), userDistanceKm: () => null, formatDistanceKm: () => '',
   renderAvatar: name => `<i>${constants.escapeHtml(name)}</i>`,
   renderOpenInMapsLink: () => '', SHARE_ICON: '', MORE_ICON: '',
-  renderActivityConversationLink, renderActivityCommentPanel, renderActivityOwnerActions, renderAddToCalendarButton,
+  renderActivityConversationLink, renderActivityCommentPanel, renderActivityOwnerActions, renderAddToCalendarButton, renderMeetingPlaceLink,
 };
 function compile(source, returned, ports) {
   return new Function(...Object.keys(ports), `${source}\nreturn ${returned};`)(...Object.values(ports));
