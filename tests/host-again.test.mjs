@@ -47,3 +47,11 @@ test('buildHostAgainParams rolls to Tomorrow (including year rollover) when star
   assert.deepEqual(noTimes.prefillCategories, ['Drink / Coffee']);
   assert.equal(noTimes.prefillPin, undefined);
 });
+
+test('buildHostAgainParams preserves overnight end times', () => {
+  const now = new Date(2026, 11, 26, 15, 0, 0);
+  const params = buildHostAgainParams({ ...sample, start_time: '23:00:00', end_time: '01:30:00' }, now);
+  assert.equal(params.prefillStart, '23:00');
+  assert.equal(params.prefillEnd, '01:30');
+});
+

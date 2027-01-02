@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, UNLIMITED_GROUP_SIZE, defaultMeetupSlot, formatActivitySchedule, formatCardDateLabel, formatDateFilterLabel, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isPublicListing, isUnlimitedGroupSize, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
+import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, UNLIMITED_GROUP_SIZE, activityEnd, defaultMeetupSlot, formatActivitySchedule, formatCardDateLabel, formatDateFilterLabel, formatGroupCapacityLabel, formatStartsSoon, getActivityPracticalMeta, getActivityTimeTile, getFlexibleTimeMode, getMeetupStatusMeta, getMonthEndDateISO, getWeekendEndDateISO, isCurrentActivity, isNewActivity, isOvernightActivity, isPublicListing, isUnlimitedGroupSize, matchesDateFilter, partitionMeetups } from '../public/js/activity-order.js';
 import { readFile } from 'node:fs/promises';
 import { normalizeNewActivity } from '../public/js/activity-data.js';
 import { buildActivityPreviewMeta } from '../public/js/activity-links.js';
@@ -309,4 +309,25 @@ test('optional unlimited group size (999) validates cleanly and never leaks 999 
   const postSrc = await readFile(new URL('../public/js/ui/post.js', import.meta.url), 'utf8');
   assert.match(postSrc, /id="post-limit-group-size"/);
   assert.match(postSrc, /UNLIMITED_GROUP_SIZE/);
+});
+
+test('overnight activities cross midnight cleanly for expiry, upcoming meetups and schedules', () => {
+  const overnight = {
+    id: 'nye', activity_date: '2026-12-31', start_time: '23:00:00', end_time: '01:30:00',
+    status: 'open', my_participation: { status: 'joined' },
+  };
+  assert.equal(isOvernightActivity(overnight), true);
+  assert.equal(isOvernightActivity({ ...overnight, start_time: '23:58', end_time: '23:59' }), false);
+  assert.equal(isOvernightActivity({ ...overnight, start_time: '18:00', end_time: '19:30' }), false);
+  assert.equal(activityEnd(overnight), new Date('2027-01-01T01:30:00').getTime());
+  assert.equal(isCurrentActivity(overnight, new Date('2027-01-01T00:30:00')), true);
+  assert.equal(isCurrentActivity(overnight, new Date('2027-01-01T01:30:00')), false);
+  const midNight = partitionMeetups([overnight], new Date('2027-01-01T00:30:00'));
+  assert.deepEqual(midNight.upcoming.map(a => a.id), ['nye']);
+  assert.equal(midNight.history.length, 0);
+  const afterEnd = partitionMeetups([overnight], new Date('2027-01-01T01:30:00'));
+  assert.equal(afterEnd.upcoming.length, 0);
+  assert.deepEqual(afterEnd.history.map(a => a.id), ['nye']);
+  assert.equal(formatActivitySchedule(overnight, () => 'Thu, Dec 31'), 'Thu, Dec 31 · 23:00–01:30 (next day)');
+  assert.deepEqual(getActivityTimeTile(overnight), { top: '23:00', bottom: '01:30', isFlexible: false });
 });

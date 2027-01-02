@@ -84,6 +84,14 @@ export function formatCardDateLabel(activity, formatFriendly, todayISO = null) {
   return day;
 }
 
+export function isOvernightActivity(activity) {
+  if (!activity || getFlexibleTimeMode(activity)) return false;
+  const start = String(activity.start_time || '').slice(0, 5);
+  const end = String(activity.end_time || '').slice(0, 5);
+  const clockRe = /^([01]\d|2[0-3]):[0-5]\d$/;
+  return clockRe.test(start) && clockRe.test(end) && end < start;
+}
+
 export function formatActivitySchedule(activity, formatFriendly, todayISO = null) {
   const mode = getFlexibleTimeMode(activity, todayISO);
   if (mode === 'month') return 'Flexible · Any time this month';
@@ -97,7 +105,8 @@ export function formatActivitySchedule(activity, formatFriendly, todayISO = null
   const day = formatFriendly ? formatFriendly(activity?.activity_date) : (activity?.activity_date || '');
   const start = String(activity?.start_time || '').slice(0, 5);
   const end = String(activity?.end_time || '').slice(0, 5);
-  return [day, start && end ? `${start}–${end}` : start].filter(Boolean).join(' · ');
+  const nextDay = isOvernightActivity(activity) ? ' (next day)' : '';
+  return [day, start && end ? `${start}–${end}${nextDay}` : start].filter(Boolean).join(' · ');
 }
 
 export function activityStart(activity) {
@@ -106,7 +115,9 @@ export function activityStart(activity) {
 }
 
 export function activityEnd(activity) {
-  const value = new Date(`${activity.activity_date}T${activity.end_time || '23:59:59'}`).getTime();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(activity?.activity_date || ''))) return 0;
+  const endDate = isOvernightActivity(activity) ? offsetDateISO(activity.activity_date, 1) : activity.activity_date;
+  const value = new Date(`${endDate}T${activity.end_time || '23:59:59'}`).getTime();
   return Number.isFinite(value) ? value : 0;
 }
 

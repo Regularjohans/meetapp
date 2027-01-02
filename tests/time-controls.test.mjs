@@ -106,19 +106,25 @@ test('start and typed duration change independently and Enter normalizes without
   assert.equal(f.result.endTime, '17:21');
 });
 
-test('zero duration and midnight show invalid state and recover without losing the chosen duration', t => {
+test('zero duration stays invalid and recovers; crossing midnight wraps cleanly to the next day', t => {
   const f = fixture(t);
   f.type('duration', '0:00');
   assert.equal(f.result.endTime, null);
   assert.match(f.duration.input.validationMessage, /duration/);
   f.type('duration', '030');
   f.type('start', '23:30');
-  assert.equal(f.result.valid, false);
-  assert.match(f.duration.input.validationMessage, /before midnight/);
-  f.type('start', '23:29');
-  assert.equal(f.result.endTime, '23:59');
+  assert.equal(f.result.valid, true);
+  assert.equal(f.result.endTime, '00:00');
+  assert.equal(f.result.endsNextDay, true);
   assert.equal(f.duration.input.validationMessage, '');
-  assert.equal(f.duration.input.value, '030');
+  f.type('duration', '2:00');
+  assert.equal(f.result.valid, true);
+  assert.equal(f.result.endTime, '01:30');
+  assert.equal(f.result.endsNextDay, true);
+  assert.equal(f.duration.input.validationMessage, '');
+  f.type('start', '23:29');
+  assert.equal(f.result.endTime, '01:29');
+  assert.equal(f.result.endsNextDay, true);
 });
 
 test('scrolling the visible digits updates the end immediately and preserves the other field', t => {

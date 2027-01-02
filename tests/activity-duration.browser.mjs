@@ -13,11 +13,11 @@ const duration = () => page.locator('#post-duration');
 const start = () => page.locator('#post-start');
 const callCount = () => page.evaluate(() => durationFixture.calls.length);
 
-async function assertTime(expectedStart, expectedHours, expectedMinutes, expectedEnd) {
+async function assertTime(expectedStart, expectedHours, expectedMinutes, expectedEnd, nextDay = false) {
   assert.equal(await start().inputValue(), expectedStart);
   assert.equal(await duration().inputValue(), `${expectedHours}:${String(expectedMinutes).padStart(2, '0')}`);
   assert.equal(await page.locator('#post-end').inputValue(), expectedEnd);
-  if (expectedEnd) assert.equal(await page.locator('#post-end-label').innerText(), `Ends at ${expectedEnd}`);
+  if (expectedEnd) assert.equal(await page.locator('#post-end-label').innerText(), `Ends at ${expectedEnd}${nextDay ? ' (next day)' : ''}`);
 }
 
 async function assertMobileLayout(mode) {
@@ -107,14 +107,16 @@ try {
   await assertInvalid('18:07', 0, 0);
   await start().fill('23:30');
   await duration().fill('0:30');
-  await assertInvalid('23:30', 0, 30);
+  await assertTime('23:30', 0, 30, '00:00', true);
+  assert.equal(await page.locator('#post-activity-form').evaluate(form => form.checkValidity()), true);
   await duration().fill('0:45');
-  await assertInvalid('23:30', 0, 45);
+  await assertTime('23:30', 0, 45, '00:15', true);
+  assert.equal(await page.locator('#post-activity-form').evaluate(form => form.checkValidity()), true);
   await start().fill('00:00');
   await duration().fill('23:59');
   await assertTime('00:00', 23, 59, '23:59');
   assert.equal(await page.locator('#post-activity-form').evaluate(form => form.checkValidity()), true);
-  console.log('PASS: zero, midnight and overnight endings are blocked; the 23-hour 59-minute limit stays valid.');
+  console.log('PASS: zero duration is blocked; midnight and overnight endings wrap cleanly to the next day.');
 
   await start().fill('16:48');
   await duration().fill('1:37');
@@ -156,7 +158,18 @@ try {
   await assertInvalid('10:58', 0, 0);
   await start().fill('23:59');
   await duration().fill('0:01');
-  await assertInvalid('23:59', 0, 1);
+  await assertTime('23:59', 0, 1, '00:00', true);
+  assert.equal(await page.locator('#post-activity-form').evaluate(form => form.checkValidity()), true);
+  await start().fill('23:30');
+  await duration().fill('1:30');
+  await assertTime('23:30', 1, 30, '01:00', true);
+  await page.locator('#post-submit-btn').click();
+  await page.locator('#comment-body').waitFor();
+  const overnight = await savedActivity(created.id);
+  assert.equal(overnight.start_time, '23:30:00');
+  assert.equal(overnight.end_time, '01:00:00');
+  await openEdit(created.id);
+  await assertTime('23:30', 1, 30, '01:00', true);
   await start().fill('10:58');
   await duration().fill('0:47');
   await assertTime('10:58', 0, 47, '11:45');

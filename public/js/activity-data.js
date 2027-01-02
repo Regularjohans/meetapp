@@ -54,7 +54,7 @@ export function normalizeActivity(input) {
   if (!city || city.length > 120) throw new Error('Write a city between 1 and 120 characters.');
   if (meetingSpot && meetingSpot.length > 300) throw new Error('Keep the meeting spot within 300 characters.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) throw new Error('Choose a valid activity date.');
-  if (end <= start) throw new Error('End time must be after start time.');
+  if (end === start) throw new Error('End time must be different from start time.');
   if (!Number.isInteger(maxPeople) || ((maxPeople < 2 || maxPeople > 12) && maxPeople !== UNLIMITED_GROUP_SIZE)) throw new Error('Choose between 2 and 12 people, including you.');
   return {
     title, description, city, meeting_spot: meetingSpot, meeting_lat: latitude, meeting_lng: longitude, activity_date: date,

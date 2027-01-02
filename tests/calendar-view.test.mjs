@@ -106,3 +106,16 @@ test('multiple plans sort by local start time, preserve spillover events and ded
   assert.equal(calendarEntrySchedule(model.byDate.get('2026-12-31')[0]), '15:00–16:00');
   assert.equal(calendarEntrySchedule({ ...model.entries[0], activity: { start_time: 'oops' } }), 'Time to be confirmed');
 });
+
+test('overnight activities stay on their start date with next-day label and expire after midnight end', () => {
+  const rows = [activity('nye', { activity_date: '2026-12-31', start_time: '23:00:00', end_time: '01:30:00' })];
+  const during = buildCalendarModel(rows, { userId: 'me', now: new Date('2027-01-01T00:30:00'), month: '2026-12' });
+  assert.equal(during.byDate.get('2026-12-31').length, 1);
+  assert.equal(during.byDate.has('2027-01-01'), false);
+  const entryDuring = during.byDate.get('2026-12-31')[0];
+  assert.equal(entryDuring.state, 'upcoming');
+  assert.equal(calendarEntrySchedule(entryDuring), '23:00–01:30 (next day)');
+
+  const ended = buildCalendarModel(rows, { userId: 'me', now: new Date('2027-01-01T01:30:00'), month: '2026-12' });
+  assert.equal(ended.byDate.get('2026-12-31')[0].state, 'past');
+});

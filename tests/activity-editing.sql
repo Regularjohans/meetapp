@@ -76,7 +76,7 @@ do $$ begin
   begin perform public.update_activity(pg_temp.fixture_id(1000),'{"categories":[]}'); raise exception 'Empty categories accepted'; exception when invalid_parameter_value then null; end;
   begin perform public.update_activity(pg_temp.fixture_id(1000),'{"categories":["Unknown"]}'); raise exception 'Invalid category accepted'; exception when check_violation then null; end;
   begin perform public.update_activity(pg_temp.fixture_id(1000),'{"max_people":3}'); raise exception 'Capacity below joined accepted'; exception when check_violation then null; end;
-  begin perform public.update_activity(pg_temp.fixture_id(1000),'{"start_time":"23:30","end_time":"01:00"}'); raise exception 'Overnight interval accepted'; exception when check_violation then null; end;
+  begin perform public.update_activity(pg_temp.fixture_id(1000),'{"start_time":"23:30","end_time":"23:30"}'); raise exception 'Zero-duration interval accepted'; exception when check_violation then null; end;
   begin perform public.update_activity(pg_temp.fixture_id(1000),jsonb_build_object('description',repeat('x',2001))); raise exception 'Oversized description accepted'; exception when check_violation then null; end;
   begin perform public.update_activity(pg_temp.fixture_id(1000),jsonb_build_object('city',repeat('x',121))); raise exception 'Oversized city accepted'; exception when check_violation then null; end;
   begin perform public.update_activity(pg_temp.fixture_id(1000),jsonb_build_object('meeting_spot',repeat('x',301))); raise exception 'Oversized meeting spot accepted'; exception when check_violation then null; end;
@@ -172,6 +172,10 @@ select pg_temp.as_user(1);
 do $$ begin
   begin perform public.update_activity(pg_temp.fixture_id(1001),'{"is_phone_call":false}'); raise exception 'Changed meetup type after check-in';
     exception when raise_exception then if sqlerrm<>'Cannot change the meetup type after check-in' then raise; end if; end;
+  perform public.update_activity(pg_temp.fixture_id(1001),'{"start_time":"23:30","end_time":"01:00"}');
+  perform pg_temp.assert_true((select start_time='23:30:00' and end_time='01:00:00' from public.activities where id=pg_temp.fixture_id(1001)),'Overnight update did not persist');
+  perform public.update_activity(pg_temp.fixture_id(1001),'{"start_time":"23:59","end_time":"00:00"}');
+  perform pg_temp.assert_true((select start_time='23:59:00' and end_time='00:00:00' from public.activities where id=pg_temp.fixture_id(1001)),'Midnight-end update did not persist');
 end $$;
 -- Neither recipient data nor notification contents can be forged by an authenticated caller.
 select pg_temp.as_user(3);

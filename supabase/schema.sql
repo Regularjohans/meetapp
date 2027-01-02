@@ -50,7 +50,7 @@
                                                                       started_at timestamptz,
                                                                       completed_at timestamptz,
                                                                       created_at timestamptz not null default now(),
-                                                                      constraint activities_end_after_start check (end_time > start_time)
+                                                                      constraint activities_nonzero_duration check (end_time <> start_time)
                                                                     );
 
                                                                     -- Idempotent multi-category migration & backfill for existing databases

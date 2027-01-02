@@ -6,6 +6,7 @@ import {
   parseDuration,
   formatDuration,
   calculateEndTime,
+  calculateDurationMinutes,
 } from '../public/js/time-values.js';
 
 test('meetup times accept whole hours, clock notation and phone-keyboard digits', () => {
@@ -74,36 +75,58 @@ test('every supported minute can round-trip through the editable display', () =>
 });
 
 test('end-time calculation permits midnight starts and an end of 23:59', () => {
-  assert.deepEqual(calculateEndTime(0, 1), { valid: true, endTime: '00:01', error: '' });
-  assert.deepEqual(calculateEndTime(0, 1439), { valid: true, endTime: '23:59', error: '' });
-  assert.deepEqual(calculateEndTime(1438, 1), { valid: true, endTime: '23:59', error: '' });
+  assert.deepEqual(calculateEndTime(0, 1), { valid: true, endTime: '00:01', endsNextDay: false, error: '' });
+  assert.deepEqual(calculateEndTime(0, 1439), { valid: true, endTime: '23:59', endsNextDay: false, error: '' });
+  assert.deepEqual(calculateEndTime(1438, 1), { valid: true, endTime: '23:59', endsNextDay: false, error: '' });
 });
 
-test('ending at midnight or later is rejected instead of wrapping the date', () => {
-  for (const [start, duration] of [[1439, 1], [1380, 60], [1380, 90], [900, 1000]]) {
-    assert.deepEqual(calculateEndTime(start, duration), {
-      valid: false, endTime: null, error: 'The activity must end before midnight.',
-    });
+test('ending at midnight or past midnight wraps into the next day', () => {
+  assert.deepEqual(calculateEndTime(1410, 30), { valid: true, endTime: '00:00', endsNextDay: true, error: '' });
+  assert.deepEqual(calculateEndTime(1410, 120), { valid: true, endTime: '01:30', endsNextDay: true, error: '' });
+  assert.deepEqual(calculateEndTime(1439, 1), { valid: true, endTime: '00:00', endsNextDay: true, error: '' });
+  assert.deepEqual(calculateEndTime(1, 1439), { valid: true, endTime: '00:00', endsNextDay: true, error: '' });
+  assert.deepEqual(calculateEndTime(1380, 60), { valid: true, endTime: '00:00', endsNextDay: true, error: '' });
+  assert.deepEqual(calculateEndTime(1380, 90), { valid: true, endTime: '00:30', endsNextDay: true, error: '' });
+  assert.deepEqual(calculateEndTime(900, 1000), { valid: true, endTime: '07:40', endsNextDay: true, error: '' });
+});
+
+test('calculateDurationMinutes round-trips same-day and overnight durations and rejects equal times', () => {
+  assert.equal(calculateDurationMinutes(600, 600), null);
+  assert.equal(calculateDurationMinutes(1410, 1410), null);
+  assert.equal(calculateDurationMinutes(null, 60), null);
+  assert.equal(calculateDurationMinutes(60, 1440), null);
+  assert.equal(calculateDurationMinutes(1410, 90), 120);
+  assert.equal(calculateDurationMinutes(1439, 0), 1);
+  assert.equal(calculateDurationMinutes(0, 1439), 1439);
+  for (let start = 0; start < 1440; start += 97) {
+    for (let dur = 1; dur < 1440; dur += 61) {
+      const result = calculateEndTime(start, dur);
+      assert.equal(result.valid, true);
+      assert.equal(calculateDurationMinutes(start, parseMeetupTime(result.endTime)), dur);
+    }
   }
 });
 
 test('missing, zero and invalid values cannot silently become an end time', () => {
   for (const start of [null, undefined, NaN, -1, 1440, 0.5, '60']) {
     assert.deepEqual(calculateEndTime(start, 30), {
-      valid: false, endTime: null, error: 'Choose a meetup time.',
+      valid: false, endTime: null, endsNextDay: false, error: 'Choose a meetup time.',
     });
   }
   for (const duration of [null, undefined, NaN, 0, -1, 1440, 0.5, '60']) {
     assert.deepEqual(calculateEndTime(600, duration), {
-      valid: false, endTime: null, error: 'Choose a duration longer than zero.',
+      valid: false, endTime: null, endsNextDay: false, error: 'Choose a duration longer than zero.',
     });
   }
 });
 
-test('changing the meetup time preserves the chosen duration, including after an invalid range', () => {
+test('changing the meetup time preserves the chosen duration across midnight and zero-duration recovery', () => {
   const duration = parseDuration('130');
   assert.equal(calculateEndTime(parseMeetupTime('9'), duration).endTime, '10:30');
-  assert.equal(calculateEndTime(parseMeetupTime('23'), duration).valid, false);
+  assert.deepEqual(calculateEndTime(parseMeetupTime('23'), duration), {
+    valid: true, endTime: '00:30', endsNextDay: true, error: '',
+  });
   assert.equal(calculateEndTime(parseMeetupTime('14'), duration).endTime, '15:30');
   assert.equal(formatDuration(duration), '1:30');
+  assert.equal(calculateEndTime(parseMeetupTime('23'), 0).valid, false);
 });

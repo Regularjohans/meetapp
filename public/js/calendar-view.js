@@ -126,5 +126,5 @@ export function calendarEntrySchedule(entry) {
   const time = value => /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(String(value || '')) ? String(value).slice(0, 5) : '';
   const start = time(entry.activity.start_time);
   const end = time(entry.activity.end_time);
-  return start && end ? `${start}–${end}` : start || 'Time to be confirmed';
+  return start && end ? `${start}–${end}${end < start ? ' (next day)' : ''}` : start || 'Time to be confirmed';
 }

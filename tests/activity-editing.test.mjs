@@ -133,7 +133,7 @@ test('comment and edit read cutoffs stay separate and preserve newer revisions',
 
 test('invalid edits and shrinking below attendance do not mutate details or send updates', async () => {
   const store = await fixture(); asHost(store);
-  for (const input of [{ title: ' ' }, { description: 'x'.repeat(2001) }, { activity_date: '2027-02-30' }, { start_time: '18:31' },
+  for (const input of [{ title: ' ' }, { description: 'x'.repeat(2001) }, { activity_date: '2027-02-30' }, { start_time: '18:30' },
     { categories: ['#invalid'] }, { categories: ['x'.repeat(31)] }, { categories: [] }, { max_people: 1 }, { is_phone_call: 'false' }, { max_people: '3' }]) {
     await assert.rejects(store.updateActivity(activityId, input));
   }
@@ -227,4 +227,18 @@ test('creating an activity persists its description and optional pin; resetting 
   await store.deleteAccount(); await store.listActivities();
   assert.deepEqual(store.state.activity_likes, []); assert.deepEqual(store.state.activity_notifications, []);
   assert.ok(!store.state.activities.some(row => row.id === created.id));
+});
+
+test('creating and editing overnight activities persists exact next-day end times', async () => {
+  const store = await fixture();
+  const created = await store.createActivity({
+    title: 'Late sauna', description: 'Past midnight', city: 'Oslo', meeting_spot: 'Dock',
+    categories: ['Sauna'], activity_date: '2027-01-02', start_time: '23:30', end_time: '01:00', max_people: 4,
+  });
+  assert.equal(created.start_time, '23:30:00');
+  assert.equal(created.end_time, '01:00:00');
+  const updated = await store.updateActivity(created.id, { start_time: '23:59', end_time: '00:00' }, created.updated_at);
+  assert.equal(updated.start_time, '23:59:00');
+  assert.equal(updated.end_time, '00:00:00');
+  await assert.rejects(store.updateActivity(created.id, { start_time: '23:30', end_time: '23:30' }, updated.updated_at), /different from start time/);
 });

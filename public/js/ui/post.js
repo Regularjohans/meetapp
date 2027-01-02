@@ -5,7 +5,7 @@ import { mountCreateCategoryInput } from './create-category-input.js';
 import { buildDateChoices, mountDateStrip, renderDateChoices as renderDateWheelChoices } from './date-strip.js';
 import { getCardToneMeta } from '../categories.js';
 import { mountTimeControls, renderTimeControls } from './time-controls.js';
-import { formatMeetupTime, parseMeetupTime } from '../time-values.js';
+import { calculateDurationMinutes, calculateEndTime, formatMeetupTime, parseMeetupTime } from '../time-values.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
 import { mountLocationPicker } from './location-picker.js';
 import { cityCoordinates, getAreaFilter } from '../distance-filter.js';
@@ -84,7 +84,6 @@ function minutes(time) {
   const [hours, mins] = String(time || '').split(':').map(Number);
   return Number.isFinite(hours) && Number.isFinite(mins) ? hours * 60 + mins : NaN;
 }
-function clock(value) { return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
 
 export async function renderPost(container, ctx) {
   cleanupCategoryPickers();
@@ -124,10 +123,10 @@ export async function renderPost(container, ctx) {
   const date = existing?.activity_date || ctx.params?.prefillDate || slot.date;
   const start = String(existing?.start_time || ctx.params?.prefillStart || slot.start).slice(0, 5);
   const prefillEnd = !existing && ctx.params?.prefillStart
-    ? clock(Math.min(minutes(start) + 60, 23 * 60 + 59))
+    ? calculateEndTime(minutes(start), 60).endTime
     : null;
   const end = String(existing?.end_time || ctx.params?.prefillEnd || prefillEnd || slot.end).slice(0, 5);
-  const duration = Math.max(1, minutes(end) - minutes(start));
+  const duration = calculateDurationMinutes(minutes(start), minutes(end)) ?? 60;
   const rawInitialMax = existing?.max_people ?? ctx.params?.prefillMaxPeople ?? null;
   const initialLimited = rawInitialMax != null && !isUnlimitedGroupSize(rawInitialMax);
   const maxPeople = initialLimited ? Number(rawInitialMax) : 4;
@@ -206,7 +205,7 @@ export async function renderPost(container, ctx) {
           </div>
           ${renderTimeControls({ start, duration })}
           <input id="post-end" name="end_time" type="hidden" value="${escapeHtml(end)}" />
-          <p id="post-end-label" class="hint compact-copy" aria-live="polite">Ends at ${escapeHtml(end)}</p>
+          <p id="post-end-label" class="hint compact-copy" aria-live="polite">Ends at ${escapeHtml(end)}${end < start ? ' (next day)' : ''}</p>
         </div>
         <div id="post-flex-panel" class="stack-sm ${whenTab === 'flex' ? '' : 'hidden'}">
           <div class="row-wrap" role="group" aria-label="Flexible window">
@@ -421,7 +420,7 @@ export async function renderPost(container, ctx) {
     onChange(result) {
       endInput.value = result.endTime || '';
       const label = container.querySelector('#post-end-label');
-      label.textContent = result.valid ? `Ends at ${result.endTime}` : result.error;
+      label.textContent = result.valid ? `Ends at ${result.endTime}${result.endsNextDay ? ' (next day)' : ''}` : result.error;
       label.classList.toggle('comments-error', !result.valid);
       updateSummary();
     },
@@ -466,7 +465,9 @@ export async function renderPost(container, ctx) {
       if (summaryEl) summaryEl.textContent = `Flexible · ${getFlexSummaryPart()} · ${peoplePart}`;
     } else {
       const dayPart = dateInput.value ? formatFriendlyDate(dateInput.value) : '';
-      const timePart = startInput.value && endInput.value ? `${formatMeetupTime(parseMeetupTime(startInput.value))}–${endInput.value.slice(0, 5)}` : '';
+      const normStart = startInput.value ? formatMeetupTime(parseMeetupTime(startInput.value)) : '';
+      const normEnd = endInput.value ? endInput.value.slice(0, 5) : '';
+      const timePart = normStart && normEnd ? `${normStart}–${normEnd}${normEnd < normStart ? ' (next day)' : ''}` : '';
       if (summaryEl) summaryEl.textContent = [dayPart, timePart, peoplePart].filter(Boolean).join(' · ');
     }
     syncGroupSizeUI();
