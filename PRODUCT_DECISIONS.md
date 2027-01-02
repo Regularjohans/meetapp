@@ -90,3 +90,5 @@ The current app is free and has no billing or subscriptions. A possible future p
 ## Reviewer access
 
 The personal Google account remains private. On 21 December, Johan completed and the Google account page confirmed **wannajoinsupport@gmail.com** as a separate account. He wants this address for app support and reviewer access; its first Google sign-in to Wanna Join was verified on 21 December. The user authorized the dedicated account’s current password in both stores’ private reviewer fields. Google saved the updated instructions; read-only Apple checks confirmed the expected username and a populated password for both App Store and TestFlight. Fresh password login and the bundled support-address rollout remain pending. Never put passwords in project files or release notes. Keep reviewer-access administration separate from the ordinary Google/Apple app login flow.
+
+- **Group size, approved 2 January 2027 (Web PWA v150):** remove the 2/4/6/8/12 presets and helper equivalents. Use one directly editable count with 44 px minus/plus buttons. Preserve optional no-limit default, normal 2–12 total people including host, and Help 1–11 helpers excluding requester.

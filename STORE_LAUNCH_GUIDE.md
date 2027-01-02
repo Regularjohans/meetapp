@@ -1,5 +1,9 @@
 # Wanna Join? — store release record
 
+## Group size controls — 2 January 2027
+
+Web v150 removes count presets, keeping typing and minus/plus only. Optional limits and Help semantics remain intact. 534 automated tests passed; isolated 320 px app layout verified typing, increment/decrement, summary updates, no presets and no control overflow. Android 23 / iOS 24 and submissions unchanged.
+
 ## Looping time and duration wheels — 2 January 2027
 
 Web **v149** replaces Create/Edit's time input and preset/select duration controls with matching compact vertical wheels. Hours and minutes loop independently in both directions; only one picker opens at a time. Both displayed values can be tapped and typed, including compact numeric input. Duration is labelled h:mm; time changes preserve duration and automatically recalculate the end. Partial/invalid typing remains editable, exact short durations survive editing, and pending wheel selections are flushed before mode changes and saving. Flexible and existing same-day validation remain intact.
