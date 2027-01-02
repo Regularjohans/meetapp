@@ -11,8 +11,8 @@ export async function renderProfile(container, ctx) {
       <div class="ag-surface-card stack-md" style="padding:24px 18px;text-align:center;">
         <img src="../icons/icon-192.png" alt="" width="56" height="56" style="border-radius:14px;margin:0 auto;box-shadow:0 4px 14px rgba(30,86,56,0.2);" />
         <div class="stack-xs">
-          <h1 class="ag-h1">Good company.<br />Whatever you’re into.</h1>
-          <p class="ag-sub">Create or join spontaneous activities nearby. Meet new people and make a story worth sharing.</p>
+          <h1 class="ag-h1">Other apps provide the activity.<br />Wanna Join? provides the company.</h1>
+          <p class="ag-sub">Tag a gym, café, library, or event — and find people to go with.</p>
         </div>
 
         <label style="display:flex;align-items:flex-start;gap:8px;text-align:left;font-size:0.78rem;color:var(--text-muted);cursor:pointer;">

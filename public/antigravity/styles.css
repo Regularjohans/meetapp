@@ -434,7 +434,7 @@ button, input, select, textarea { font-family: inherit; }
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 18px;
+  width: 10px;
   pointer-events: none;
   z-index: 2;
 }
@@ -448,7 +448,7 @@ button, input, select, textarea { font-family: inherit; }
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
   cursor: grab;
-  padding: 2px 0;
+  padding: 2px 0 2px 4px;
   user-select: none;
 }
 .ag-loop-strip::-webkit-scrollbar { display: none; }
@@ -460,6 +460,47 @@ button, input, select, textarea { font-family: inherit; }
   flex: 0 0 auto;
   padding-right: 6px;
 }
+
+/* @Place / Venue tags & hub banner */
+.ag-venue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(30, 86, 56, 0.28);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.7rem;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ag-venue-pill:hover { background: #DCEBE2; }
+.ag-venue-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  border: 1px solid rgba(30, 86, 56, 0.22);
+}
+.ag-venue-banner strong { color: var(--primary); font-size: 0.94rem; }
+.ag-at-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.ag-at-prefix {
+  position: absolute;
+  left: 12px;
+  font-weight: 800;
+  color: var(--primary);
+  pointer-events: none;
+}
+.ag-at-input { padding-left: 28px; }
 
 /* Always-24h inline scrollable time & duration controls */
 .sr-only {

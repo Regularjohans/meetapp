@@ -184,6 +184,10 @@ export function buildHostAgainParams(activity, now = new Date()) {
   if (city) params.prefillCity = city;
   const spot = String(activity.meeting_spot || '').trim();
   if (spot) params.prefillSpot = spot;
+  const venueTag = String(activity.venue_tag || '').trim();
+  if (venueTag) params.prefillVenueTag = venueTag;
+  const externalUrl = String(activity.external_url || '').trim();
+  if (externalUrl) params.prefillExternalUrl = externalUrl;
   if (activity.max_people != null && isUnlimitedGroupSize(activity.max_people)) {
     params.prefillMaxPeople = UNLIMITED_GROUP_SIZE;
   } else if (Number.isInteger(Number(activity.max_people)) && Number(activity.max_people) >= 2 && Number(activity.max_people) <= 12) {

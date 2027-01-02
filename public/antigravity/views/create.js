@@ -3,6 +3,7 @@ import { getCardToneMeta, getCategoryTone, searchCategories } from '../../js/cat
 import { FLEX_DAY_TIMES, FLEX_MONTH_TIMES, FLEX_TODAY_TIMES, FLEX_WEEK_TIMES, FLEX_WEEKEND_TIMES, UNLIMITED_GROUP_SIZE, defaultMeetupSlot, getFlexibleTimeMode, getMonthEndDateISO, getWeekendEndDateISO, isUnlimitedGroupSize } from '../../js/activity-order.js';
 import { HELP_REQUEST_TAG, isHelpRequest, visibleActivityCategories, withHelpRequest } from '../../js/activity-intent.js';
 import { calculateDurationMinutes, calculateEndTime, formatMeetupTime } from '../../js/time-values.js';
+import { formatExternalUrlDomain, normalizeExternalUrl, normalizeVenueTag } from '../../js/activity-data.js';
 import { renderTimeControls, mountTimeControls } from '../../js/ui/time-controls.js';
 import { attachAddressAutocomplete } from '../../js/address-search.js';
 import { chooseMeetingPoint } from '../../js/ui/meeting-map.js';
@@ -52,6 +53,8 @@ export async function renderCreate(container, ctx) {
   let description = existing?.description || ctx.params?.prefillDescription || '';
   let city = existing?.city || ctx.params?.prefillCity || profile?.home_city || 'Oslo';
   let meetingSpot = existing?.meeting_spot || ctx.params?.prefillSpot || '';
+  let venueTag = existing?.venue_tag || ctx.params?.prefillVenueTag || '';
+  let externalUrl = existing?.external_url || ctx.params?.prefillExternalUrl || '';
   let date = existing?.activity_date || ctx.params?.prefillDate || slot.date;
   let start = String(existing?.start_time || ctx.params?.prefillStart || slot.start).slice(0, 5);
   const prefillEnd = existing?.end_time
@@ -90,6 +93,7 @@ export async function renderCreate(container, ctx) {
           <div class="ag-card-spot">${escapeHtml([meetingSpot.trim() || 'Meeting place', city.trim() || 'City'].filter(Boolean).join(' · '))}</div>
           <div class="ag-card-meta-row">
             ${cats[0] ? `<span class="pill pill-xs tone-${getCategoryTone(cats[0])}">${escapeHtml(cats[0])}</span>` : ''}
+            ${venueTag.trim().replace(/^@+/, '') ? `<span class="ag-venue-pill">@${escapeHtml(venueTag.trim().replace(/^@+/, ''))}${externalUrl.trim() ? ' ↗' : ''}</span>` : ''}
             <span class="ag-spot-meter">${limitGroup ? `1/${maxPeople} going` : 'Open group'}</span>
           </div>
         </div>
@@ -169,6 +173,16 @@ export async function renderCreate(container, ctx) {
           <button type="button" class="btn btn-outline btn-sm" id="ag-c-map">Choose on map</button>
           <span class="hint" id="ag-c-pin-status">${pin ? 'Map pin selected' : ''}</span>
         </div>
+      </div>
+
+      <div class="field">
+        <label class="label" for="ag-c-venue">@Place / Venue <span class="hint">optional</span></label>
+        <div class="ag-at-input-wrap">
+          <span class="ag-at-prefix" aria-hidden="true">@</span>
+          <input id="ag-c-venue" class="input ag-at-input" maxlength="80" value="${escapeHtml(venueTag)}" placeholder="SATS Solli, Deichman Bjørvika…" />
+        </div>
+        <input id="ag-c-url" class="input" type="url" maxlength="500" value="${escapeHtml(externalUrl)}" placeholder="Class, event, or venue link (https://… optional)" aria-label="Class, event, or venue link" />
+        <p class="hint">Other apps provide the activity. Wanna Join? provides the company.</p>
       </div>
 
       <div class="field">
@@ -260,6 +274,8 @@ export async function renderCreate(container, ctx) {
   container.querySelector('#ag-c-desc').oninput = (e) => { description = e.target.value; };
   container.querySelector('#ag-c-city').oninput = (e) => { city = e.target.value; updatePreview(); };
   container.querySelector('#ag-c-spot').oninput = (e) => { meetingSpot = e.target.value; updatePreview(); };
+  container.querySelector('#ag-c-venue').oninput = (e) => { venueTag = e.target.value; updatePreview(); };
+  container.querySelector('#ag-c-url').oninput = (e) => { externalUrl = e.target.value; updatePreview(); };
   container.querySelector('#ag-c-date').oninput = (e) => { date = e.target.value; updatePreview(); };
   container.querySelectorAll('[data-qdate]').forEach(btn => {
     btn.onclick = () => { date = btn.dataset.qdate; container.querySelector('#ag-c-date').value = date; updatePreview(); };
@@ -355,11 +371,24 @@ export async function renderCreate(container, ctx) {
       return;
     }
 
+    let cleanVenue = null;
+    let cleanUrl = null;
+    try {
+      cleanVenue = normalizeVenueTag(venueTag);
+      cleanUrl = normalizeExternalUrl(externalUrl);
+    } catch (valErr) {
+      errEl.textContent = valErr.message || 'Check your @Place or link.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
     const payload = {
       title: title.trim(),
       description: description.trim() || null,
       city: city.trim(),
       meeting_spot: meetingSpot.trim(),
+      venue_tag: cleanVenue,
+      external_url: cleanUrl,
       activity_date: actDate,
       start_time: actStart,
       end_time: actEnd,

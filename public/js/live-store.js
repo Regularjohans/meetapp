@@ -284,7 +284,7 @@ export class LiveStore {
     const { data: activities, error } = await this.supabase
       .from('activities')
       .select(
-        'id, creator_id, title, description, category, categories, city, meeting_spot, meeting_lat, meeting_lng, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, cancelled_at, cancellation_message, cancellation_comment_id, created_at, updated_at, host:profiles!creator_id(display_name, completed_count)'
+        'id, creator_id, title, description, category, categories, city, meeting_spot, meeting_lat, meeting_lng, venue_tag, external_url, is_phone_call, activity_date, start_time, end_time, max_people, status, started_at, completed_at, cancelled_at, cancellation_message, cancellation_comment_id, created_at, updated_at, host:profiles!creator_id(display_name, completed_count)'
       )
       .is('deleted_at', null)
       .order('activity_date', { ascending: true })

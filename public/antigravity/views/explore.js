@@ -14,6 +14,7 @@ import {
   matchesDateFilter,
 } from '../../js/activity-order.js';
 import { formatParticipationLabel, getActivityIntentLabels, visibleActivityCategories } from '../../js/activity-intent.js';
+import { formatExternalUrlDomain } from '../../js/activity-data.js';
 import { isCancelledActivity, renderCancellationNotice } from '../../js/activity-cancellation.js';
 import { formatDistanceKm, formatDistanceRadius, getAreaFilter, hasUserLocation, saveAreaFilter, userDistanceKm, DISTANCE_SLIDER_STOPS, distanceStopToIndex } from '../../js/distance-filter.js';
 import { CHAT_BUBBLE_ICON, SHARE_ICON, buildMapsUrl, downloadActivityIcs, renderAvatar, shareActivity } from '../../js/ui/activity-actions.js';
@@ -28,6 +29,7 @@ let moodScrollOffset = 0;
 const state = {
   search: '',
   date: 'ALL',
+  venue: '',
   interests: new Set(),
   categories: new Set(),
   sort: 'soonest',
@@ -96,6 +98,7 @@ function renderCard(a, userId, areaFilter) {
         ${spotLine ? `<div class="ag-card-spot">${escapeHtml(spotLine)}</div>` : ''}
         <div class="ag-card-meta-row">
           ${mainCat ? `<span class="pill pill-xs tone-${getCategoryTone(mainCat)}">${escapeHtml(mainCat)}</span>` : ''}
+          ${a.venue_tag ? `<span class="ag-venue-pill" role="button" tabindex="0" data-venue-chip="${escapeHtml(a.venue_tag)}" title="See all plans at @${escapeHtml(a.venue_tag)}">@${escapeHtml(a.venue_tag)}${a.external_url && formatExternalUrlDomain(a.external_url) ? ' ↗' : ''}</span>` : ''}
           ${cost ? `<span class="ag-cost">${cost}</span>` : ''}
           ${startsSoon ? `<span class="ag-live-pill"><span class="ag-live-dot" aria-hidden="true"></span>${escapeHtml(startsSoon)}</span>` : ''}
           ${spotMeterHtml(a)}
@@ -127,6 +130,9 @@ export async function renderExplore(container, ctx) {
     state.categories.add(ctx.params.filterCategory);
     state.interests.clear();
   }
+  if (ctx.params?.venue !== undefined) {
+    state.venue = String(ctx.params.venue || '').trim().replace(/^@+/, '');
+  }
   container.innerHTML = `<div class="ag-skeleton"></div><div class="ag-skeleton"></div><div class="ag-skeleton"></div>`;
   const [user, raw] = await Promise.all([
     api.getSessionUser().catch(() => null),
@@ -140,6 +146,7 @@ export async function renderExplore(container, ctx) {
     const filterCount = (state.categories.size) + (areaFilter.radiusKm != null ? 1 : 0) + (state.sort !== 'soonest' ? 1 : 0);
 
     let list = all.filter(a => {
+      if (state.venue && String(a.venue_tag || '').trim().toLowerCase() !== state.venue.toLowerCase()) return false;
       if (state.search.trim() && !matchesActivitySearch(a, state.search.trim())) return false;
       if (state.date !== 'ALL' && !matchesDateFilter(a.activity_date, state.date, today)) return false;
       if ((state.interests.size || state.categories.size) && !matchesDiscoveryFilters(a, { interests: state.interests, categories: state.categories })) return false;
@@ -193,9 +200,20 @@ export async function renderExplore(container, ctx) {
         </div>
       </div>
 
+      ${state.venue ? `<div class="ag-venue-banner" role="region" aria-label="Venue hub">
+        <div class="stack-xs" style="min-width:0;">
+          <strong>@${escapeHtml(state.venue)}</strong>
+          <span class="hint">${list.length} ${list.length === 1 ? 'plan' : 'plans'} tagged here</span>
+        </div>
+        <div class="row-wrap" style="gap:6px;">
+          <button type="button" class="btn btn-primary btn-xs" id="ag-venue-plan">+ Plan here</button>
+          <button type="button" class="btn btn-outline btn-xs" id="ag-venue-clear">Clear</button>
+        </div>
+      </div>` : ''}
+
       <div class="ag-pulse-line">
         <span><strong>${list.length}</strong> ${list.length === 1 ? 'plan' : 'plans'}${todayCount ? ` · ${todayCount} today` : ''}</span>
-        ${(state.search || state.date !== 'ALL' || state.interests.size || state.categories.size) ? '<button type="button" class="btn-link" id="ag-clear-all">Clear filters</button>' : ''}
+        ${(state.search || state.venue || state.date !== 'ALL' || state.interests.size || state.categories.size) ? '<button type="button" class="btn-link" id="ag-clear-all">Clear filters</button>' : ''}
       </div>
 
       ${list.length
@@ -222,17 +240,30 @@ export async function renderExplore(container, ctx) {
     };
     container.querySelector('#ag-search-clear')?.addEventListener('click', () => { state.search = ''; paint(); });
     container.querySelector('#ag-clear-all')?.addEventListener('click', () => {
-      state.search = ''; state.date = 'ALL'; state.interests.clear(); state.categories.clear(); state.sort = 'soonest'; paint();
+      state.search = ''; state.venue = ''; state.date = 'ALL'; state.interests.clear(); state.categories.clear(); state.sort = 'soonest'; paint();
+    });
+    container.querySelector('#ag-venue-clear')?.addEventListener('click', () => { state.venue = ''; paint(); });
+    container.querySelector('#ag-venue-plan')?.addEventListener('click', () => {
+      ctx.navigate('create', { prefillVenueTag: state.venue });
     });
     container.querySelector('#ag-empty-reset')?.addEventListener('click', () => {
-      state.search = ''; state.date = 'ALL'; state.interests.clear(); state.categories.clear(); paint();
+      state.search = ''; state.venue = ''; state.date = 'ALL'; state.interests.clear(); state.categories.clear(); paint();
     });
     container.querySelector('#ag-empty-create')?.addEventListener('click', () => {
       ctx.navigate('create', {
         prefillTitle: state.search.trim(),
+        prefillVenueTag: state.venue || undefined,
         prefillDate: isExactDate ? state.date : undefined,
         prefillCategories: [...state.categories],
       });
+    });
+    container.querySelectorAll('[data-venue-chip]').forEach(chip => {
+      chip.onclick = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        state.venue = chip.dataset.venueChip;
+        paint();
+      };
     });
 
     container.querySelectorAll('[data-date]').forEach(btn => {
@@ -447,8 +478,10 @@ export async function openActivitySheet(activityId, ctx, { focusComments = false
     <div class="ag-detail-facts">
       <div><strong>When:</strong> ${escapeHtml(formatActivitySchedule(a, formatFriendlyDate))}</div>
       ${a.meeting_spot || a.city ? `<div><strong>Where:</strong> ${escapeHtml([a.meeting_spot, a.city].filter(Boolean).join(' · '))}${mapsUrl ? ` · <a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer">Open in Maps</a>` : ''}</div>` : ''}
+      ${a.venue_tag ? `<div><strong>Place:</strong> <button type="button" class="ag-venue-pill" id="ag-d-venue">@${escapeHtml(a.venue_tag)}</button></div>` : ''}
       <div><strong>Host:</strong> ${escapeHtml(a.host_name || 'Member')} · ${escapeHtml(formatParticipationLabel(a))}</div>
     </div>
+    ${a.external_url && formatExternalUrlDomain(a.external_url) ? `<a class="btn btn-soft btn-sm" href="${escapeHtml(a.external_url)}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start;">Open link (${escapeHtml(formatExternalUrlDomain(a.external_url))}) ↗</a>` : ''}
     ${a.description ? `<p class="compact-copy" style="white-space:pre-wrap;">${escapeHtml(a.description)}</p>` : ''}
     ${cats.length ? `<div class="row-wrap">${cats.map(c => `<button type="button" class="pill pill-xs pill-btn tone-${getCategoryTone(c)}" data-sheet-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div>` : ''}
     ${participants.length ? `<div class="stack-xs"><span class="label">Who’s going</span><div class="ag-avatar-stack">${participants.map(p => `<span class="ag-attendee-chip">${renderAvatar(p.display_name || 'Member', 'xs')}<span>${escapeHtml(p.display_name || 'Member')}</span></span>`).join('')}</div></div>` : ''}
@@ -474,6 +507,10 @@ export async function openActivitySheet(activityId, ctx, { focusComments = false
     </div>
   `, { onClose: cleanupSheet });
 
+  bodyEl.querySelector('#ag-d-venue')?.addEventListener('click', () => {
+    ctx.closeSheet();
+    ctx.navigate('explore', { venue: a.venue_tag });
+  });
   bodyEl.querySelectorAll('[data-sheet-cat]').forEach(btn => {
     btn.onclick = () => {
       ctx.closeSheet();

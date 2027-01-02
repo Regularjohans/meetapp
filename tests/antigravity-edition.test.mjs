@@ -5,6 +5,8 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { formatExternalUrlDomain, normalizeExternalUrl, normalizeVenueTag } from '../public/js/activity-data.js';
+import { matchesActivitySearch } from '../public/js/categories.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AG_DIR = path.join(ROOT, 'public', 'antigravity');
@@ -66,5 +68,36 @@ test('Antigravity Edition shell includes core navigation and links back to Johan
   for (const src of [createSrc, exploreSrc, postsSrc, profile, meetupsSrc]) {
     assert.doesNotMatch(src, /window\.(prompt|confirm)\(/);
   }
+  const tagline = 'Other apps provide the activity. Wanna Join? provides the company.';
+  assert.match(profile, /Other apps provide the activity\.(?:<br \/>|\s+)Wanna Join\? provides the company\./);
+  assert.ok(createSrc.includes(tagline), 'Missing tagline in create.js');
+  assert.match(createSrc, /venue_tag:/);
+  assert.match(createSrc, /external_url:/);
+  assert.match(exploreSrc, /data-venue-chip=/);
+  assert.match(exploreSrc, /formatExternalUrlDomain/);
+});
+
+test('@Place venue tags and HTTPS event links normalize safely and are searchable', async () => {
+  assert.equal(normalizeVenueTag(''), null);
+  assert.equal(normalizeVenueTag('@@SATS   Solli '), 'SATS Solli');
+  assert.throws(() => normalizeVenueTag('a'.repeat(81)));
+
+  assert.equal(normalizeExternalUrl(''), null);
+  assert.equal(normalizeExternalUrl('sats.no/classes/hiit'), 'https://sats.no/classes/hiit');
+  assert.equal(normalizeExternalUrl('https://www.deichman.no/'), 'https://www.deichman.no/');
+  assert.throws(() => normalizeExternalUrl('http://insecure.example.com'));
+  assert.throws(() => normalizeExternalUrl('javascript:alert(1)'));
+  assert.throws(() => normalizeExternalUrl('https://example.com/has space'));
+  assert.throws(() => normalizeExternalUrl(`https://example.com/${'a'.repeat(500)}`));
+
+  assert.equal(formatExternalUrlDomain('https://www.sats.no/classes'), 'sats.no');
+  assert.equal(formatExternalUrlDomain('javascript:alert(1)'), '');
+
+  const sample = { title: 'Hot Yoga', venue_tag: 'SATS Solli', city: 'Oslo', categories: ['Yoga'] };
+  assert.equal(matchesActivitySearch(sample, '@sats'), true);
+  assert.equal(matchesActivitySearch(sample, 'solli'), true);
+
+  const liveStoreSrc = await readFile(path.join(ROOT, 'public', 'js', 'live-store.js'), 'utf8');
+  assert.match(liveStoreSrc, /venue_tag, external_url/);
 });
 

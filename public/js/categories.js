@@ -640,6 +640,8 @@ export function matchesActivitySearch(activity, rawQuery = '') {
     activity?.title,
     activity?.description,
     activity?.meeting_spot,
+    activity?.venue_tag,
+    activity?.venue_tag ? `@${activity.venue_tag}` : '',
     activity?.city,
     activity?.category,
     ...cats,

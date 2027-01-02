@@ -3,15 +3,52 @@ import { UNLIMITED_GROUP_SIZE } from './activity-order.js';
 import { canonicalizeCategories, normalizeCategoryTag } from './categories.js';
 
 export const ACTIVITY_EDIT_FIELDS = [
-  'title', 'description', 'city', 'meeting_spot', 'meeting_lat', 'meeting_lng', 'activity_date',
-  'start_time', 'end_time', 'categories', 'category', 'is_phone_call', 'max_people',
+  'title', 'description', 'city', 'meeting_spot', 'meeting_lat', 'meeting_lng', 'venue_tag', 'external_url',
+  'activity_date', 'start_time', 'end_time', 'categories', 'category', 'is_phone_call', 'max_people',
 ];
+
+export function normalizeVenueTag(raw) {
+  const cleaned = String(raw ?? '').trim().replace(/^@+/, '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+  if (cleaned.length > 80) throw new Error('Keep the @Place name within 80 characters.');
+  return cleaned;
+}
+
+export function normalizeExternalUrl(raw) {
+  let text = String(raw ?? '').trim();
+  if (!text) return null;
+  if (/\s/.test(text)) throw new Error('Enter a valid https:// link without spaces.');
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(text) && /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(text)) {
+    text = `https://${text}`;
+  }
+  let parsed;
+  try { parsed = new URL(text); }
+  catch { throw new Error('Enter a valid https:// link (for example https://sats.no).'); }
+  if (parsed.protocol !== 'https:' || !parsed.hostname || !parsed.hostname.includes('.')) {
+    throw new Error('Links must start with https:// and include a valid website.');
+  }
+  const href = parsed.href;
+  if (href.length > 500) throw new Error('Keep the link within 500 characters.');
+  return href;
+}
+
+export function formatExternalUrlDomain(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  try {
+    const parsed = new URL(text);
+    if (parsed.protocol !== 'https:') return '';
+    return parsed.hostname.replace(/^www\./i, '');
+  } catch {
+    return '';
+  }
+}
 
 export function activityChanges(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid activity changes.');
   if (Object.keys(input).some(key => !ACTIVITY_EDIT_FIELDS.includes(key))) throw new Error('Only activity details can be changed.');
   for (const [key, value] of Object.entries(input)) {
-    if (['meeting_spot', 'meeting_lat', 'meeting_lng'].includes(key) && value === null) continue;
+    if (['meeting_spot', 'meeting_lat', 'meeting_lng', 'venue_tag', 'external_url'].includes(key) && value === null) continue;
     const valid = key === 'categories' ? Array.isArray(value) && value.length >= 1 && value.length <= MAX_ACTIVITY_CATEGORIES && value.every(item => normalizeCategoryTag(item) !== null)
       : key === 'category' ? normalizeCategoryTag(value) !== null
       : ['max_people', 'meeting_lat', 'meeting_lng'].includes(key) ? typeof value === 'number' && Number.isFinite(value)
@@ -35,6 +72,8 @@ export function normalizeActivity(input) {
   const isPhone = false;
   const city = String(input.city || '').trim();
   const meetingSpot = String(input.meeting_spot || '').trim() || null;
+  const venueTag = normalizeVenueTag(input.venue_tag);
+  const externalUrl = normalizeExternalUrl(input.external_url);
   const latitude = input.meeting_lat ?? null, longitude = input.meeting_lng ?? null;
   if ((latitude === null) !== (longitude === null) || (latitude !== null &&
     (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180))) {
@@ -57,7 +96,8 @@ export function normalizeActivity(input) {
   if (end === start) throw new Error('End time must be different from start time.');
   if (!Number.isInteger(maxPeople) || ((maxPeople < 2 || maxPeople > 12) && maxPeople !== UNLIMITED_GROUP_SIZE)) throw new Error('Choose between 2 and 12 people, including you.');
   return {
-    title, description, city, meeting_spot: meetingSpot, meeting_lat: latitude, meeting_lng: longitude, activity_date: date,
+    title, description, city, meeting_spot: meetingSpot, meeting_lat: latitude, meeting_lng: longitude,
+    venue_tag: venueTag, external_url: externalUrl, activity_date: date,
     start_time: start, end_time: end, categories, category: categories[0],
     is_phone_call: isPhone, max_people: maxPeople,
   };
@@ -77,6 +117,7 @@ export function changedActivityFields(before, after) {
 export function activityChangeSummary(fields = []) {
   const labels = {
     title: 'title', description: 'description', city: 'location', meeting_spot: 'location', meeting_lat: 'location', meeting_lng: 'location',
+    venue_tag: 'venue', external_url: 'link',
     activity_date: 'date', start_time: 'time', end_time: 'duration',
     categories: 'categories', category: 'categories', is_phone_call: 'meetup type', max_people: 'group size',
   };
