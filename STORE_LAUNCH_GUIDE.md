@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Unified Activity and Post cards — 2 January 2027
+
+Web **v155** unifies Activity and Post cards into one clean, balanced white card family: removes the middle divider line and merges the Activity card footer to tighten height and spacing, removes colored top stripes from both feed cards, gives Posts the matching colored left square (day/month date tile), uses one shared chat-bubble icon + numeric count button (`💬 0`, `💬 3`) without repeated `Comments` text on Activities and Posts, enables 1-tap inline comments beneath Post cards without expanding details, and adds **Plan one like this** inside expanded Posts to prefill Create with that category and city. Meetups keeps the labelled `Comments` action.
+
+Validation: **578/578 automated tests passed** (0 failed), including new compact comment-button and Post card helper/parity tests. `node --check tests/post-actions.browser.mjs` passed (syntax checked, not executed). No backend, native, or store submission changes.
+
+Delivery verified: canonical **6abc0c2**, public **a770334**, [Pages run 53307200576](https://github.com/Regularjohans/wannajoin/actions/runs/53307200576) succeeded in 12s. All eight deployed web files match local copies byte-for-byte. Website only; Android 23 / iOS 24 remain frozen.
+
 ## Overnight activities (midnight cutoff removed) — 2 January 2027
 
 Web **v154** removes the `"The activity must end before midnight."` restriction across the Create/Edit form, client validation, schedule/expiry logic, in-app Calendar, `.ics` calendar export, Host Again, and the live Supabase database constraint. Activities may now continue past midnight into the next day (duration `0:01` to `23:59`; zero duration remains invalid). Text schedules show `(next day)` when `end_time < start_time`, overnight meetups stay active in Meetups and Calendar until their next-day end time, and `.ics` exports set `DTEND` on the next day. Live Supabase migration `20270102131500_allow_overnight_activities.sql` replaced `activities_end_after_start` (`end_time > start_time`) with `activities_nonzero_duration` (`end_time <> start_time`), keeping frozen Android 23 / iOS 24 builds fully compatible (they only send `end_time > start_time`).
