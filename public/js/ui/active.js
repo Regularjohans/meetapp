@@ -8,7 +8,7 @@ import { getCardToneMeta } from '../categories.js';
 import { HELP_REQUEST_TAG, isHelpRequest, getActivityIntentLabels, formatParticipationLabel } from '../activity-intent.js';
 import { isCancelledActivity, renderCancellationNotice } from '../activity-cancellation.js';
 import { openModerationModal } from './moderation-modal.js';
-import { SHARE_ICON, renderActivityConversationLink, renderActivityCommentPanel, renderAvatar, renderOpenInMapsLink, renderAddToCalendarButton, bindAddToCalendarButtons, buildHostAgainParams, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderActivityConversationLink, renderActivityCommentPanel, renderAvatar, renderMeetingPlaceLink, renderAddToCalendarButton, bindAddToCalendarButtons, buildHostAgainParams, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 
 let refreshTimer = null;
 let activeGeneration = 0;
@@ -340,9 +340,8 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
           : 'When you’re together, tap “We’ve met” to confirm.';
   const showCheckIn = !confirmed && others.length > 0;
   const showComplete = a.status === 'active' && confirmed;
-  const links = [renderOpenInMapsLink(a)].filter(Boolean);
-  const spotRow = placeWithDist || links.length
-    ? `<div class="card-spot-row">${placeWithDist ? `<p class="card-meta compact-copy">${escapeHtml(placeWithDist)}</p>` : '<span></span>'}${links.length ? `<div class="inline-action-links">${links.join('')}</div>` : ''}</div>`
+  const spotRow = placeWithDist
+    ? `<div class="card-spot-row"><p class="card-meta compact-copy">${renderMeetingPlaceLink(a)}${distLabel ? ` · ${escapeHtml(distLabel)} away` : ''}</p></div>`
     : '';
   const joinedHeading = intent.isHelp ? formatParticipationLabel(a, { count: activePeople.length, showNeeded: false }) : (!isUnlimitedGroupSize(a.max_people) ? `${activePeople.length}/${a.max_people} joined` : `${activePeople.length} going`);
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
@@ -355,7 +354,7 @@ function meetupCard(a, uid, past = false, expanded = false, canShare = false, po
       <div class="booking-body">
         ${isNextUp && !past ? `<div class="meetup-badges-row"><span class="meetup-next-badge">Next up</span>${startsSoon ? `<span class="starts-soon-badge">${escapeHtml(startsSoon)}</span>` : ''}</div>` : ''}
         <div class="booking-title">${escapeHtml(a.title)}</div>
-        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}${distLabel ? ` · <span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>
+        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${renderMeetingPlaceLink(a)}` : ''}${distLabel ? ` · <span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>
         <div class="meetup-badges-row">
           ${intent.isHelp ? `<span class="pill pill-xs tone-pink">${HELP_REQUEST_TAG}</span>` : ''}
           <span class="pill pill-xs ${statusTone}">${statusLabel}</span>
@@ -411,9 +410,9 @@ function historyCard(a, uid, canShare, post, expanded) {
   const tile = getActivityTimeTile(a);
   const dateLabel = flexMode === 'today' ? 'Any time today' : flexMode === 'weekend' ? 'Any time this weekend' : flexMode === 'week' ? 'Any time this week' : flexMode === 'month' ? 'Any time this month' : flexMode === 'day' ? `Any time · ${formatFriendlyDate(a.activity_date)}` : formatFriendlyDate(a.activity_date);
   const place = [a.meeting_spot, a.city].filter(Boolean).join(' · ');
-  const mapLink = renderOpenInMapsLink(a);
+  const mapLink = renderMeetingPlaceLink(a);
   const spotRow = mapLink
-    ? `<div class="card-spot-row">${place ? `<p class="card-meta compact-copy">${escapeHtml(place)}</p>` : '<span></span>'}<div class="inline-action-links">${mapLink}</div></div>`
+    ? `<div class="card-spot-row"><div class="inline-action-links">${mapLink}</div></div>`
     : '';
   const { primaryTone, stripeTones, stripeStyle } = getCardToneMeta(a);
   return `<article class="conversation-card" data-inline-activity="${escapeHtml(a.id)}"><details class="card compact-card history-entry card-tone-${primaryTone}" data-history-meetup="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
@@ -424,7 +423,7 @@ function historyCard(a, uid, canShare, post, expanded) {
       </div>
       <div class="booking-body">
         <div class="booking-title">${escapeHtml(a.title)}</div>
-        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${escapeHtml(place)}` : ''}</div>
+        <div class="booking-spot">${escapeHtml(dateLabel)}${place ? ` · ${renderMeetingPlaceLink(a)}` : ''}</div>
         <div class="meetup-badges-row">
           ${intent.isHelp ? `<span class="pill pill-xs tone-pink">${HELP_REQUEST_TAG}</span>` : ''}
           <span class="pill pill-xs pill-neutral">${label}${canShare ? ' · Share an experience' : ''}</span>

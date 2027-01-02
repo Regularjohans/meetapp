@@ -7,7 +7,7 @@ import { getCardToneMeta } from '../categories.js';
 import { mountTimeControls, renderTimeControls } from './time-controls.js';
 import { formatMeetupTime, parseMeetupTime } from '../time-values.js';
 import { CALENDAR_PLUS_ICON, MAP_PIN_ICON, SHARE_ICON, buildActivityIcs, downloadActivityIcs, shareActivity } from './activity-actions.js';
-import { attachAddressAutocomplete } from '../address-search.js';
+import { mountLocationPicker } from './location-picker.js';
 import { cityCoordinates, getAreaFilter } from '../distance-filter.js';
 import { store } from '../store.js';
 import { isHelpRequest, supportsHelpRequest, visibleActivityCategories, withHelpRequest, getActivityIntentLabels } from '../activity-intent.js';
@@ -353,27 +353,34 @@ export async function renderPost(container, ctx) {
     }
     return { lat: 59.9139, lng: 10.7522 };
   };
-  attachAddressAutocomplete(cityInput, {
-    mode: 'city',
-    getBias: getSearchBias,
-    signal: wheelSignal,
-    onSelect: (item) => {
-      cityInput.value = item.spotLabel;
-      cityBias = { lat: item.lat, lng: item.lng };
+  let cityPicker, spotPicker;
+  let selectedCity = cityInput.value.trim();
+  const hasPoint = item => item.lat != null && item.lng != null && Number.isFinite(item.lat) && Number.isFinite(item.lng);
+  cityPicker = mountLocationPicker(cityInput, {
+    mode: 'city', icon: '<span aria-hidden="true">⌖</span>', getBias: getSearchBias, signal: wheelSignal,
+    onOpen: () => spotPicker?.close(),
+    onSelect: item => {
+      if (selectedCity.toLowerCase() !== item.spotLabel.trim().toLowerCase()) {
+        spotInput.value = '';
+        meetingPin = null;
+        spotPicker.refresh();
+      }
+      selectedCity = cityInput.value.trim();
+      cityBias = hasPoint(item) ? { lat: item.lat, lng: item.lng } : null;
+      syncPin();
     },
   });
-  attachAddressAutocomplete(spotInput, {
-    mode: 'place',
-    getBias: getSearchBias,
-    signal: wheelSignal,
-    onSelect: (item) => {
-      spotInput.value = item.spotLabel;
+  spotPicker = mountLocationPicker(spotInput, {
+    mode: 'place', icon: MAP_PIN_ICON, getBias: getSearchBias, getCity: () => cityInput.value,
+    signal: wheelSignal, onOpen: () => cityPicker.close(),
+    onSelect: item => {
       if (item.city) {
         cityInput.value = item.city;
-        cityBias = { lat: item.lat, lng: item.lng };
+        selectedCity = item.city;
+        cityPicker.refresh();
       }
-      meetingPin = { lat: item.lat, lng: item.lng };
-      pinSourceLabel = 'Pin matched from address';
+      meetingPin = hasPoint(item) ? { lat: item.lat, lng: item.lng } : null;
+      pinSourceLabel = 'Pin matched from search';
       pinError.classList.add('hidden');
       syncPin();
     },
@@ -391,6 +398,10 @@ export async function renderPost(container, ctx) {
         pinSourceLabel = point.label ? 'Pin matched from address' : 'Pin selected';
         if (point.label && !spotInput.value.trim()) spotInput.value = point.label;
         if (point.city && !cityInput.value.trim()) cityInput.value = point.city;
+        selectedCity = cityInput.value.trim();
+        cityPicker.refresh();
+        spotPicker.refresh();
+        spotPicker.close();
       }
     } catch (err) {
       pinError.textContent = err.message || 'Could not open the map. Please try again.';

@@ -12,7 +12,7 @@ import { startFirstVisitTour } from './first-visit-tour.js';
 import { mountLoopingCategoryStrip } from './looping-category-strip.js';
 import { renderCategoryDot, renderCategoryWheel, renderSelectedCategoryPill, renderWheelPill } from './category-wheel.js';
 import { buildDateChoices, mountDateStrip, renderDateChoices as renderDateWheelChoices } from './date-strip.js';
-import { SHARE_ICON, renderActivityConversationLink, renderActivityCommentPanel, renderAvatar, renderOpenInMapsLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
+import { SHARE_ICON, renderActivityConversationLink, renderActivityCommentPanel, renderAvatar, renderMeetingPlaceLink, renderActivityOwnerActions, bindActivityOwnerActions, shareActivity } from './activity-actions.js';
 import {
   DISTANCE_SLIDER_STOPS,
   distanceStopToIndex,
@@ -1063,7 +1063,6 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
   const tile = getActivityTimeTile(a);
   const isFresh = isNewActivity(a);
   const cardDate = showDate ? formatCardDateLabel(a, formatFriendlyDate) : '';
-  const mapLink = renderOpenInMapsLink(a);
   return `
     <article class="conversation-card activity-card-shell" data-inline-activity="${escapeHtml(a.id)}"><details class="activity-booking-card compact-card discovery-card card-tone-${primaryTone}${joined ? ' is-joined' : ''}" data-activity-card="${escapeHtml(a.id)}" data-stripe-count="${stripeTones.length}" style="${stripeStyle}" ${expanded ? 'open' : ''}>
       <summary class="booking-card discovery-card-summary${joined ? ' is-joined' : ''}">
@@ -1076,7 +1075,7 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
             ${labels.isHelp ? '<span class="discovery-help-label">Looking for help</span>' : ''}
             <h3 class="booking-title">${escapeHtml(a.title)}</h3>
             ${cardDate ? `<div class="booking-date-line">${escapeHtml(cardDate)}</div>` : ''}
-            ${spotLine || distLabel ? `<div class="booking-spot">${escapeHtml(spotLine)}${distLabel ? `${spotLine ? ' · ' : ''}<span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>` : ''}
+            ${spotLine || distLabel ? `<div class="booking-spot">${renderMeetingPlaceLink(a)}${distLabel ? `${spotLine ? ' · ' : ''}<span class="booking-dist">${escapeHtml(distLabel)}</span>` : ''}</div>` : ''}
             <div class="discovery-card-tags">
               ${mainCategory ? `<span class="pill pill-xs tone-${getCategoryTone(mainCategory)}">${escapeHtml(mainCategory)}</span>` : ''}
               ${costLabel ? `<span class="discovery-cost">${costLabel}</span>` : ''}
@@ -1097,7 +1096,6 @@ function renderBookingCard(a, userId, expanded = false, areaFilter = null, fallb
         ${a.description ? `<p class="card-description">${escapeHtml(a.description)}</p>` : ''}
         ${tile.isFlexible ? '<p class="flex-time-hint">Flexible time — agree on the exact time in comments.</p>' : ''}
         ${joinedPeople.length ? `<div class="card-joined-block"><div class="card-joined-heading">${labels.isHelp ? 'People helping' : 'People joining'}</div><div class="card-joined-list">${joinedPeople.map(p => `<span class="joined-person-chip">${renderAvatar(p.name, 'xs')}<span class="joined-person-name">${escapeHtml(p.name)}</span></span>`).join('')}</div></div>` : ''}
-        ${mapLink ? `<div class="discovery-map-link">${mapLink}</div>` : ''}
         ${cats.length ? `<div class="row-wrap card-tags">${cats.map(c => {
           const selected = isDiscoveryCategorySelected(c, exploreState.selectedInterests, exploreState.categories);
           return `<button type="button" class="pill pill-xs pill-filter-btn tone-${getCategoryTone(c)}${selected ? ' is-selected-filter' : ''}" data-filter-category="${escapeHtml(c)}" aria-pressed="${selected}" title="${selected ? `Remove ${escapeHtml(c)} filter` : `Add ${escapeHtml(c)} filter`}">${escapeHtml(c)}</button>`;
