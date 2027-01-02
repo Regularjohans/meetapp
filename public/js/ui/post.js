@@ -374,7 +374,7 @@ export async function renderPost(container, ctx) {
     mode: 'place', icon: MAP_PIN_ICON, getBias: getSearchBias, getCity: () => cityInput.value,
     signal: wheelSignal, onOpen: () => cityPicker.close(),
     onSelect: item => {
-      if (item.city) {
+      if (!cityInput.value.trim() && item.city) {
         cityInput.value = item.city;
         selectedCity = item.city;
         cityPicker.refresh();
@@ -387,16 +387,18 @@ export async function renderPost(container, ctx) {
   });
   pinButton.onclick = async () => {
     if (locating) return;
+    cityPicker.flush();
+    spotPicker.flush();
     locating = true; pinButton.disabled = true; removePin.disabled = true; submitBtn.disabled = true;
     pinButton.innerHTML = `${MAP_PIN_ICON}<span>Opening map…</span>`; pinError.classList.add('hidden');
     try {
       const { chooseMeetingPoint } = await import('./meeting-map.js');
       if (!form.isConnected) return;
-      const point = await chooseMeetingPoint({ initialPin: meetingPin, ctx, isCurrent: () => form.isConnected });
+      const point = await chooseMeetingPoint({ initialPin: meetingPin, city: cityInput.value.trim(), ctx, isCurrent: () => form.isConnected });
       if (point && form.isConnected) {
         meetingPin = { lat: point.lat, lng: point.lng };
         pinSourceLabel = point.label ? 'Pin matched from address' : 'Pin selected';
-        if (point.label && !spotInput.value.trim()) spotInput.value = point.label;
+        if (point.label) spotInput.value = point.label;
         if (point.city && !cityInput.value.trim()) cityInput.value = point.city;
         selectedCity = cityInput.value.trim();
         cityPicker.refresh();
@@ -620,6 +622,8 @@ export async function renderPost(container, ctx) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (saving || locating) return;
+    cityPicker.flush();
+    spotPicker.flush();
     const timing = whenTab === 'exact' ? timeControls.flush() : null;
     if (!form.reportValidity() || (timing && !timing.valid)) return;
     const fields = form.elements;

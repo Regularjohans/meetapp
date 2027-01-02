@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Direct location fields and strict Oslo results — 2 January 2027
+
+Web **v152** replaces the two-row location pickers with the original City and Meeting place inputs, directly editable in place. Suggestions appear beneath; no duplicate field or manual-use confirmation button. Selection commits a pin; manual text commits on blur/submit and clears stale coordinates; Escape restores the committed selection. City changes clear the previous place/pin. The map search receives the selected city too, and an address selected on the map updates its label along with its pin.
+
+Place searches now enforce the selected city before applying result limits. Oslo rejects outside/unknown cities, conflicting municipality metadata and non-Norwegian country codes; official address records must have municipality 0301. House numbers are constrained separately, no-space mobile input is normalized, and official results can render before Photon responds. Street-level results are labelled as streets. This supersedes v151's geographic-bias-only behavior. Android 23 / iOS 24 and store submissions untouched.
+
+Validation: **556/556 automated tests passed**, including nine direct-field lifecycle tests and new city-scope/house-number/street-label regressions. Isolated browser checks at 320 px and 390 px constrained app widths verified one input per value, keyboard and click selection, Escape, manual old-pin removal, changing city, real Bogstadveien12 → Bogstadveien 12, Kirkeveien22 → explicitly labelled Oslo street (no Slattum), no-results message, and map-search scoping/label update. No page overflow, 48 px input heights, no browser warnings/errors. These are constrained browser layouts, not physical-phone tests. Screenshot: outputs/direct-location-2027-01-02/single-field-320.jpg. No production activity writes.
+
 ## City and meeting-place pickers — 2 January 2027
 
 Web **v151** implements tap → search → select in Create/Edit, keeps cancellation drafts separate, and clears stale pins on deliberate city/manual-location changes. Oslo street addresses use Kartverket's online register; named places retain Photon, with immediate existing-city suggestions and a mapped Frognerparken pedestrian-gate entry. Meeting-place text links directly to Google Maps using stored coordinates. No wholesale address download and no guarantee of all entrances. See LOCATION_SEARCH_NOTES.md for provider availability and sources. Website privacy copy discloses Kartverket; no native disclosure/package or store submission changes.

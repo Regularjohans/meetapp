@@ -53,3 +53,75 @@ test('meeting-place links preserve exact pin and escape user labels', async () =
   assert.match(html,/target="_blank"/);
   assert.equal(new URL(buildMapsUrl({...a,meeting_lat:null,meeting_lng:null})).searchParams.get('query'),'<img src=x>, Oslo');
 });
+
+const photonPlace = (name, city, countrycode = 'NO') => ({
+  properties: { name, city, countrycode, country: 'Norway' }, geometry: { coordinates: [10.75, 59.92] },
+});
+test('selected Oslo is a strict result boundary, not merely a proximity bias', async () => {
+  const { parsePhotonResults } = await import('../public/js/address-search.js');
+  const geo = { features: [photonPlace('Kirkeveien 22', 'Slattum'), photonPlace('Oslo café', ''), photonPlace('Oslo elsewhere', 'Oslo', 'US'), {...photonPlace('Conflicting area', 'Oslo'), properties:{name:'Conflicting area', city:'Oslo', municipality:'Nittedal', countrycode:'NO'}}, photonPlace('Kirkeveien 1', 'Oslo'), photonPlace('Park gate', ' Oslo ')] };
+  const results = parsePhotonResults(geo, { city: 'Oslo', limit: 2 });
+  assert.deepEqual(results.map(r => r.primary), ['Kirkeveien 1', 'Park gate']);
+  assert.equal(parsePhotonResults(geo, { city: 'Bergen' }).length, 0);
+});
+test('Oslo municipality scope is also checked on returned official records', () => {
+  const data = { adresser: [address, {...address, kommunenummer:'3232', poststed:'SLATTUM'}] };
+  assert.equal(parseKartverketResults(data, {municipality:'0301'}).length, 1);
+});
+test('mobile address input normalizes the missing space and keeps exact house numbers', async () => {
+  const { buildOsloAddressParams, normalizeAddressQuery } = await import('../public/js/address-search.js');
+  assert.equal(normalizeAddressQuery('  Kirkeveien22  '), 'Kirkeveien 22');
+  const numbered = buildOsloAddressParams('Kirkeveien22');
+  assert.equal(numbered.get('sok'), 'Kirkeveien 22*');
+  assert.equal(numbered.get('nummer'), '22');
+  assert.equal(numbered.get('kommunenummer'), '0301');
+  assert.equal(buildOsloAddressParams('Kirkeveien1B').get('bokstav'), 'B');
+  const prefix = buildOsloAddressParams('Karl Johans ga');
+  assert.equal(prefix.get('sok'), 'Karl Johans ga*');
+  assert.equal(prefix.has('nummer'), false);
+});
+test('missing exact Oslo address stays empty instead of falling back to Slattum', async () => {
+  const urls=[];
+  const result = await searchAddresses('Kirkeveien22', {city:'Oslo', fetchImpl:async url=>{
+    urls.push(new URL(url));
+    return {ok:true,json:async()=>url.includes('kartverket') ? {adresser:[]} : {features:[photonPlace('Kirkeveien 22','Slattum')]}};
+  }});
+  assert.deepEqual(result,[]);
+  assert.equal(urls.find(u=>u.hostname==='photon.komoot.io').searchParams.get('q'),'Kirkeveien 22 Oslo');
+});
+test('valid Oslo addresses survive mixed external results and cache by city', async () => {
+  const request = async url=>({ok:true,json:async()=>url.includes('kartverket') ? {adresser:[{...address,adressetekst:'Bogstadveien 12'}]} : {features:[photonPlace('Bogstadveien 12','Slattum')]}});
+  const oslo = await searchAddresses('Bogstadveien12', {city:'Oslo',fetchImpl:request});
+  assert.equal(oslo.length,1); assert.equal(oslo[0].city,'Oslo');
+  const bergen = await searchAddresses('Bogstadveien12', {city:'Bergen',fetchImpl:request});
+  assert.deepEqual(bergen,[]);
+});
+
+test('official Oslo results arrive before a slow named-place provider', async () => {
+  let finishPhoton;
+  let firstResults;
+  const early = new Promise(resolve => { firstResults = resolve; });
+  const search = searchAddresses('Progress Street 7', {city:'Oslo',onResults:items=>{if(items.length) firstResults(items);},fetchImpl:async url=>{
+    if (url.includes('kartverket')) return {ok:true,json:async()=>({adresser:[{...address,adressetekst:'Progress Street 7'}]})};
+    return new Promise(resolve => { finishPhoton=()=>resolve({ok:false}); });
+  }});
+  const results = await early;
+  assert.equal(results[0].spotLabel,'Progress Street 7');
+  finishPhoton();
+  assert.equal((await search)[0].city,'Oslo');
+});
+
+test('street-level Photon matches are labelled without inventing a house number', async () => {
+  const { parsePhotonResults, formatPhotonFeature } = await import('../public/js/address-search.js');
+  const street = {...photonPlace('Kirkeveien', 'Oslo'), properties:{name:'Kirkeveien',city:'Oslo',country:'Norway',osm_key:'highway',osm_value:'residential'}};
+  const house = {...street, properties:{...street.properties,name:'',street:'Kirkeveien',housenumber:'1'}};
+  const stop = {...street, properties:{...street.properties,name:'Kirkeveien bus stop',osm_value:'bus_stop'}};
+  const [roadResult, houseResult, stopResult] = parsePhotonResults({features:[street,house,stop]}, {city:'Oslo'});
+  assert.equal(roadResult.spotLabel,'Kirkeveien');
+  assert.match(roadResult.secondary,/^Street · Oslo · Norway$/);
+  assert.doesNotMatch(roadResult.spotLabel,/22/);
+  assert.equal(houseResult.spotLabel,'Kirkeveien 1');
+  assert.doesNotMatch(houseResult.secondary,/^Street/);
+  assert.doesNotMatch(stopResult.secondary,/^Street/);
+  assert.doesNotMatch(formatPhotonFeature(street).secondary,/^Street/);
+});
