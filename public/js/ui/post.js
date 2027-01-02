@@ -709,7 +709,7 @@ export async function renderPost(container, ctx) {
         const shareBtn = document.getElementById('post-share-invite');
         const calBtn = document.getElementById('post-share-calendar');
         const doneBtn = document.getElementById('post-share-done');
-        if (shareBtn) shareBtn.onclick = async () => { await shareActivity(createdActivity, ctx); ctx.closeModal(); };
+        if (shareBtn) shareBtn.onclick = () => shareActivity(createdActivity, ctx);
         if (calBtn) calBtn.onclick = () => downloadActivityIcs(createdActivity, ctx);
         if (doneBtn) doneBtn.onclick = () => ctx.closeModal();
       }
