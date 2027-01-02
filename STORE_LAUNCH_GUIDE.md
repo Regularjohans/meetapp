@@ -1,5 +1,13 @@
 # Wanna Join? — store release record
 
+## Overnight activities (midnight cutoff removed) — 2 January 2027
+
+Web **v154** removes the `"The activity must end before midnight."` restriction across the Create/Edit form, client validation, schedule/expiry logic, in-app Calendar, `.ics` calendar export, Host Again, and the live Supabase database constraint. Activities may now continue past midnight into the next day (duration `0:01` to `23:59`; zero duration remains invalid). Text schedules show `(next day)` when `end_time < start_time`, overnight meetups stay active in Meetups and Calendar until their next-day end time, and `.ics` exports set `DTEND` on the next day. Live Supabase migration `20270102131500_allow_overnight_activities.sql` replaced `activities_end_after_start` (`end_time > start_time`) with `activities_nonzero_duration` (`end_time <> start_time`), keeping frozen Android 23 / iOS 24 builds fully compatible (they only send `end_time > start_time`).
+
+Validation: **573/573 automated tests passed** (0 failed). Grep of `public/` and `tests/` found zero remaining `"before midnight"` / `"must end before"` strings. `node --check tests/activity-duration.browser.mjs` passed (syntax checked, not executed). Rolled-back live SQL check on `looquulhfwjwferfefbp` confirmed `activities_nonzero_duration` is active, overnight insert (`23:30`→`01:00`) and midnight-end update (`23:59`→`00:00`) succeeded, zero-duration update (`23:30`→`23:30`) raised `23514`, and zero fixture rows persisted. Security advisor check showed no new warnings.
+
+Delivery verified: canonical **4841e1c**, public **c0a7152**, [Pages run 53301591235](https://github.com/Regularjohans/wannajoin/actions/runs/53301591235) succeeded in 13s. All seven deployed web files match the local commit byte-for-byte. Website + compatible DB constraint only; Android 23 / iOS 24 and store submissions remain frozen. Note: pre-existing unstaged Codex edits in `supabase/functions/_shared/chatgpt-mcp.js` still contain a separate `23:45` / `"before midnight"` ChatGPT MCP hint (left untouched).
+
 ## Direct time and duration digits — 2 January 2027
 
 Web **v153** makes the visible Meetup time and Duration inputs support direct mouse-wheel, touch/pen drag and keyboard adjustment alongside typing. The left/right portions adjust hours/minutes with independent loops. No expanding panel or second set of digits. Touch swiping avoids focusing/opening the keyboard; tapping focuses the same input. Partial invalid drafts remain editable; Flexible, exact short durations, automatic end calculation and existing same-day validation are preserved. Android 23 / iOS 24 and store submissions untouched.
