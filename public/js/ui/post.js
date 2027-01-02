@@ -17,8 +17,6 @@ const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const CALENDAR_ICON = '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
 let postWheelAbort = null;
 const LAST_CITY_STORAGE_KEY = 'wannajoin_last_city_v1';
-const QUICK_GROUP_SIZES = [2, 4, 6, 8, 12];
-const QUICK_HELPER_SIZES = [1, 2, 3, 5, 11];
 
 export function postGroupSizeValue(capacity, requested = false) {
   return isUnlimitedGroupSize(capacity) ? UNLIMITED_GROUP_SIZE : Number(capacity) - (requested ? 1 : 0);
@@ -234,12 +232,9 @@ export async function renderPost(container, ctx) {
           <span class="hint compact-copy" id="post-group-size-hint">${initialLimited ? `Up to ${initialGroupValue} ${helpRequested ? initialGroupValue === 1 ? 'helper' : 'helpers' : 'people'}` : 'Optional · no limit'}</span>
         </label>
         <div id="post-group-size-controls" class="stack-sm ${initialLimited ? '' : 'hidden'}">
-          <div class="row-wrap" role="group" id="post-quick-group-size" aria-label="${helpRequested ? 'Quick helper count' : 'Quick group size'}">
-            ${(helpRequested ? QUICK_HELPER_SIZES : QUICK_GROUP_SIZES).map(n => `<button type="button" class="chip chip-sm ${initialGroupValue === n ? 'is-active' : ''}" data-quick-people="${n}" aria-pressed="${initialGroupValue === n}">${n}</button>`).join('')}
-          </div>
           <div class="group-size-custom-row">
-            <label class="hint compact-copy" id="post-max-label" for="post-max">${helpRequested ? 'Helpers needed (1–11)' : 'Custom (2–12, including you)'}</label>
-            <input id="post-max" class="input group-size-number" name="max_people" type="number" min="${helpRequested ? 1 : 2}" max="${helpRequested ? 11 : 12}" value="${initialGroupValue}" ${initialLimited ? 'required' : ''} />
+            <label class="hint compact-copy" id="post-max-label" for="post-max">${helpRequested ? 'Helpers needed' : 'People, including you'}</label>
+            <div class="group-size-stepper"><button type="button" class="group-size-step" data-people-step="-1" aria-label="Fewer people">−</button><input id="post-max" class="input group-size-number" name="max_people" type="number" min="${helpRequested ? 1 : 2}" max="${helpRequested ? 11 : 12}" value="${initialGroupValue}" ${initialLimited ? 'required' : ''} /><button type="button" class="group-size-step" data-people-step="1" aria-label="More people">+</button></div>
           </div>
         </div>
       </div>
@@ -419,11 +414,10 @@ export async function renderPost(container, ctx) {
     },
   });
   const syncPeopleChips = () => {
-    const val = Number(maxInput.value);
-    container.querySelectorAll('[data-quick-people]').forEach(button => {
-      const selected = Number(button.dataset.quickPeople) === val;
-      button.classList.toggle('is-active', selected);
-      button.setAttribute('aria-pressed', String(selected));
+    const value = Number(maxInput.value);
+    container.querySelectorAll('[data-people-step]').forEach(button => {
+      button.disabled = Number(button.dataset.peopleStep) < 0 ? value <= Number(maxInput.min) : value >= Number(maxInput.max);
+      button.setAttribute('aria-label', `${Number(button.dataset.peopleStep) < 0 ? 'Fewer' : 'More'} ${helpRequested ? 'helpers' : 'people'}`);
     });
   };
   const exactPanel = container.querySelector('#post-exact-panel');
@@ -468,7 +462,6 @@ export async function renderPost(container, ctx) {
   const helpChoice = container.querySelector('#post-help-choice');
   const helpToggle = container.querySelector('#post-looking-for-help');
   const helpError = container.querySelector('#post-help-error');
-  const quickPeople = container.querySelector('#post-quick-group-size');
   const syncHelpUI = () => {
     helpChoice.classList.toggle('hidden', !helpRequested && !supportsHelpRequest([...selectedCategories]));
     helpToggle.checked = helpRequested;
@@ -488,15 +481,9 @@ export async function renderPost(container, ctx) {
       ? 'What help do you need? Mention roughly how long it will take and anything to bring.'
       : 'What’s the plan? For example: what you’ll do, what to bring, and any cost.';
     container.querySelector('#post-group-size-title').textContent = helpRequested ? 'Limit helpers' : 'Limit group size';
-    container.querySelector('#post-max-label').textContent = helpRequested ? 'Helpers needed (1–11)' : 'Custom (2–12, including you)';
+    container.querySelector('#post-max-label').textContent = helpRequested ? 'Helpers needed' : 'People, including you';
     maxInput.min = helpRequested ? '1' : '2';
     maxInput.max = helpRequested ? '11' : '12';
-    quickPeople.setAttribute('aria-label', helpRequested ? 'Quick helper count' : 'Quick group size');
-    const quickSizes = helpRequested ? QUICK_HELPER_SIZES : QUICK_GROUP_SIZES;
-    quickPeople.querySelectorAll('[data-quick-people]').forEach((button, index) => {
-      button.dataset.quickPeople = String(quickSizes[index]);
-      button.textContent = String(quickSizes[index]);
-    });
     if (!saving) submitBtn.textContent = editing ? helpRequested ? 'Save request' : 'Save changes' : helpRequested ? 'Post request' : 'Post activity';
     updateSummary();
   };
@@ -593,11 +580,13 @@ export async function renderPost(container, ctx) {
   syncHelpUI();
   timeControls.sync();
   syncScheduleUI();
-  container.querySelectorAll('[data-quick-people]').forEach(button => {
-    button.onclick = () => {
-      maxInput.value = button.dataset.quickPeople;
+  container.querySelectorAll('[data-people-step]').forEach(button => {
+    button.addEventListener('click', () => {
+      const minimum = Number(maxInput.min), maximum = Number(maxInput.max);
+      const current = maxInput.value === '' ? minimum : Number(maxInput.value);
+      maxInput.value = String(Math.max(minimum, Math.min(maximum, (Number.isFinite(current) ? Math.round(current) : minimum) + Number(button.dataset.peopleStep))));
       updateSummary();
-    };
+    }, { signal: wheelSignal });
   });
   limitCheckbox?.addEventListener('change', updateSummary);
   updateSummary();
