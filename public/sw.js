@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wannajoin-shell-v152';
+const CACHE_NAME = 'wannajoin-shell-v153';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -54,7 +54,7 @@ const APP_SHELL_ASSETS = [
   './js/ui/post.js',
   './js/ui/location-picker.js',
   './js/ui/time-controls.js',
-  './js/ui/time-wheel.js',
+  './js/ui/inline-time-input.js',
   './js/time-values.js',
   './js/ui/meeting-map.js',
   './js/ui/category-picker.js',
