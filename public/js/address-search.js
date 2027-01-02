@@ -60,13 +60,42 @@ export function formatPhotonFeature(feature) {
   };
 }
 
-export function parsePhotonResults(geojson, { mode = 'place', limit = 5 } = {}) {
+function cityKey(value) {
+  return String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function normalizeAddressQuery(value) {
+  // A missing space before the house number is a common mobile input.
+  return String(value || '').trim().replace(/\s+/g, ' ').replace(/([\p{L}.])(?=\d)/gu, '$1 ');
+}
+
+export function buildOsloAddressParams(query, limit = 5) {
+  const q = normalizeAddressQuery(query);
+  const params = new URLSearchParams({ sok: q.replace(/\*+$/, '') + '*', kommunenummer: '0301', treffPerSide: String(limit), utkoordsys: '4326' });
+  const numbered = q.match(/^(.+?)\s+(\d+)\s*([a-zæøå]?)$/i);
+  if (numbered) {
+    // Do not turn house 1 into arbitrary houses 104/114 just because of '*'.
+    params.set('nummer', String(Number(numbered[2])));
+    if (numbered[3]) params.set('bokstav', numbered[3].toUpperCase());
+  }
+  return params;
+}
+
+export function parsePhotonResults(geojson, { mode = 'place', limit = 5, city = '' } = {}) {
   const features = Array.isArray(geojson?.features) ? geojson.features : [];
   const out = [];
   const seen = new Set();
   for (const feature of features) {
     const parsed = formatPhotonFeature(feature);
     if (!parsed) continue;
+    if (mode === 'place' && cityKey(city)) {
+      // Geographic bias is not a boundary. Unknown city is not evidence of a
+      // match either; never fill an Oslo list with nearby Slattum addresses.
+      if (cityKey(parsed.city) !== cityKey(city)) continue;
+      const countryCode = feature?.properties?.countrycode;
+      const municipality = cityKey(feature?.properties?.municipality).replace(/ kommune$/, '');
+      if (cityKey(city) === 'oslo' && ((countryCode && cityKey(countryCode) !== 'no') || (municipality && municipality !== 'oslo'))) continue;
+    }
     if (mode === 'city') {
       const cityName = parsed.city || parsed.primary;
       const key = `${cityName.toLowerCase()}|${parsed.country.toLowerCase()}`;
@@ -83,6 +112,12 @@ export function parsePhotonResults(geojson, { mode = 'place', limit = 5 } = {}) 
         secondary: regionParts.join(', '),
       });
     } else {
+      const props = feature?.properties || {};
+      const roadTypes = ['residential', 'primary', 'secondary', 'tertiary', 'unclassified', 'living_street', 'pedestrian', 'service', 'road', 'trunk', 'motorway', 'footway', 'cycleway', 'path', 'steps'];
+      const streetOnly = !props.housenumber && (props.type === 'street' || (props.osm_key === 'highway' && roadTypes.includes(props.osm_value)));
+      // A street-level fallback is useful, but must not imply that the typed
+      // house number was found or silently become part of the saved label.
+      if (streetOnly) parsed.secondary = ['Street', parsed.secondary].filter(Boolean).join(' · ');
       const key = `${parsed.primary.toLowerCase()}|${parsed.secondary.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -115,8 +150,9 @@ export function osloEntranceResults(query, city = '') {
     secondary: 'Kirkeveien · pedestrian gate · Oslo', city: 'Oslo', lat: 59.9249038, lng: 10.7077260 }];
 }
 
-export function parseKartverketResults(data) {
+export function parseKartverketResults(data, { municipality = '' } = {}) {
   return (Array.isArray(data?.adresser) ? data.adresser : []).flatMap(a => {
+    if (municipality && a.kommunenummer !== municipality) return [];
     const p = a.representasjonspunkt;
     if (p?.lat == null || p?.lon == null || !validCoords(Number(p.lat), Number(p.lon)) || !a.adressetekst) return [];
     return [{ primary: a.adressetekst, spotLabel: a.adressetekst,
@@ -126,19 +162,20 @@ export function parseKartverketResults(data) {
   });
 }
 
-export async function searchAddresses(query, { bias = null, mode = 'place', city = '', limit = 5, signal, fetchImpl = globalThis.fetch } = {}) {
-  const q = String(query || '').trim();
+export async function searchAddresses(query, { bias = null, mode = 'place', city = '', limit = 5, signal, onResults, fetchImpl = globalThis.fetch } = {}) {
+  const q = normalizeAddressQuery(query);
   if (signal?.aborted || q.length < 2 || typeof fetchImpl !== 'function') return [];
 
   const hasBias = bias && validCoords(Number(bias.lat), Number(bias.lng));
   const biasLat = hasBias ? Number(bias.lat).toFixed(4) : '';
   const biasLng = hasBias ? Number(bias.lng).toFixed(4) : '';
-  const cacheKey = `${city.toLowerCase()}|${mode}|${q.toLowerCase()}|${biasLat},${biasLng}|${limit}`;
+  const cacheKey = `${cityKey(city)}|${mode}|${q.toLowerCase()}|${biasLat},${biasLng}|${limit}`;
   if (queryCache.has(cacheKey)) {
     return queryCache.get(cacheKey);
   }
 
-  const params = new URLSearchParams({ q, limit: String(limit + 4) });
+  const photonQuery = mode === 'place' && cityKey(city) ? `${q} ${city.trim()}` : q;
+  const params = new URLSearchParams({ q: photonQuery, limit: String(limit + 4) });
   if (hasBias) {
     params.set('lat', biasLat);
     params.set('lon', biasLng);
@@ -157,15 +194,20 @@ export async function searchAddresses(query, { bias = null, mode = 'place', city
   };
   try {
     const isOslo = mode === 'place' && city.trim().toLowerCase() === 'oslo';
-    const addressParams = new URLSearchParams({ sok: q + '*', kommunenummer: '0301', treffPerSide: String(limit), utkoordsys: '4326' });
-    const [geojson, official] = await Promise.all([
-      fetchJson(url), isOslo ? fetchJson(`${KARTVERKET_ENDPOINT}?${addressParams}`) : null,
-    ]);
-    if (signal?.aborted) return [];
-    const results = [...(mode === 'place' ? osloEntranceResults(q, city) : localCityResults(q)),
-      ...parseKartverketResults(official), ...parsePhotonResults(geojson, { mode, limit })]
+    const addressParams = buildOsloAddressParams(q, limit);
+    let geojson = null;
+    let official = null;
+    const merged = () => [...(mode === 'place' ? osloEntranceResults(q, city) : localCityResults(q)),
+      ...parseKartverketResults(official, { municipality: isOslo ? '0301' : '' }), ...parsePhotonResults(geojson, { mode, limit, city })]
       .filter((item, i, all) => all.findIndex(other => other.spotLabel.toLowerCase() === item.spotLabel.toLowerCase() && other.city === item.city) === i)
       .slice(0, limit);
+    const publish = () => { if (!signal?.aborted) onResults?.(merged()); };
+    await Promise.all([
+      fetchJson(url).then(data => { geojson = data; publish(); }),
+      isOslo ? fetchJson(`${KARTVERKET_ENDPOINT}?${addressParams}`).then(data => { official = data; publish(); }) : null,
+    ]);
+    if (signal?.aborted) return [];
+    const results = merged();
     // Failed/empty requests must be retryable, not cached as permanent no-matches.
     if (results.length) {
       if (queryCache.size >= MAX_CACHE_ENTRIES) queryCache.delete(queryCache.keys().next().value);
@@ -188,6 +230,13 @@ export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = (
     listEl.setAttribute('role', 'listbox');
     host.appendChild(listEl);
   }
+  let statusEl = host.querySelector('.address-suggest-status');
+  if (!statusEl) {
+    statusEl = document.createElement('p');
+    statusEl.className = 'hint address-suggest-status hidden';
+    statusEl.setAttribute('role', 'status');
+    host.appendChild(statusEl);
+  }
   const listId = `${inputEl.id || `addr-${Math.random().toString(36).slice(2, 8)}`}-listbox`;
   listEl.id = listId;
   inputEl.setAttribute('autocomplete', 'off');
@@ -209,6 +258,8 @@ export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = (
     highlighted = -1;
     listEl.classList.add('hidden');
     listEl.innerHTML = '';
+    statusEl.classList.add('hidden');
+    statusEl.textContent = '';
     inputEl.setAttribute('aria-expanded', 'false');
     inputEl.removeAttribute('aria-activedescendant');
   };
@@ -233,11 +284,17 @@ export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = (
     setTimeout(() => { suppressNextInput = false; }, 0);
   };
 
-  const render = (results) => {
+  const render = (results, settled = false) => {
+    statusEl.classList.add('hidden');
     items = results;
     highlighted = -1;
     if (!items.length) {
       close();
+      if (settled) {
+        const city = mode === 'place' ? String(getCity?.() || '').trim() : '';
+        statusEl.textContent = mode === 'city' ? 'No city suggestions available. You can type the city name.' : `No suggestions available${city ? ` in ${city}` : ''}. Try a street name or choose on map.`;
+        statusEl.classList.remove('hidden');
+      }
       return;
     }
     listEl.innerHTML = `${items.map((item, idx) => `
@@ -277,11 +334,15 @@ export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = (
       if (!inputEl.isConnected || inputEl.value.trim() !== raw) return;
       const controller = new AbortController();
       activeFetch = controller;
-      const results = await searchAddresses(raw, { bias: getBias?.(), city: getCity?.(), mode, limit: 5, signal: controller.signal });
+      const searchCity = getCity?.();
+      const stillCurrent = () => activeFetch === controller && inputEl.isConnected && document.activeElement === inputEl && inputEl.value.trim() === raw && cityKey(getCity?.()) === cityKey(searchCity);
+      const results = await searchAddresses(raw, { bias: getBias?.(), city: searchCity, mode, limit: 5, signal: controller.signal,
+        onResults: partial => { if (stillCurrent()) render(partial); },
+      });
       if (activeFetch !== controller || !inputEl.isConnected || document.activeElement !== inputEl) return;
       activeFetch = null;
-      if (inputEl.value.trim() !== raw) return;
-      render(results);
+      if (inputEl.value.trim() !== raw || cityKey(getCity?.()) !== cityKey(searchCity)) return;
+      render(results, true);
     }, DEBOUNCE_MS);
   };
 
@@ -313,8 +374,7 @@ export function attachAddressAutocomplete(inputEl, { mode = 'place', getBias = (
   };
 
   const onOutsidePointer = (e) => {
-    if (!isOpen()) return;
-    if (!host.contains(e.target)) close();
+    if (!host.contains(e.target)) { cancelPending(); close(); }
   };
 
   const cleanup = () => {

@@ -1,6 +1,6 @@
 import { attachAddressAutocomplete } from '../address-search.js';
 import { requestLiveGPS } from '../safety.js';
-import { getAreaFilter } from '../distance-filter.js';
+import { getAreaFilter, cityCoordinates } from '../distance-filter.js';
 
 const OSLO = { lat: 59.9139, lng: 10.7522 };
 let leafletTask;
@@ -31,7 +31,7 @@ function validMeetingPoint(point) {
   return point && Number.isFinite(point.lat) && Number.isFinite(point.lng) && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180;
 }
 
-export async function chooseMeetingPoint({ initialPin, ctx, isCurrent = () => true }) {
+export async function chooseMeetingPoint({ initialPin, city = '', ctx, isCurrent = () => true }) {
   const L = await loadLeaflet();
   if (!isCurrent()) return undefined;
   return new Promise(resolve => {
@@ -59,7 +59,7 @@ export async function chooseMeetingPoint({ initialPin, ctx, isCurrent = () => tr
     const locate = picker.querySelector('#meeting-map-locate');
     const error = picker.querySelector('#meeting-map-error');
     const savedArea = getAreaFilter();
-    const fallbackCenter = validMeetingPoint(savedArea) ? { lat: savedArea.lat, lng: savedArea.lng } : OSLO;
+    const fallbackCenter = cityCoordinates(city) || (validMeetingPoint(savedArea) ? { lat: savedArea.lat, lng: savedArea.lng } : OSLO);
     const map = L.map(canvas, { scrollWheelZoom: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView(selected || fallbackCenter, selected ? 16 : 12);
     // Tiles use ordinary browser HTTP caching; never prefetch or cache them in
     // the app's service worker. Native app identification is set in Capacitor.
@@ -89,6 +89,7 @@ export async function chooseMeetingPoint({ initialPin, ctx, isCurrent = () => tr
     if (searchInput) {
       attachAddressAutocomplete(searchInput, {
         mode: 'place',
+        getCity: () => city,
         getBias: () => {
           const center = map.getCenter();
           return { lat: center.lat, lng: center.lng };
