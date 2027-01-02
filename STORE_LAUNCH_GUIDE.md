@@ -1,5 +1,9 @@
 # Wanna Join? — store release record
 
+## Expand/collapse card polish — 2 January 2027
+
+Web **v157** fixes the four expand/collapse visual glitches Johan flagged on live Posts/Activities: removes the double rounded inner border inside `.conversation-card` (`border: 0; border-radius: 0;` on inner `details.compact-card[class*="card-tone-"]`), keeps Post category pills stationary in place (`post-extra-tag` / `post-extra-count` reveal instead of jumping below the author row), drops the extra divider above expanded actions on both Activities and Posts, and flattens own-comment rows in Posts to match Activity inline comments. Validation: **578/578 automated tests passed** (0 failed). Delivery verified: canonical **51e1af5**, public **87bee79**, [Pages run 53310381859](https://github.com/Regularjohans/wannajoin/actions/runs/53310381859) (`success` in 12s); all four deployed files match local copies byte-for-byte. Website only; Android 23 / iOS 24 remain frozen.
+
 ## Colored top stripes restored on cards — 2 January 2027
 
 Web **v156** restores the 3 px single/multi-color top stripe (`::before`) on both Activity cards and Post cards, keeping the clean white card surface, compact divider-free footer, left colored square, shared chat-bubble icon + count, 1-tap inline comments, and **Plan one like this**. Validation: **578/578 automated tests passed** (0 failed). Delivery verified: canonical **d4ab1f7**, public **857a551**, [Pages run 53308093387](https://github.com/Regularjohans/wannajoin/actions/runs/53308093387) (`success` in 15s); all four deployed files match local copies byte-for-byte. Website only; Android 23 / iOS 24 remain frozen.
